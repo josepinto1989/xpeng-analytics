@@ -8,6 +8,7 @@ import { mergeRawArchiveRegistry, normaliseRawArchiveRegistry, rawArchiveRecord 
 import { bestZeroToHundredSeconds } from "../lifetime-highlights.js";
 import { CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "../history-version.js";
 import { ExportFileBuilder, createStoredZip, csvCell } from "./csv-export.js";
+import { summariseChargeCurve } from "../charging-lab.js";
 
 const FAMILY_MARKERS = {
   operation: "driving_operation",
@@ -971,7 +972,7 @@ function compactSnapshot(snapshot) {
     detailLoaded: false,
     gps: journey.gps ? { ...journey.gps, segments: undefined, available: true } : null,
   }));
-  const charges = (snapshot.charges || []).map(({ series, ...charge }) => ({ ...charge, detailLoaded: false }));
+  const charges = (snapshot.charges || []).map(({ series, ...charge }) => ({ ...charge, personalCurve: summariseChargeCurve(series), detailLoaded: false }));
   return { ...snapshot, telemetry, trips, journeys, charges };
 }
 
@@ -1334,6 +1335,8 @@ export async function importHistory(source, report = () => {}) {
 export async function loadRecordDetails(state, request = {}, report = () => {}) {
   if (!state?.segmented) return { trips: state?.snapshot?.trips || [], journeys: state?.snapshot?.journeys || [], charges: state?.snapshot?.charges || [] };
   const journeyIds = new Set(request.journeyIds || []), tripIds = new Set(request.tripIds || []), chargeIds = new Set(request.chargeIds || []), keys = new Set();
+  const curveIds = new Set(request.chargeCurveIds || []);
+  const curves = new Map();
   const requestedJourneyTripIds = new Set();
   for (const journey of state.snapshot.journeys || []) {
     if (!journeyIds.has(journey.journeyId)) continue;
@@ -1341,7 +1344,10 @@ export async function loadRecordDetails(state, request = {}, report = () => {}) 
     for (const tripId of journey.tripIds || []) requestedJourneyTripIds.add(tripId);
   }
   for (const trip of state.snapshot.trips || []) if (tripIds.has(trip.tripId) || requestedJourneyTripIds.has(trip.tripId)) keys.add(String(trip.date).slice(0, 7));
-  for (const charge of state.snapshot.charges || []) if (chargeIds.has(charge.chargeId)) keys.add(String(charge.date).slice(0, 7));
+  for (const charge of state.snapshot.charges || []) {
+    if (chargeIds.has(charge.chargeId) || curveIds.has(charge.chargeId)) keys.add(String(charge.date).slice(0, 7));
+    if (curveIds.has(charge.chargeId)) curves.set(charge.chargeId, []);
+  }
   const details = { trips: [], journeys: [], charges: [] };
   for (const key of keys) {
     const shard = state.shards.find((candidate) => candidate.key === key); if (!shard) continue;
@@ -1350,7 +1356,11 @@ export async function loadRecordDetails(state, request = {}, report = () => {}) 
     details.trips.push(...full.trips.filter((trip) => tripIds.has(trip.tripId) || shardJourneyTripIds.has(trip.tripId)).map((trip) => ({ ...trip, detailLoaded: true })));
     details.journeys.push(...full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).map((journey) => ({ ...journey, detailLoaded: true })));
     details.charges.push(...full.charges.filter((charge) => chargeIds.has(charge.chargeId)).map((charge) => ({ ...charge, detailLoaded: true })));
+    for (const charge of full.charges) {
+      if (curves.has(charge.chargeId)) curves.set(charge.chargeId, summariseChargeCurve(charge.series));
+    }
   }
+  details.chargeCurves = [...curves].map(([chargeId, personalCurve]) => ({ chargeId, personalCurve }));
   return details;
 }
 

@@ -62,7 +62,18 @@ async function handle(message) {
     return;
   }
   if (message?.type === "load_details") {
-    const details = await loadRecordDetails(state, message.request || {}, guardedProgress);
+    const request = message.request || {};
+    let details;
+    if (request.chargeCurveIds?.length) {
+      try {
+        details = await loadRecordDetails(state, request);
+      } catch (error) {
+        console.error(error);
+        details = { chargeCurves: request.chargeCurveIds.map((chargeId) => ({ chargeId, personalCurve: [], personalCurveFailed: true })) };
+      }
+    } else {
+      details = await loadRecordDetails(state, request, guardedProgress);
+    }
     self.postMessage({ type: "details_loaded", requestId: message.requestId, details });
     return;
   }

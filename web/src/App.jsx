@@ -461,7 +461,7 @@ export default function App() {
           ...current,
           trips: replace(current.trips, details.trips, "tripId"),
           journeys: replace(current.journeys, details.journeys, "journeyId"),
-          charges: replace(current.charges, details.charges, "chargeId"),
+          charges: replace(replace(current.charges, details.charges, "chargeId"), details.chargeCurves, "chargeId"),
         };
         snapshotRef.current = updated;
         setSnapshot(updated);
@@ -1165,6 +1165,7 @@ export default function App() {
       journeyIds: [...new Set(request?.journeyIds || [])],
       tripIds: [...new Set(request?.tripIds || [])],
       chargeIds: [...new Set(request?.chargeIds || [])],
+      chargeCurveIds: [...new Set(request?.chargeCurveIds || [])],
     };
     const requestId = JSON.stringify(normalized);
     if (detailRequestsRef.current.has(requestId)) return;

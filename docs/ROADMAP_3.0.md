@@ -6,9 +6,8 @@ Promotion to production requires explicit owner approval.
 
 ## A. Simple and Advanced
 
-The Beta 10 candidate incorporates owner feedback on compact charts,
-parked battery use, Settings, and the My Car import layout. Phase B follows
-owner validation of this candidate.
+Beta 10 incorporated feedback on compact charts, parked battery use,
+Settings, and the My Car import layout. The owner validated this candidate.
 
 Build a question-led, mobile-first Simple experience in Portuguese and English
 with light and dark themes. Keep the existing Advanced workspace, original
@@ -18,6 +17,11 @@ compatible filters and records across the mode switch. Use the
 [validation checklist](PHASE_A_VALIDATION.md) before considering promotion.
 
 ## B. Personal Charging Curve
+
+Beta 11 implements separate curves, observed-peak groups and starting battery
+temperature filters. Compact per-session summaries update with new imports.
+Short gaps are marked as interpolated. Manufacturer and charger reference
+curves remain a follow-up when compatible data is available.
 
 Extend Charging Lab with separate AC and DC curves. Group by available or
 observed power and filter by temperature. Show mean, median, P10/P90, session
@@ -85,4 +89,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). B through K remain roadmap items.
+[Privacy](../PRIVACY.md). C through K remain roadmap items.

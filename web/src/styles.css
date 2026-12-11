@@ -1235,3 +1235,13 @@ body{background:var(--app-canvas)}
   .cockpit-shell .sidebar-bottom{gap:6px;padding-top:6px}.cockpit-shell .sidebar-version{display:none}
 }
 @media(max-width:900px){.simple-charge-charts.has-temperature{grid-template-columns:1fr}}
+.personal-charge-curve { display: grid; gap: 12px; padding: 16px 20px; }
+.personal-charge-curve p { margin: 0; color: var(--muted); font-size: .82rem; }
+.personal-curve-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+.personal-curve-controls label { display: grid; gap: 6px; align-content: end; color: var(--muted); font-size: .82rem; }
+.personal-curve-controls :is(input, select) { width: 100%; min-width: 0; padding: 9px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.personal-charge-curve summary { cursor: pointer; font-weight: 650; }
+.personal-curve-table { overflow: auto; margin-top: 8px; }
+.personal-curve-table table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: .82rem; }
+.personal-curve-table :is(th, td) { padding: 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.personal-curve-table :is(th, td):is(:first-child, :last-child) { text-align: left; }

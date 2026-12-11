@@ -66,3 +66,71 @@ export function buildChargeComparison(charges) {
   });
   return { analyses, curve: [...bySoc.values()].sort((a, b) => a.socPct - b.socPct) };
 }
+
+const BAND_WIDTH = 5;
+const BAND_COUNT = 100 / BAND_WIDTH;
+export const CHARGE_PEAK_BANDS = {
+  AC: [4, 8, 12],
+  DC: [50, 100, 150, 200],
+};
+
+export function summariseChargeCurve(series) {
+  const readings = Array.from({ length: BAND_COUNT }, () => []);
+  for (const point of rows(series)) {
+    if (!finite(point?.socPct) || !finite(point?.powerKw)) continue;
+    const soc = Number(point.socPct), power = Number(point.powerKw);
+    if (soc < 0 || soc > 100 || power <= 0) continue;
+    const index = Math.min(BAND_COUNT - 1, Math.floor(soc / BAND_WIDTH));
+    readings[index].push(power);
+  }
+  return readings.map((band) => median(band));
+}
+
+function quantile(sorted, fraction) {
+  const index = (sorted.length - 1) * fraction;
+  const lower = Math.floor(index), upper = Math.ceil(index);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+}
+
+export function filterPersonalCharges(charges, { type, peakBand = "all", minTemp = null, maxTemp = null }) {
+  const bounds = CHARGE_PEAK_BANDS[type] ?? [];
+  return rows(charges).filter((charge) => {
+    if (charge.chargeType !== type) return false;
+    if (peakBand !== "all") {
+      const peak = charge.maxPowerKw, index = Number(peakBand);
+      if (!finite(peak) || Number(peak) <= 0 || peak < (bounds[index - 1] ?? 0) || peak >= (bounds[index] ?? Infinity)) return false;
+    }
+    if (minTemp === null && maxTemp === null) return true;
+    const temp = charge.batteryTempStartC;
+    return finite(temp) && (minTemp === null || temp >= minTemp) && (maxTemp === null || temp <= maxTemp);
+  });
+}
+
+export function buildPersonalChargeCurve(charges) {
+  const samples = Array.from({ length: BAND_COUNT }, () => []);
+  let contributingSessions = 0;
+  for (const charge of rows(charges)) {
+    const bands = charge.personalCurve ?? summariseChargeCurve(charge.series);
+    if (!bands.some((value) => finite(value) && Number(value) > 0)) continue;
+    contributingSessions += 1;
+    for (let index = 0; index < BAND_COUNT; index++) {
+      const value = bands[index];
+      if (finite(value) && Number(value) > 0) samples[index].push(Number(value));
+    }
+  }
+  const medians = samples.map((band) => median(band));
+  const curve = samples.map((values, index) => {
+    const socStart = index * BAND_WIDTH, socEnd = socStart + BAND_WIDTH;
+    const band = { socStart, socEnd, socPct: (socStart + socEnd) / 2, sessions: values.length };
+    if (!values.length) {
+      const before = medians[index - 1], after = medians[index + 1];
+      const interpolated = before != null && after != null;
+      return { ...band, source: interpolated ? "interpolated" : "none", medianKw: interpolated ? (before + after) / 2 : null, confidence: 0 };
+    }
+    const sorted = values.slice().sort((a, b) => a - b);
+    return { ...band, source: "observed", meanKw: values.reduce((total, value) => total + value, 0) / values.length,
+      medianKw: medians[index], p10Kw: quantile(sorted, .1), p90Kw: quantile(sorted, .9),
+      confidence: Math.min(100, values.length * 10) };
+  });
+  return { curve, contributingSessions };
+}

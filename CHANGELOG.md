@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0-beta.11 — Phase B
+
+- Added personal AC and DC charging curves with observed-peak and starting battery temperature filters.
+- Added mean, median, P10/P90, session count, and a sample-based confidence score per battery band.
+- Marked short interpolated gaps and calculate compact curves from older compatible histories on demand.
+
 ## 3.0.0-beta.10 — Phase A feedback
 
 - Added compact daily distance, journey speed and battery power, and charging
