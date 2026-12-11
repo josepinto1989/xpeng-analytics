@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { analyseChargeSession, buildChargeComparison, buildPersonalChargeCurve, filterPersonalCharges, summariseChargeCurve } from "../src/charging-lab.js";
+import { analyseChargeSession, buildChargeComparison, buildPersonalChargeCurve, filterPersonalCharges, observedLowSocMinutes, summariseChargeCurve } from "../src/charging-lab.js";
+import { estimateCharging, observedChargingEfficiency } from "../src/charging-calculator.js";
 import { buildParkingInvestigation } from "../src/parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "../src/period-comparison.js";
 import { assessDataProtection } from "../src/data-protection.js";
@@ -30,6 +31,26 @@ assert.deepEqual(curve[4], { socStart: 20, socEnd: 25, socPct: 22.5, sessions: 2
 assert.deepEqual(curve[5], { socStart: 25, socEnd: 30, socPct: 27.5, sessions: 0, source: "interpolated", medianKw: 62.5, confidence: 0 });
 assert.equal(curve[7].source, "none", "Do not extrapolate or fill longer gaps");
 assert.equal(buildPersonalChargeCurve(Array(12).fill(dc)).curve[4].confidence, 100);
+
+const lowSession = [0, 0, 3, 6, 9, 12].map((socPct, elapsedMinutes) => ({ socPct, elapsedMinutes, powerKw: 10 }));
+assert.equal(observedLowSocMinutes(lowSession), 4 + 1 / 3);
+assert.equal(observedLowSocMinutes(lowSession.slice(2)), null);
+assert.equal(observedLowSocMinutes(lowSession.map((row, i) => ({ ...row, elapsedMinutes: i < 3 ? i : i + 10 }))), null);
+assert.equal(observedChargingEfficiency([{ batteryEnergyKwh: 9, wallEnergyKwh: 10 }, { batteryEnergyKwh: 12, wallEnergyKwh: 10 }]), 90);
+const makeLowCurve = (start) => buildPersonalChargeCurve([10, 12, 14].map((powerKw) => ({ socStartPct: start, socEndPct: 10,
+  series: [start, 7].map((socPct) => ({ socPct, powerKw })) })));
+const calculation = { start: 0, target: 10, chargerKw: 10, capacityKwh: 80, efficiencyPct: 80, price: 0, consumption: 20 };
+const full = estimateCharging({ ...calculation, ...makeLowCurve(0) });
+assert.deepEqual([full.complete, full.batteryKwh, full.gridKwh, full.lossKwh, full.coveredMinutes, full.averageKw, full.cost, full.rangeKm], [true, 8, 10, 2, 60, 10, 0, 40]);
+assert.equal(full.fastMinutes, 60);
+assert.equal(full.slowMinutes, 60);
+const partial = estimateCharging({ ...calculation, ...makeLowCurve(3) });
+assert.equal(partial.complete, false);
+assert.deepEqual(partial.ranges, [{ from: 3, to: 10 }]);
+assert.equal(partial.coveredMinutes, 42);
+assert.equal(partial.averageKw, null);
+assert.equal(estimateCharging({ ...calculation, ...makeLowCurve(3), start: 10 }), null);
+assert.equal(estimateCharging({ ...calculation, ...makeLowCurve(3), efficiencyPct: null }).coveredMinutes, null);
 
 const parking=buildParkingInvestigation([
   {startedAtUtc:"2026-10-01T22:00:00Z",endedAtUtc:"2026-10-02T07:00:00Z",durationHours:9,coveragePct:90,socLossPerDay:.5,averageWatts:100},

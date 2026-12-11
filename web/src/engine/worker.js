@@ -69,7 +69,7 @@ async function handle(message) {
         details = await loadRecordDetails(state, request);
       } catch (error) {
         console.error(error);
-        details = { chargeCurves: request.chargeCurveIds.map((chargeId) => ({ chargeId, personalCurve: [], personalCurveFailed: true })) };
+        details = { chargeCurves: request.chargeCurveIds.map((chargeId) => ({ chargeId, lowSocMinutes: null, personalCurveFailed: true })) };
       }
     } else {
       details = await loadRecordDetails(state, request, guardedProgress);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0-beta.12 — Phase C
+
+- Added a charging calculator using personal curves, available charger power and the selected charging filters.
+- Shows time and historical spread, battery and grid energy, losses, cost and range added where the inputs support them.
+- Reports partial curve coverage and identifies complete observed 0–10% sessions separately.
+
 ## 3.0.0-beta.11 — Phase B
 
 - Added personal AC and DC charging curves with observed-peak and starting battery temperature filters.

@@ -1245,3 +1245,9 @@ body{background:var(--app-canvas)}
 .personal-curve-table table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: .82rem; }
 .personal-curve-table :is(th, td) { padding: 8px; text-align: right; border-bottom: 1px solid var(--line); }
 .personal-curve-table :is(th, td):is(:first-child, :last-child) { text-align: left; }
+.charging-calculator { display: grid; gap: 12px; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.charging-calculator h3 { margin: 0; }
+.calculator-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin: 0; }
+.calculator-results > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+.calculator-results dt { color: var(--muted); font-size: .78rem; }
+.calculator-results dd { margin: 4px 0 0; font-size: 1rem; font-weight: 700; }

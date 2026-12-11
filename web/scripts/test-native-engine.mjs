@@ -106,15 +106,19 @@ const versionSevenRestored = await importHistory(versionSevenHistory);
 assert.equal(versionSevenRestored.sourceHistoryVersion, 7, "the previous segmented format must remain readable");
 const compactCharge = buildSnapshot(versionSevenRestored).charges[0];
 const expectedCurve = compactCharge.personalCurve;
+const expectedLowSoc = compactCharge.lowSocMinutes;
 assert.ok(expectedCurve.some((value) => value > 0));
 assert.equal(compactCharge.series, undefined);
 for (const shard of versionSevenRestored.shards) {
-  for (const charge of shard.summary.charges) delete charge.personalCurve;
+  for (const charge of shard.summary.charges) {
+    delete charge.personalCurve;
+    delete charge.lowSocMinutes;
+  }
 }
 const olderSegmented = await importHistory(await exportHistory(versionSevenRestored));
 assert.equal(buildSnapshot(olderSegmented).charges[0].personalCurve, undefined);
 const curveDetails = await loadRecordDetails(olderSegmented, { chargeCurveIds: [compactCharge.chargeId] });
-assert.deepEqual(curveDetails.chargeCurves, [{ chargeId: compactCharge.chargeId, personalCurve: expectedCurve }]);
+assert.deepEqual(curveDetails.chargeCurves, [{ chargeId: compactCharge.chargeId, personalCurve: expectedCurve, lowSocMinutes: expectedLowSoc }]);
 assert.deepEqual(curveDetails.charges, [], "older histories must load curve summaries without sending full telemetry");
 const refreshed = await rebuildHistoryFromSources(versionSevenHistory, [new File([source], "fixture.zip", { type: "application/zip" })], [], () => {}, { mode: "desktop", memoryBudgetBytes: 2_000_000_000 });
 assert.equal(refreshed.version, CURRENT_HISTORY_VERSION);

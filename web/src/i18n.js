@@ -2,6 +2,13 @@ import { simpleCopy } from "./simple-copy.js";
 
 export const translations = {
   "pt-PT": {
+    calculatorTitle: "Calculadora de carregamento", calculatorHelp: "Usa o tipo de carga e os filtros de pico e temperatura selecionados acima.",
+    calculatorStart: "Bateria inicial", calculatorTarget: "Bateria pretendida", calculatorCharger: "Potência disponível no posto", calculatorPrice: "Preço da energia", calculatorCurrency: "Moeda",
+    calculatorDuration: "Tempo estimado", calculatorPartialDuration: "Tempo dos troços cobertos", calculatorTimeRange: "Intervalo pelo histórico", calculatorRange: "Autonomia recuperada",
+    calculatorInvalid: "Introduz percentagens entre 0 e 100, um alvo acima do início e uma potência positiva.", calculatorCovered: "A curva só cobre estes troços:", calculatorNoCoverage: "A curva não cobre este intervalo de bateria.",
+    calculatorObservedLow: "Tempo observado de 0 a 10%:", calculatorObservedLowNone: "sem sessões completas para esta seleção.",
+    calculatorNoCapacity: "Capacidade útil indisponível. Podes indicar a versão da bateria em O meu carro.", calculatorNoEfficiency: "Eficiência histórica indisponível.", calculatorObservedCapacity: "Capacidade útil estimada pelo histórico:", calculatorProfileCapacity: "Capacidade útil de referência da versão:",
+    calculatorMethod: "A energia e a autonomia referem-se ao intervalo pedido. O tempo usa a curva, o limite do posto e a eficiência das sessões filtradas. O intervalo usa P10 e P90 quando existem pelo menos três sessões por faixa.", calculatorInterpolation: "O tempo inclui uma ou mais faixas interpoladas.",
     personalCurveTitle: "Curva de carregamento pessoal", personalCurveHelp: "Vê a potência habitual do teu carro à medida que a bateria carrega.",
     personalCurveType: "Tipo de carga", personalCurvePeak: "Pico observado", personalCurveMinTemp: "Temperatura inicial mín.", personalCurveMaxTemp: "Temperatura inicial máx.",
     personalCurvePeakHelp: "O pico é a potência registada na sessão. A potência nominal do posto pode ser diferente.",
@@ -213,6 +220,13 @@ export const translations = {
     dataProtectionKicker: "Proteção do histórico", dataProtectionTitle: "Estado dos teus dados", dataProtectionHelp: "Confirma rapidamente se o histórico recente e os backups estão protegidos.", dataProtection_good: "Protegido", dataProtection_attention: "Requer atenção", dataProtection_risk: "Em risco", latestTelemetry: "Última telemetria", daysAgo: "dias atrás", recoverableWindow: "Janela ainda recuperável", recoverableWindowHelp: "estimativa baseada na janela móvel de 30 dias", portableProtection: "Histórico portátil", protectedStatus: "Protegido", notProtectedStatus: "Sem backup", protectedByDrive: "cópia atual no Google Drive", protectedOnDevice: "cópia guardada neste browser", protectionNeeded: "exporta um .xpeng ou ativa um backup", upToDate: "Atualizado", updateNeeded: "Precisa de atualização", rawSourcesProtected: "fontes RAW protegidas", noRawSourcesProtected: "nenhuma fonte RAW protegida", coverageWarnings: "Avisos de cobertura", possibleExportGaps: "intervalos possíveis entre exports", odometerGaps: "avanços do odómetro sem telemetria", noCoverageWarnings: "nenhum aviso conhecido", dataProtectionDisclaimer: "A janela recuperável é uma estimativa. A XPENG pode fornecer dados incompletos mesmo dentro do período selecionado.", dataUnavailable: "Sem dados",
   },
   en: {
+    calculatorTitle: "Charging calculator", calculatorHelp: "Uses the charge type, peak and temperature filters selected above.",
+    calculatorStart: "Starting battery level", calculatorTarget: "Target battery level", calculatorCharger: "Available charger power", calculatorPrice: "Energy price", calculatorCurrency: "Currency",
+    calculatorDuration: "Estimated time", calculatorPartialDuration: "Time for covered sections", calculatorTimeRange: "Range from history", calculatorRange: "Range added",
+    calculatorInvalid: "Enter battery levels from 0 to 100, a target above the start, and positive charger power.", calculatorCovered: "The curve covers only these sections:", calculatorNoCoverage: "The curve does not cover this battery interval.",
+    calculatorObservedLow: "Observed time from 0 to 10%:", calculatorObservedLowNone: "no complete sessions for this selection.",
+    calculatorNoCapacity: "Usable capacity is unavailable. You can select your battery variant in My Car.", calculatorNoEfficiency: "Historical efficiency is unavailable.", calculatorObservedCapacity: "Usable capacity estimated from history:", calculatorProfileCapacity: "Usable capacity from vehicle profile:",
+    calculatorMethod: "Energy and range refer to the requested interval. Time uses the curve, charger limit and filtered session efficiency. The time range uses P10 and P90 when at least three sessions cover each band.", calculatorInterpolation: "The estimated time includes one or more interpolated bands.",
     personalCurveTitle: "Personal charging curve", personalCurveHelp: "See your car’s typical charging power as battery level rises.",
     personalCurveType: "Charge type", personalCurvePeak: "Observed peak", personalCurveMinTemp: "Min. starting temperature", personalCurveMaxTemp: "Max. starting temperature",
     personalCurvePeakHelp: "Peak is the power recorded during the session. The charger’s rated power may differ.",

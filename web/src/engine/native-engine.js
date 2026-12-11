@@ -8,7 +8,7 @@ import { mergeRawArchiveRegistry, normaliseRawArchiveRegistry, rawArchiveRecord 
 import { bestZeroToHundredSeconds } from "../lifetime-highlights.js";
 import { CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "../history-version.js";
 import { ExportFileBuilder, createStoredZip, csvCell } from "./csv-export.js";
-import { summariseChargeCurve } from "../charging-lab.js";
+import { chargeCurveSummary } from "../charging-lab.js";
 
 const FAMILY_MARKERS = {
   operation: "driving_operation",
@@ -972,7 +972,7 @@ function compactSnapshot(snapshot) {
     detailLoaded: false,
     gps: journey.gps ? { ...journey.gps, segments: undefined, available: true } : null,
   }));
-  const charges = (snapshot.charges || []).map(({ series, ...charge }) => ({ ...charge, personalCurve: summariseChargeCurve(series), detailLoaded: false }));
+  const charges = (snapshot.charges || []).map(({ series, ...charge }) => ({ ...charge, ...chargeCurveSummary(series), detailLoaded: false }));
   return { ...snapshot, telemetry, trips, journeys, charges };
 }
 
@@ -1346,7 +1346,7 @@ export async function loadRecordDetails(state, request = {}, report = () => {}) 
   for (const trip of state.snapshot.trips || []) if (tripIds.has(trip.tripId) || requestedJourneyTripIds.has(trip.tripId)) keys.add(String(trip.date).slice(0, 7));
   for (const charge of state.snapshot.charges || []) {
     if (chargeIds.has(charge.chargeId) || curveIds.has(charge.chargeId)) keys.add(String(charge.date).slice(0, 7));
-    if (curveIds.has(charge.chargeId)) curves.set(charge.chargeId, []);
+    if (curveIds.has(charge.chargeId)) curves.set(charge.chargeId, { personalCurve: [], lowSocMinutes: null });
   }
   const details = { trips: [], journeys: [], charges: [] };
   for (const key of keys) {
@@ -1357,10 +1357,10 @@ export async function loadRecordDetails(state, request = {}, report = () => {}) 
     details.journeys.push(...full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).map((journey) => ({ ...journey, detailLoaded: true })));
     details.charges.push(...full.charges.filter((charge) => chargeIds.has(charge.chargeId)).map((charge) => ({ ...charge, detailLoaded: true })));
     for (const charge of full.charges) {
-      if (curves.has(charge.chargeId)) curves.set(charge.chargeId, summariseChargeCurve(charge.series));
+      if (curves.has(charge.chargeId)) curves.set(charge.chargeId, chargeCurveSummary(charge.series));
     }
   }
-  details.chargeCurves = [...curves].map(([chargeId, personalCurve]) => ({ chargeId, personalCurve }));
+  details.chargeCurves = [...curves].map(([chargeId, summary]) => ({ chargeId, ...summary }));
   return details;
 }
 

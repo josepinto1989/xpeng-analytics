@@ -86,6 +86,29 @@ export function summariseChargeCurve(series) {
   return readings.map((band) => median(band));
 }
 
+export function observedLowSocMinutes(series) {
+  let start = null, previous = null;
+  for (const point of rows(series)) {
+    if (![point?.elapsedMinutes, point?.socPct, point?.powerKw].every(finite) || Number(point.powerKw) <= 0) {
+      start = previous = null;
+      continue;
+    }
+    const time = Number(point.elapsedMinutes), soc = Number(point.socPct);
+    if (!previous || time < previous.time || time - previous.time > 5 || soc < previous.soc || soc - previous.soc > 5) start = null;
+    if (soc === 0) start ??= time;
+    if (start !== null && previous && soc >= 10 && previous.soc < 10) {
+      const end = previous.time + (time - previous.time) * (10 - previous.soc) / (soc - previous.soc);
+      return end > start ? end - start : null;
+    }
+    previous = { time, soc };
+  }
+  return null;
+}
+
+export function chargeCurveSummary(series) {
+  return { personalCurve: summariseChargeCurve(series), lowSocMinutes: observedLowSocMinutes(series) };
+}
+
 function quantile(sorted, fraction) {
   const index = (sorted.length - 1) * fraction;
   const lower = Math.floor(index), upper = Math.ceil(index);
@@ -108,6 +131,7 @@ export function filterPersonalCharges(charges, { type, peakBand = "all", minTemp
 
 export function buildPersonalChargeCurve(charges) {
   const samples = Array.from({ length: BAND_COUNT }, () => []);
+  const coverage = Array.from({ length: BAND_COUNT }, () => []);
   let contributingSessions = 0;
   for (const charge of rows(charges)) {
     const bands = charge.personalCurve ?? summariseChargeCurve(charge.series);
@@ -115,7 +139,13 @@ export function buildPersonalChargeCurve(charges) {
     contributingSessions += 1;
     for (let index = 0; index < BAND_COUNT; index++) {
       const value = bands[index];
-      if (finite(value) && Number(value) > 0) samples[index].push(Number(value));
+      if (!finite(value) || Number(value) <= 0) continue;
+      samples[index].push(Number(value));
+      if (finite(charge.socStartPct) && finite(charge.socEndPct)) {
+        const from = Math.max(index * BAND_WIDTH, Number(charge.socStartPct));
+        const to = Math.min((index + 1) * BAND_WIDTH, Number(charge.socEndPct));
+        if (to > from) coverage[index].push([from, to]);
+      }
     }
   }
   const medians = samples.map((band) => median(band));
@@ -132,5 +162,5 @@ export function buildPersonalChargeCurve(charges) {
       medianKw: medians[index], p10Kw: quantile(sorted, .1), p90Kw: quantile(sorted, .9),
       confidence: Math.min(100, values.length * 10) };
   });
-  return { curve, contributingSessions };
+  return { curve, coverage, contributingSessions };
 }

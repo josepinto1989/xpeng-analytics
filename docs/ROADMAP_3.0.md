@@ -32,6 +32,10 @@ Observed peaks alone cannot identify a charger's nominal power.
 
 ## C. Smart Charging Calculator
 
+Beta 12 adds the calculator to the personal charging curve. A partial interval
+shows its covered sections. The 0–10% result includes the observed median and
+session count when complete readings exist in the selection.
+
 Use the personal curves with start and target battery percentages, charger
 power, charge type and temperature. Estimate duration and its likely interval,
 battery and grid energy, losses, average power, cost and range recovered.
@@ -89,4 +93,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). C through K remain roadmap items.
+[Privacy](../PRIVACY.md). D through K remain roadmap items.
