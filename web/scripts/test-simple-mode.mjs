@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { initialDashboardMode, pageForMode, readPreference, simplePages } from "../src/dashboard-preferences.js";
+import { consumptionForDays, dashboardPeriod, estimatedRangeFor, efficiencyForCharges, comparedWithTypical } from "../src/dashboard-metrics.js";
+import { chargingCosts, simplePeriodModel } from "../src/simple-dashboard-model.js";
+import { distanceValue, consumptionValue } from "../src/units.js";
+import { ownershipMaps } from "../src/ownership-metadata.js";
+import { translator } from "../src/i18n.js";
+
+const storage = (entries) => ({ getItem: (key) => entries[key] ?? null });
+assert.equal(initialDashboardMode(storage({})), "simple");
+assert.equal(initialDashboardMode(storage({ "xpeng-analytics-tutorial-v1": "complete" })), "advanced");
+assert.equal(initialDashboardMode(storage({ "xpeng-analytics-view-mode": "simple", "xpeng-analytics-tutorial-v1": "complete" })), "simple");
+assert.equal(readPreference("units", ["metric", "imperial"], "metric", { getItem() { throw new Error(); } }), "metric");
+assert.equal(pageForMode("journeys", "advanced"), "journeys");
+assert.equal(pageForMode("charging", "simple"), "charging");
+assert.equal(pageForMode("ownership", "simple"), "myCar");
+assert.equal(pageForMode("myCar", "advanced", "ownership"), "ownership");
+assert.equal(pageForMode("insights", "simple", "battery"), "battery");
+assert.deepEqual(simplePages, ["overview", "journeys", "charging", "battery", "myCar"]);
+assert.deepEqual(dashboardPeriod("custom", "", { start: "2026-03-03", end: "2026-03-01" }), { start: "2026-03-01", end: "2026-03-03" });
+assert.deepEqual(dashboardPeriod("7", "2026-03-03"), { start: "2026-02-25", end: "2026-03-03" });
+
+const daily = [{ date: "2026-03-01", distanceKm: 100, netEnergyKwh: 20 }];
+const charges = [{ date: "2026-03-01", chargeId: "1", batteryEnergyKwh: 30, wallEnergyKwh: 40 }];
+const data = { daily, charges, battery: { history: [{ date: "2026-03-01", capacityKwh: 72 }] } };
+const model = simplePeriodModel(data, "all");
+assert.equal(model.consumption, consumptionForDays(daily));
+assert.equal(model.efficiency, efficiencyForCharges(charges));
+assert.equal(model.estimatedRange, estimatedRangeFor(72, 20));
+assert.equal(model.estimatedRange, 360);
+assert.equal(model.previousDistance, null);
+assert.equal(simplePeriodModel({}, "all").estimatedRange, null);
+assert.equal(simplePeriodModel({}, "all").chargedEnergy, null);
+assert.equal(consumptionForDays([{ distanceKm: 100, netEnergyKwh: null }]), null);
+assert.equal(efficiencyForCharges([{ batteryEnergyKwh: null, wallEnergyKwh: 40 }]), null);
+assert.equal(distanceValue(100, "imperial").toFixed(2), "62.14");
+assert.equal(consumptionValue(20, "imperial").toFixed(2), "3.11");
+assert.equal(translator("pt-PT")("v3MyCar"), "O meu carro");
+assert.equal(translator("en")("v3MyCar"), "My Car");
+
+const prices = ownershipMaps({ activeTariffId: "home", tariffs: [
+  { id: "home", name: "Home", pricePerKwh: .2, currency: "EUR", category: "all" },
+  { id: "away", name: "Away", pricePerKwh: .3, currency: "GBP", category: "work" },
+], chargeCategories: [{ id: "2", category: "work" }] });
+assert.equal(chargingCosts(charges, prices).totals.get("EUR"), 8);
+assert.equal(chargingCosts(charges, prices).unitRate.amount, 8 / 30);
+assert.equal(chargingCosts([{ ...charges[0], wallEnergyKwh: null }], prices).totals.size, 0);
+assert.equal(chargingCosts([...charges, { ...charges[0], chargeId: "2" }], prices).totals.size, 2);
+assert.equal(chargingCosts([...charges, { ...charges[0], chargeId: "2" }], prices).unitRate, null);
+const sessions = Array.from({ length: 5 }, (_, i) => ({ chargeId: i, chargeType: i === 3 ? "DC" : "AC",
+  durationMinutes: 10 + i, startedAtUtc: `2026-03-0${i + 1}T12:00:00Z` }));
+assert.deepEqual(comparedWithTypical(sessions[4], sessions, "durationMinutes", "chargeId", "chargeType"), { value: 11, count: 3 });
+assert.equal(comparedWithTypical(sessions[3], sessions, "durationMinutes", "chargeId", "chargeType"), null);
+const compared = simplePeriodModel({ daily: [
+  { date: "2026-03-01", distanceKm: 50, netEnergyKwh: 10 },
+  { date: "2026-03-02", distanceKm: 80, netEnergyKwh: 12 },
+] }, "custom", "2026-03-02", { start: "2026-03-02", end: "2026-03-02" });
+assert.equal(compared.consumption, 15);
+assert.equal(compared.previousConsumption, 20);
+assert.equal(compared.previousDistance, 50);
+console.log("Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed.");

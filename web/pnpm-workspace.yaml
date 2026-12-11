@@ -1,0 +1,2 @@
+overrides:
+  "pyodide>ws": "8.23.0"

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0-beta.9 — Phase A
+
+- Rebuilt Simple mode around Overview, Journeys, Charging, Battery and My Car.
+- Added plain-language summaries, recorded history comparisons, backup status,
+  and direct links from a journey or charge into Advanced.
+- Kept a shared history, period, record selection and compatible list filters
+  when switching modes. Remembered mode, language and units on the device.
+- Moved the map into an optional journey view and kept elevation below it.
+- Updated the build and legacy runtime dependencies to address audit findings.
+- Added the dedicated 3.0 roadmap and synthetic regression checks.
+
 ## 3.0.0-beta.5 — 2026-11-08
 
 - Rebalanced Simple mode to show useful analysis without exposing the complete technical dashboard.

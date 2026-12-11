@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, extname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fixture } from "./synthetic-vehicle-fixture.mjs";
+
+const require = createRequire(import.meta.url);
+const { chromium, firefox, devices } = require(process.env.XPENG_PLAYWRIGHT || "playwright");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const baseline = resolve(root, "../tmp/phase-a-baseline");
+const output = resolve(root, "../tmp/phase-a-qa");
+await mkdir(output, { recursive: true });
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".json": "application/json", ".wasm": "application/wasm" };
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const legacy = url.pathname.startsWith("/baseline/");
+  const directory = legacy ? baseline : resolve(root, "dist");
+  const path = resolve(directory, "." + (legacy ? url.pathname.slice("/baseline".length) : url.pathname) + (url.pathname.endsWith("/") ? "index.html" : ""));
+  if (!path.startsWith(directory + sep)) return res.writeHead(404).end();
+  try {
+    const body = await readFile(path);
+    res.writeHead(200, { "content-type": mime[extname(path)] || "application/octet-stream" }).end(body);
+  }
+  catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const url = `http://127.0.0.1:${server.address().port}`;
+const fixtureUtc = Math.floor(Date.UTC(2026, 11, 3, 10) / 1000);
+const sevenDays = [...Array(8)].map((_, i) => ({
+  name: `synthetic-day-${i}.zip`, mimeType: "application/zip",
+  buffer: fixture(45 + i * 4, 35 + i, fixtureUtc + i * 86_400, { chargeSeconds: 6_000 + i * 40, chargeTemp: 20 + i * 2 }),
+}));
+const textOf = (page, selector) => page.locator(selector).innerText();
+const clickNav = async (page, name, mobile = false) => {
+  const scope = page.locator(mobile ? ".simple-nav-mobile" : ".dashboard-sidebar nav");
+  await scope.getByRole("button", { name, exact: true }).click();
+};
+async function load(page, path, mode, files = sevenDays, returning = false) {
+  await page.addInitScript(({ mode, returning }) => {
+    if (mode && !localStorage.getItem("xpeng-analytics-view-mode")) localStorage.setItem("xpeng-analytics-view-mode", mode);
+    if (returning) localStorage.setItem("xpeng-analytics-tutorial-v1", "complete");
+  }, { mode, returning });
+  await page.goto(url + path);
+  if (!returning) await page.locator(".tutorial-layer").getByRole("button", { name: /^skip$/i }).click();
+  await page.waitForFunction(() => document.querySelector("#xpeng-files")?.disabled === false);
+  await page.locator("#xpeng-files").setInputFiles(files);
+  await page.locator(".dashboard-shell").waitFor();
+  await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+  await page.locator(".tutorial-layer").waitFor({ state: "hidden" });
+}
+
+async function check(browser, name, mobile = false) {
+  const context = await browser.newContext(mobile && name !== "firefox" ? devices["Pixel 7"] : {
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const errors = [], external = new Set();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await context.route("**/*", (route) => {
+    const requestUrl = route.request().url();
+    if (requestUrl.startsWith(url)) return route.continue();
+    external.add(new URL(requestUrl).origin);
+    return route.abort();
+  });
+  await load(page, "/", null);
+  await page.locator(".simple-experience").waitFor();
+  assert.match(await textOf(page, ".simple-big"), /km/);
+  assert.equal(await page.locator(mobile ? ".simple-nav-mobile button" : ".dashboard-sidebar nav button").count(), 5);
+  const boxed = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  assert.ok(boxed, "Simple overview fits the viewport");
+  if (name === "chrome") await page.screenshot({ path: resolve(output, mobile ? "simple-overview-mobile.png" : "simple-overview-desktop.png"), fullPage: true, animations: "disabled" });
+
+  await clickNav(page, "Journeys", mobile);
+  const journey = page.locator(".simple-history li button");
+  assert.equal(await journey.count(), sevenDays.length);
+  await journey.nth(1).click();
+  await page.getByRole("searchbox").fill("2026");
+  const active = await journey.nth(1).innerText();
+  if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-journeys.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Open in Advanced" }).click();
+  await page.locator(".view-advanced .journey-workspace").waitFor();
+  await page.locator(".view-advanced .settings-trigger:visible").click();
+  await page.locator("#dashboard-settings").getByRole("button", { name: /Simple/ }).click();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "2026");
+  assert.equal(await textOf(page, ".simple-history button[aria-current]"), active);
+
+  await clickNav(page, "Charging", mobile);
+  await page.locator(".simple-filters select").first().selectOption("DC");
+  assert.equal(await page.locator(".simple-history li").count(), 0);
+  await page.locator(".simple-filters select").first().selectOption("AC");
+  assert.equal(await page.locator(".simple-history li").count(), sevenDays.length);
+  if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-charging.png"), animations: "disabled" });
+  await clickNav(page, "Battery", mobile);
+  await page.getByRole("heading", { name: "How far can I go?" }).waitFor();
+  assert.match(await textOf(page, ".simple-big"), /\d.*km/);
+  if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-battery.png"), animations: "disabled" });
+  await clickNav(page, "My Car", mobile);
+  await page.locator(".simple-experience").getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.locator("#dashboard-settings");
+  await settings.getByRole("combobox").nth(0).selectOption("pt-PT");
+  await settings.getByRole("combobox").nth(1).selectOption("imperial");
+  await settings.getByRole("button", { name: /Tema escuro|Escuro/i }).click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.match(await textOf(page, ".dashboard-topbar h1"), /O meu carro/);
+  if (name === "chrome" && mobile) await page.screenshot({ path: resolve(output, "simple-my-car-dark-mobile.png"), animations: "disabled" });
+  await clickNav(page, "Visão geral", mobile);
+  assert.match(await textOf(page, ".simple-big"), /mi/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Portuguese imperial layout fits");
+  // The staged app uses no third-party service until a user opens a map or Drive.
+  assert.deepEqual([...external], []);
+  assert.deepEqual(errors, []);
+  if (name === "chrome" && !mobile) {
+    await clickNav(page, "O meu carro");
+    const downloads = page.waitForEvent("download");
+    await page.locator(".data-actions button.primary-action").first().click();
+    const history = await downloads;
+    const restorePath = resolve(output, "synthetic-roundtrip.xpeng");
+    await history.saveAs(restorePath);
+    // Both duplicate input and a later archive use the same live worker.
+    const later = { name: "synthetic-later.zip", mimeType: "application/zip", buffer: fixture(54, 41, fixtureUtc + 8 * 86_400) };
+    await page.locator(".dashboard-upload input").setInputFiles([sevenDays[0], later]);
+    await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+    await clickNav(page, "Viagens");
+    await page.waitForFunction(() => document.querySelectorAll(".simple-history li").length === 9);
+    await clickNav(page, "O meu carro");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator(".data-actions .secondary-action input").setInputFiles(restorePath);
+    await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+    await clickNav(page, "Viagens");
+    await page.waitForFunction(() => document.querySelectorAll(".simple-history li").length === 8);
+    await clickNav(page, "O meu carro");
+    await page.getByRole("checkbox", { name: /Guardar este histórico neste dispositivo/ }).check();
+    await page.waitForFunction(() => [...document.querySelectorAll(".persistent-history-panel button")]
+      .some((button) => !button.disabled && button.textContent.includes("Eliminar histórico guardado")));
+    await page.reload();
+    await page.locator(".simple-experience").waitFor({ timeout: 30000 });
+    assert.match(await textOf(page, ".simple-big"), /mi/);
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+    assert.equal(await page.locator("html").getAttribute("lang"), "pt-PT");
+    assert.deepEqual([...external], []);
+    assert.deepEqual(errors, []);
+
+    await clickNav(page, "O meu carro");
+    const points = Array.from({ length: 181 }, (_, i) =>
+      `<trkpt lat="${38.7 + i * .00001}" lon="${-9.1 - i * .00001}"><ele>${20 + i / 3}</ele><time>${new Date((fixtureUtc + 60 + i) * 1000).toISOString()}</time></trkpt>`);
+    const gpx = { name: "synthetic-route.gpx", mimeType: "application/gpx+xml",
+      buffer: Buffer.from(`<gpx version="1.1"><trk><trkseg>${points.join("")}</trkseg></trk></gpx>`) };
+    await page.locator(".dashboard-upload input").setInputFiles(gpx);
+    await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+    await clickNav(page, "Viagens");
+    await page.locator(".simple-history button").filter({ hasText: "Com mapa" }).click();
+    assert.deepEqual([...external], [], "Route tiles must only be requested on explicit opening");
+    await page.getByRole("button", { name: "Ver mapa e gráficos" }).click();
+    await page.locator(".leaflet-container").waitFor();
+    await page.locator(".route-elevation").waitFor();
+    assert.deepEqual([...external], ["https://tile.openstreetmap.org"]);
+    assert.deepEqual(errors, []);
+  }
+  await context.close();
+}
+
+async function compareAdvanced(browser) {
+  const results = [];
+  for (const [label, path] of [["baseline", "/baseline/"], ["candidate", "/"]]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: "Europe/Lisbon" });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await load(page, path, "advanced", sevenDays, true);
+    const screenshot = async (screen) => {
+      await page.locator(".dashboard-content").screenshot({ path: resolve(output, `advanced-${label}-${screen}.png`), animations: "disabled" });
+    };
+    const headings = {};
+    for (const screen of ["overview", "journeys", "charging", "battery"]) {
+      if (screen !== "overview") {
+        const nav = page.locator(".dashboard-sidebar nav");
+        const labels = { journeys: "Journeys", charging: "Charging", battery: "Battery" };
+        const groupNames = { journeys: "driving", charging: "energy", battery: "vehicle" };
+        const group = nav.locator(`[data-tutorial="${groupNames[screen]}"]`);
+        await group.locator(".nav-group-toggle").click();
+        const section = nav.getByRole("button", { name: labels[screen], exact: true });
+        if (await section.getAttribute("aria-current") !== "page") await section.click();
+      }
+      await page.locator(".dashboard-content h2, .dashboard-content article").first().waitFor();
+      if (screen === "journeys") await page.locator(".journey-detail-shell:not(.is-updating) .journey-workspace").waitFor();
+      if (screen === "charging") await page.locator(".technical-grid .recharts-line-curve").first().waitFor({ state: "attached" });
+      await cdp.send("HeapProfiler.collectGarbage");
+      const before = (await cdp.send("Runtime.getHeapUsage")).usedSize;
+      headings[screen] = await page.locator(".dashboard-topbar h1").textContent();
+      await screenshot(screen);
+      await cdp.send("HeapProfiler.collectGarbage");
+      const after = (await cdp.send("Runtime.getHeapUsage")).usedSize;
+      results.push({ label, screen, heapMiB: +(after / 1_048_576).toFixed(2), renderHeapMiB: +(before / 1_048_576).toFixed(2) });
+    }
+    results.push({ label, headings });
+    await context.close();
+  }
+  await writeFile(resolve(output, "advanced-summary.json"), JSON.stringify(results, null, 2));
+}
+
+const targets = process.argv.slice(2);
+try {
+  for (const name of targets.length ? targets : ["chrome", "edge", "firefox"]) {
+    const browser = name === "firefox" ? await firefox.launch() : await chromium.launch({ channel: name === "edge" ? "msedge" : "chrome" });
+    try {
+      await check(browser, name);
+      await check(browser, name, true);
+      if (name === "chrome") await compareAdvanced(browser);
+      console.log(`${name} desktop and mobile-width dashboard checks passed.`);
+    } finally { await browser.close(); }
+  }
+} finally { await new Promise((done) => server.close(done)); }

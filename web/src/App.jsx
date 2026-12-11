@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultLocale, translator } from "./i18n.js";
+import { initialDashboardMode, readPreference, savePreference } from "./dashboard-preferences.js";
 import { APP_VERSION } from "./version.js";
 import { classifyLocalFiles, createImportPlan } from "./file-selection.js";
 import TutorialOverlay from "./TutorialOverlay.jsx";
@@ -145,7 +146,9 @@ const isNativeHistory = (buffer) => {
 };
 
 export default function App() {
-  const [locale, setLocale] = useState(defaultLocale);
+  const [locale, setLocale] = useState(() => readPreference("locale", ["en", "pt-PT"], defaultLocale()));
+  const [startingDashboardMode] = useState(initialDashboardMode);
+  const [dashboardMode, setDashboardMode] = useState(startingDashboardMode);
   const [theme, setTheme] = useState(initialTheme);
   const [tutorialStatus, setTutorialStatus] = useState(() => readTutorialState());
   const [tutorialMode, setTutorialMode] = useState(null);
@@ -229,7 +232,12 @@ export default function App() {
   const tutorialAutoStartedRef = useRef({ landing: false, dashboard: false });
   const detailRequestsRef = useRef(new Set());
   const t = useMemo(() => translator(locale), [locale]);
-  const tutorialSteps = useMemo(() => tutorialMode === "dashboard" ? [
+  const tutorialSteps = useMemo(() => tutorialMode === "dashboard" && dashboardMode === "simple" ? [
+    { target: [".dashboard-topbar"], title: t("v3Overview"), body: t("v3GuideModes") },
+    { target: [".period-bar"], title: t("tutorialFiltersTitle"), body: t("tutorialFiltersBody") },
+    { target: [".simple-nav-mobile", ".dashboard-sidebar nav"], title: t("tutorialNavigationTitle"), body: t("v3GuidePages") },
+    { target: [".settings-trigger"], title: t("tutorialSettingsTitle"), body: t("tutorialSettingsBody") },
+  ] : tutorialMode === "dashboard" ? [
     { target: [".dashboard-topbar"], title: t("tutorialDashboardTitle"), body: t("tutorialDashboardBody") },
     { target: [".period-bar", ".mobile-nav"], title: t("tutorialFiltersTitle"), body: t("tutorialFiltersBody") },
     { target: ["[data-tutorial='driving']", ".mobile-nav"], title: t("tutorialNavigationTitle"), body: t("tutorialNavigationBody") },
@@ -244,7 +252,7 @@ export default function App() {
     { target: [".landing-drop-zone"], title: t("tutorialImportTitle"), body: t("tutorialImportBody") },
     { target: [".start-options"], title: t("tutorialContinueTitle"), body: t("tutorialContinueBody") },
     { target: [".gpx-next-step"], title: t("tutorialPortableTitle"), body: t("tutorialPortableBody") },
-  ], [tutorialMode, t]);
+  ], [dashboardMode, tutorialMode, t]);
 
   useEffect(() => {
     if (busy || persistence.loading || tutorialMode) return;
@@ -269,6 +277,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    savePreference("locale", locale);
   }, [locale]);
 
   useEffect(() => {
@@ -1214,6 +1223,8 @@ export default function App() {
   if (snapshot) {
     return <><BetaBanner t={t}/><React.Suspense fallback={<main className="app-shell"><div className="section-empty"><strong>{t("loadingEngine")}</strong></div></main>}><Dashboard
       data={snapshot}
+      startingDashboardMode={startingDashboardMode}
+      onViewModeChanged={setDashboardMode}
       locale={locale}
       setLocale={setLocale}
       t={t}

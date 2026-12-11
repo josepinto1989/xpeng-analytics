@@ -27,6 +27,9 @@
 
 ## Why this exists
 
+The [3.0 roadmap](docs/ROADMAP_3.0.md) describes the work under test in staging.
+See the [Phase A checklist](docs/PHASE_A_VALIDATION.md) for local testing.
+
 XPENG's Data Act export contains a surprising amount of useful information,
 but it is not easy to explore. I built XPENG Analytics to turn that export
 into something understandable without asking owners to upload their driving

@@ -1,7 +1,7 @@
-# Private staging workflow
+# Staging workflow
 
-The private repository `josepinto1989/xpeng-analytics-staging` is used for
-hands-on validation before a change is promoted to the public project.
+The public staging repository `josepinto1989/xpeng-analytics-staging` and its
+GitHub Pages site host prerelease testing.
 
 ## Rules
 
@@ -9,11 +9,11 @@ hands-on validation before a change is promoted to the public project.
   locations, or screenshots containing personal information.
 - Keep the public repository as the authoritative release history.
 - Develop a candidate on a `codex/` branch and push the reviewed commit to the
-  private staging repository.
+  staging repository.
 - Run the public-tree audit, Python tests, web tests, and production build before
   asking for owner testing.
-- Do not enable GitHub Pages for staging. A private repository does not by
-  itself guarantee that a Pages website is private.
+- Staging Pages deploys from staging main. Use only synthetic or adequately
+  anonymised material in anything published.
 - Promote the same reviewed commit or an explicitly reviewed follow-up commit;
   do not reimplement the feature separately in the public repository.
 

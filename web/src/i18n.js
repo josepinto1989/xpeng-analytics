@@ -1,3 +1,5 @@
+import { simpleCopy } from "./simple-copy.js";
+
 export const translations = {
   "pt-PT": {
     viewMode: "Modo de visualização", simpleMode: "Simples", advancedMode: "Avançado", simpleModeHelp: "O essencial", advancedModeHelp: "Todas as análises", navGroup_simple: "O essencial",
@@ -410,6 +412,8 @@ export const translations = {
 };
 
 export const defaultLocale = () => "en";
+
+for (const [locale, copy] of Object.entries(simpleCopy)) Object.assign(translations[locale], copy);
 
 export function translator(locale) {
   const selected = translations[locale] ?? translations.en;

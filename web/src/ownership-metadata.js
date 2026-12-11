@@ -71,7 +71,7 @@ export function chargeEstimatedCost(charge, tariff, metadata = {}) {
   if (metadata.free) return 0;
   if (metadata.manualCost != null && Number.isFinite(Number(metadata.manualCost))) return Math.max(0, Number(metadata.manualCost));
   const energy = Number(charge?.wallEnergyKwh);
-  if (!Number.isFinite(energy) || !tariff) return null;
+  if (charge?.wallEnergyKwh == null || charge.wallEnergyKwh === "" || !Number.isFinite(energy) || !tariff) return null;
   let price = Number(tariff.pricePerKwh);
   if (tariff.model === "time") {
     const startedAt = new Date(charge?.startedAtUtc || ""), hour = Number.isFinite(startedAt.getTime()) ? startedAt.getHours() : NaN, start = Number(tariff.peakStartHour), end = Number(tariff.peakEndHour);
@@ -82,7 +82,11 @@ export function chargeEstimatedCost(charge, tariff, metadata = {}) {
 }
 
 export function chargeCostBreakdown(charge, value) {
-  const maps = ownershipMaps(value), metadata = maps.charges.get(charge?.chargeId) || {};
+  return chargeCostFromMaps(charge, ownershipMaps(value));
+}
+
+export function chargeCostFromMaps(charge, maps) {
+  const metadata = maps.charges.get(charge?.chargeId) || {};
   const tariff = maps.ownership.tariffs.find((item) => item.id === metadata.tariffId)
     || maps.ownership.tariffs.find((item) => item.category !== "all" && item.category === metadata.category)
     || maps.activeTariff;

@@ -1,0 +1,84 @@
+# XPENG Analytics 3.0 roadmap
+
+The staging channel hosts 3.0 candidates. The existing [roadmap](ROADMAP.md)
+continues to track the earlier releases, compatibility work and commitments.
+Promotion to production requires explicit owner approval.
+
+## A. Simple and Advanced
+
+Build a question-led, mobile-first Simple experience in Portuguese and English
+with light and dark themes. Keep the existing Advanced workspace, original
+import engine, versioned history, and local and Drive backup flows. Both modes
+use the same snapshot and calculations. Preserve the selected date range,
+compatible filters and records across the mode switch. Use the
+[validation checklist](PHASE_A_VALIDATION.md) before considering promotion.
+
+## B. Personal Charging Curve
+
+Extend Charging Lab with separate AC and DC curves. Group by available or
+observed power and filter by temperature. Show mean, median, P10/P90, session
+count per battery percentage band and confidence from 0 to 100%. Update the
+curve after imports. Model-specific references may fill gaps and should be
+identified as such. Distinguish measured, interpolated and estimated points.
+Observed peaks alone cannot identify a charger's nominal power.
+
+## C. Smart Charging Calculator
+
+Use the personal curves with start and target battery percentages, charger
+power, charge type and temperature. Estimate duration and its likely interval,
+battery and grid energy, losses, average power, cost and range recovered.
+
+## D. Personal Consumption Curve
+
+Model energy use at steady speeds. Consider temperature, driving style,
+configuration, gradient when available, and data quantity and quality.
+
+## E. Export and routing integration
+
+Investigate local CSV, JSON, SVG and PNG exports and verify supported formats
+for ABRP, HERE EV Routing and TomTom EV Routing before implementation.
+Prefer manual exports created on the device.
+
+## F. Personal Range Simulator
+
+Estimate range for a chosen starting and ending battery level using usable
+capacity, speed, historical consumption, temperature and configuration.
+
+## G. Battery Lifetime Analytics
+
+Track equivalent full cycles, cumulative energy, temperature exposure, observed
+time at high and low battery levels, and exposure to fast charging. Report
+observed conditions and quantify coverage before interpreting estimates.
+
+## H. Software Update Impact
+
+Record XOS versions and update dates. Compare consumption, charging,
+regeneration, range, parked losses and efficiency before and after each update.
+Show relevant differences in weather, routes and usage where available.
+
+## I. Charging Optimisation
+
+Explore useful charging windows, a charging performance score, range recovered
+per minute and comparisons across strategies and the vehicle's own baseline.
+
+## J. Configurations and total cost of ownership
+
+Track tyres, bike racks, trailers, roof boxes, payload and other configurations.
+Extend costs to purchase, estimated depreciation, insurance, maintenance, tyres,
+energy and finance. Calculate total cost per kilometre where evidence supports it.
+
+## K. Community benchmarks
+
+Research local reference-profile imports and public aggregated datasets. Any
+future sharing model requires explicit owner approval. A central telemetry
+database is outside the scope of the project.
+
+## Personal EV Model
+
+The long-term goal is a local model that combines charging curves, usable
+capacity, speed-dependent use, thermal behavior, efficiency, configurations and
+observed history. The model stays on the owner's device.
+
+Import, calculations and history remain local. Google Drive is optional and
+owned by the user. Existing map and Drive requests are documented in
+[Privacy](../PRIVACY.md). B through K remain roadmap items.

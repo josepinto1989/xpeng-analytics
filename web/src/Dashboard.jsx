@@ -29,9 +29,12 @@ import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
 import { buildTyreObservations } from "./tyre-observations.js";
 import { aggregateBands } from "./distribution-bands.js";
-import { VEHICLE_VARIANTS, resolvedVehicleProfile, vehicleProfileLabel } from "./vehicle-catalog.js";
+import { VEHICLE_VARIANTS, resolvedVehicleProfile } from "./vehicle-catalog.js";
+import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRangeFor, inDateRange } from "./dashboard-metrics.js";
+import { pageForMode, readPreference, savePreference, simplePages } from "./dashboard-preferences.js";
 
 const Replay = React.lazy(() => import("./Replay.jsx"));
+const SimpleDashboard = React.lazy(() => import("./SimpleDashboard.jsx"));
 const MyCharts = React.lazy(() => import("./MyCharts.jsx"));
 const navGroups = [
   { key: null, items: ["overview"] },
@@ -41,14 +44,10 @@ const navGroups = [
   { key: "reports", icon: "report", items: ["compare", "highlights", "mycharts", "report"] },
 ];
 const simpleNavGroups = [
-  { key: null, items: ["overview", "journeys", "charging", "battery", "highlights", "replay"] },
+  { key: null, items: simplePages },
 ];
-const simpleSections = new Set(["overview", "journeys", "charging", "battery", "highlights", "replay", "data"]);
-const viewModeStorageKey = "xpeng-analytics-view-mode";
-const initialViewMode = () => {
-  try { return globalThis.localStorage?.getItem(viewModeStorageKey) === "advanced" ? "advanced" : "simple"; }
-  catch { return "simple"; }
-};
+const simplePageTitle = (page, t) => t(({ overview: "v3Overview", journeys: "v3Journeys", myCar: "v3MyCar" })[page] || `nav_${page}`);
+const simplePageIcon = (page) => page === "myCar" ? "ownership" : page;
 const sections = navGroups.flatMap((group) => group.items);
 const iconPaths = {
   overview: "M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z",
@@ -181,7 +180,9 @@ function AreaChart({ data, onMouseMove, onMouseLeave, ...props }) { const timeli
 function ComposedChart({ data, onMouseMove, onMouseLeave, ...props }) { const timeline=React.useContext(JourneyTimelineContext); return <RechartsComposedChart data={data} {...telemetrySyncProps(data)} {...props} {...journeyChartHandlers(data,timeline,onMouseMove,onMouseLeave)} />; }
 
 function Icon({ name }) { return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={iconPaths[name]} /></svg>; }
-function inPeriod(date, period, maxDate, customRange) { const value = String(date || "").slice(0,10); if (!value) return false; if (period === "all") return true; if (period === "custom") { const first = customRange?.start && customRange?.end && customRange.start > customRange.end ? customRange.end : customRange?.start; const last = customRange?.start && customRange?.end && customRange.start > customRange.end ? customRange.start : customRange?.end; return (!first || value >= first) && (!last || value <= last); } const boundary = new Date(`${maxDate}T00:00:00Z`); boundary.setUTCDate(boundary.getUTCDate() - Number(period) + 1); return value >= boundary.toISOString().slice(0, 10) && value <= maxDate; }
+function inPeriod(date, period, maxDate, customRange) {
+  return inDateRange(date, dashboardPeriod(period, maxDate, customRange));
+}
 function PeriodBar({ period, setPeriod, customRange, setCustomRange, minDate, maxDate, t }) { const update=(field)=>(event)=>{const value=event.currentTarget.value;setCustomRange((current)=>({...current,[field]:value}));}; return <div className="period-bar"><span>{t("period")}</span>{[["7",t("sevenDays")],["15",t("fifteenDays")],["30",t("thirtyDays")],["all",t("allData")],["custom",t("customPeriod")]].map(([value,label])=><button key={value} className={period===value?"is-active":""} onClick={()=>setPeriod(value)}>{label}</button>)}{period==="custom"?<div className="custom-period"><label>{t("startDate")}<input type="date" min={minDate} max={maxDate} value={customRange.start} onInput={update("start")} onChange={update("start")}/></label><span>—</span><label>{t("endDate")}<input type="date" min={minDate} max={maxDate} value={customRange.end} onInput={update("end")} onChange={update("end")}/></label></div>:null}</div>; }
 function Tip({ locale, suffix = "" }) { const timeline=React.useContext(JourneyTimelineContext); return <Tooltip cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "4 4" }} contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)", fontSize: 12, boxShadow: "var(--shadow)" }} labelFormatter={timeline?.formatTime || undefined} formatter={(value, name) => [`${num(value, locale, 2)}${suffix}`, name]} />; }
 function ChargingTooltip({ active, label, series, locale, t, units }) {
@@ -301,7 +302,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const trips = safe(data.trips).filter((row) => inPeriod(row.date, period, maxDate, customRange));
   const journeys = newestFirst(safe(data.journeys).filter((row) => inPeriod(row.date, period, maxDate, customRange)));
   const charges = newestFirst(safe(data.charges).filter((row) => inPeriod(row.date, period, maxDate, customRange)));
-  const distance = sum(daily, "distanceKm"), net = sum(daily, "netEnergyKwh"), wall = sum(charges, "wallEnergyKwh"), battery = sum(charges, "batteryEnergyKwh");
+  const distance = sum(daily, "distanceKm"), wall = sum(charges, "wallEnergyKwh"), battery = sum(charges, "batteryEnergyKwh");
   const displayDistanceUnit=distanceUnit(units.system), displayConsumptionUnit=consumptionUnit(units.system);
   const chartSource=daily.slice(-30), chartStart=chartSource[0]?.date, chartEnd=chartSource.at(-1)?.date;
   const chart = chartSource.map((row) => ({ ...row, distanceKm:distanceValue(row.distanceKm,units.system), consumptionDisplay:consumptionValue(Number(row.distanceKm)>0?Number(row.netEnergyKwh)/Number(row.distanceKm)*100:null,units.system), label: row.date?.slice(5) }));
@@ -310,8 +311,8 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const priorStart=priorEnd?new Date(priorEnd):null;
   if(priorStart)priorStart.setUTCDate(priorStart.getUTCDate()-Math.max(0,chartSource.length-1));
   const previousDaily=priorStart&&priorEnd?safe(data.daily).filter((row)=>row.date>=priorStart.toISOString().slice(0,10)&&row.date<=priorEnd.toISOString().slice(0,10)):[];
-  const previousDistance=sum(previousDaily,"distanceKm"),previousNet=sum(previousDaily,"netEnergyKwh");
-  const consumption=distance?net/distance*100:null,previousConsumption=previousDistance?previousNet/previousDistance*100:null;
+  const previousDistance=sum(previousDaily,"distanceKm");
+  const consumption=consumptionForDays(daily),previousConsumption=consumptionForDays(previousDaily);
   const ownership=ownershipMaps(data.ownership),costs=charges.map((charge)=>chargeCostBreakdown(charge,data.ownership).cost).filter(Number.isFinite),estimatedCost=costs.length?costs.reduce((total,value)=>total+value,0):null;
   const previousCharges=priorStart&&priorEnd?safe(data.charges).filter((row)=>String(row.date||row.startedAtUtc||"").slice(0,10)>=priorStart.toISOString().slice(0,10)&&String(row.date||row.startedAtUtc||"").slice(0,10)<=priorEnd.toISOString().slice(0,10)):[];
   const previousCosts=previousCharges.map((charge)=>chargeCostBreakdown(charge,data.ownership).cost).filter(Number.isFinite),previousCost=previousCosts.length?previousCosts.reduce((total,value)=>total+value,0):null;
@@ -357,74 +358,6 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   </div>;
 }
 
-function SimpleOverview({ data, locale, t, period, maxDate, customRange, openRecord, units }) {
-  const daily=safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
-  const journeys=newestFirst(safe(data.journeys).filter((row)=>inPeriod(row.date,period,maxDate,customRange)));
-  const charges=newestFirst(safe(data.charges).filter((row)=>inPeriod(row.date,period,maxDate,customRange)));
-  const distance=sum(daily,"distanceKm"),energy=sum(daily,"netEnergyKwh"),consumption=distance?energy/distance*100:null;
-  const chargeEnergy=sum(charges,"batteryEnergyKwh"),gridEnergy=sum(charges,"wallEnergyKwh"),chargeEfficiency=gridEnergy?chargeEnergy/gridEnergy*100:null,drivingHours=sum(daily,"drivingHours"),costs=charges.map((charge)=>chargeCostBreakdown(charge,data.ownership).cost).filter(Number.isFinite),cost=costs.length?costs.reduce((total,value)=>total+value,0):null;
-  const currency=ownershipMaps(data.ownership).activeTariff?.currency||"";
-  const chart=daily.slice(-30).map((row)=>({...row,label:String(row.date||"").slice(5),distanceDisplay:distanceValue(row.distanceKm,units.system)}));
-  const events=[...journeys.slice(0,3).map((row)=>({kind:"journey",id:row.journeyId,date:row.startedAtUtc,row})),...charges.slice(0,3).map((row)=>({kind:"charge",id:row.chargeId,date:row.startedAtUtc,row}))].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,5);
-  return <div className="simple-dashboard">
-    <div className="simple-hero-metrics is-five">
-      <Metric tone="mint" label={t("distanceDriven")} value={num(distanceValue(distance,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${journeys.length} ${t("journeysLower")}`}/>
-      <Metric tone="cyan" label={t("averageConsumption")} value={num(consumptionValue(consumption,units.system),locale)} unit={` ${consumptionUnit(units.system)}`} note={t("simpleConsumptionHelp")}/>
-      <Metric tone="violet" label={t("drivingTime")} value={num(drivingHours,locale)} unit={` ${t("hourShort")}`} note={`${journeys.length} ${t("journeysLower")}`}/>
-      <Metric tone="amber" label={t("chargedEnergy")} value={num(chargeEnergy,locale)} unit=" kWh" note={`${charges.length} ${t("chargesLower")}`}/>
-      <Metric tone="coral" label={cost==null?t("chargeEfficiency"):t("estimatedChargingCost")} value={cost==null?num(chargeEfficiency,locale):num(cost,locale,2)} unit={cost==null?"%":` ${currency}`} note={cost==null?`${num(gridEnergy,locale)} kWh ${t("fromGrid")}`:t("costEstimateNote")}/>
-    </div>
-    <Panel title={t("distanceAndEnergyByDay")} subtitle={t("distanceAndEnergyByDayHelp")}>
-      {chart.length
-        ? <Chart height={285}><ComposedChart data={chart} margin={{top:12,right:12,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="distance" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="energy" orientation="right" unit=" kWh" tick={{fill:"var(--muted)",fontSize:9}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:10}}/><Bar yAxisId="distance" dataKey="distanceDisplay" name={`${t("distance")} (${distanceUnit(units.system)})`} fill={C.mint} radius={[5,5,0,0]} maxBarSize={28}/><Area yAxisId="energy" dataKey="netEnergyKwh" name={`${t("netEnergy")} (kWh)`} stroke={C.teal} fill="rgba(58,181,174,.14)"/><Line yAxisId="energy" dataKey="regeneratedKwh" name={`${t("regenerated")} (kWh)`} stroke={C.amber} dot={false} strokeWidth={2}/></ComposedChart></Chart>
-        : <ChartEmpty t={t}/>
-      }
-    </Panel>
-    <Panel title={t("recentActivity")} subtitle={t("simpleRecentHelp")}><div className="simple-activity-list is-horizontal">{events.map((event)=><button type="button" key={`${event.kind}-${event.id}`} onClick={()=>openRecord(event.kind==="journey"?"journeys":"charging",event.id)}><i className={event.kind}/><span><strong>{event.kind==="journey"?t("journey"):t("chargingSession")}</strong><small>{dateText(event.date,locale)} · {timeText(event.date,locale)}</small></span><b>{event.kind==="journey"?`${num(distanceValue(event.row.distanceKm,units.system),locale)} ${distanceUnit(units.system)}`:`+${num(event.row.batteryEnergyKwh,locale)} kWh`}</b></button>)}</div></Panel>
-  </div>;
-}
-
-function SimpleJourneyAnalysis({ journey, trips, locale, t, units }) {
-  const timeline=useRef({update:()=>{},formatTime:null}).current;
-  timeline.formatTime=(elapsed)=>journeyClockText(journey.startedAtUtc,elapsed,locale);
-  const segments=useMemo(()=>{const byId=new Map(safe(trips).map((row)=>[row.tripId,row]));return safe(journey.tripIds).map((id)=>byId.get(id)).filter(Boolean);},[journey.tripIds,trips]);
-  const series=useMemo(()=>{const started=new Date(journey.startedAtUtc).getTime(),source=segments.flatMap((trip)=>safe(trip.series));return sampleTimeline(source,300).map((point)=>{const timestamp=new Date(point.timestampUtc).getTime(),elapsed=Number.isFinite(timestamp)&&Number.isFinite(started)?(timestamp-started)/60000:Number(point.elapsedMinutes||0);return {...point,elapsed:Math.max(0,Math.round(elapsed*100)/100),speedKmh:speedValue(point.speedKmh,units.system)};});},[journey.startedAtUtc,segments,units.system]);
-  return <JourneyTimelineContext.Provider value={timeline}><div className="simple-journey-analysis">{journey.gps?<Panel title={t("journeyRoute")} subtitle={t("simpleMapHelp")}><RouteMap gps={journey.gps} timeline={timeline} telemetry={series} locale={locale} t={t}/></Panel>:<div className="simple-no-map"><Icon name="journeys"/><span><strong>{t("noGpsForJourney")}</strong><small>{t("simpleNoGpsHelp")}</small></span></div>}<div className="simple-essential-charts"><Panel title={t("speedProfile")} subtitle={t("speedProfileHelp")}>{series.length?<Chart height={230}><LineChart data={series} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed"/><YAxis unit={` ${speedUnit(units.system)}`} tick={{fill:"var(--muted)",fontSize:9}}/><Tip locale={locale} suffix={` ${speedUnit(units.system)}`}/><Line dataKey="speedKmh" name={t("speed")} stroke={C.teal} dot={false} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("powerProfile")} subtitle={t("powerProfileHelp")}>{series.length?<Chart height={230}><AreaChart data={series} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed"/><YAxis unit=" kW" tick={{fill:"var(--muted)",fontSize:9}}/><ReferenceLine y={0} stroke="var(--muted)"/><Tip locale={locale} suffix=" kW"/><Area dataKey="powerKw" name={t("power")} stroke={C.amber} fill="rgba(227,166,47,.16)"/></AreaChart></Chart>:<ChartEmpty t={t}/>}</Panel></div></div></JourneyTimelineContext.Provider>;
-}
-
-function SimpleJourneys({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onRequestRecordDetails }) {
-  const groupView=useMemo(()=>buildJourneyGroupView(data),[data]);
-  const rows=useMemo(()=>{
-    const grouped=groupView.membership,base=safe(data.journeys).filter((row)=>inPeriod(row.date,period,maxDate,customRange)&&!safe(row.tripIds).some((id)=>grouped.has(id)));
-    return newestFirst([...groupView.groups.filter((row)=>inPeriod(row.date,period,maxDate,customRange)),...base]).filter((row)=>Boolean(row.gps));
-  },[customRange,data.journeys,groupView.groups,groupView.membership,maxDate,period]);
-  const selected=rows.find((row)=>row.journeyId===selectedId)||rows[0];
-  useEffect(()=>{if(selected&&!selected.detailLoaded&&!selected.isManualGroup)onRequestRecordDetails?.({journeyIds:[selected.journeyId]});},[onRequestRecordDetails,selected]);
-  if(!rows.length)return <Empty t={t}/>;
-  return <div className="simple-dashboard">
-    <div className="simple-master-detail">
-      <Panel title={t("journeyList")} subtitle={`${rows.length} ${t("journeysLower")}`}><div className="simple-record-list">{rows.map((row)=><button type="button" key={row.journeyId} className={row.journeyId===selected?.journeyId?"is-active":""} onClick={()=>setSelectedId(row.journeyId)}><span><strong>{row.isManualGroup?(row.name||t("unnamedJourneyGroup")):dateText(row.startedAtUtc,locale)}</strong><small>{timeText(row.startedAtUtc,locale)} · {duration(row.durationMinutes,t)} {row.gps?" · GPS":""}</small></span><b>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</b></button>)}</div></Panel>
-      {selected?<JourneyDetailSection selected={selected} trips={data.trips} locale={locale} t={t} units={units} mode="simple"/>:null}
-    </div>
-  </div>;
-}
-
-function SimpleCharging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onRequestRecordDetails }) {
-  const [chargeFilter,setChargeFilter]=useState("all");
-  const allRows=newestFirst(safe(data.charges).filter((row)=>inPeriod(row.date||row.startedAtUtc,period,maxDate,customRange)));
-  const rows=chargeFilter==="all"?allRows:allRows.filter((row)=>String(row.chargeType||"").toUpperCase()===chargeFilter);
-  const selected=rows.find((row)=>row.chargeId===selectedId)||rows[0];
-  useEffect(()=>{if(selected&&!selected.detailLoaded)onRequestRecordDetails?.({chargeIds:[selected.chargeId]});},[onRequestRecordDetails,selected]);
-  if(!allRows.length)return <Empty t={t}/>;
-  const cost=selected?chargeCostBreakdown(selected,data.ownership):null,currency=cost?.tariff?.currency||"";
-  const temperatureSeries=safe(selected?.series).map((row)=>({...row,batteryTemperatureDisplay:temperatureValue(row.batteryTempC,units.system)})).filter((row)=>finiteValue(row.batteryTemperatureDisplay));
-  return <div className="simple-dashboard">
-    <div className="simple-master-detail">
-      <Panel title={t("chargingHistory")} subtitle={`${rows.length} ${t("sessionsLower")}`} action={<div className="charge-history-filters simple-charge-filters">{["all","AC","DC"].map((type)=><button key={type} type="button" className={chargeFilter===type?"is-active":""} onClick={()=>setChargeFilter(type)}>{type==="all"?t("allData"):type}</button>)}</div>}><div className="simple-record-list">{rows.map((row)=><button type="button" key={row.chargeId} className={row.chargeId===selected?.chargeId?"is-active":""} onClick={()=>setSelectedId(row.chargeId)}><span><strong>{dateText(row.startedAtUtc,locale)} <i className={`charge-type-badge type-${String(row.chargeType||"unknown").toLowerCase()}`}>{row.chargeType||"—"}</i></strong><small>{timeText(row.startedAtUtc,locale)} · {duration(row.durationMinutes,t)}</small></span><b>{num(row.batteryEnergyKwh,locale)} kWh</b></button>)}</div>{!rows.length?<div className="inline-success">{t("noChargingTypeResults")}</div>:null}</Panel>
-      {selected?<div className="simple-detail-stack"><Panel title={`${dateText(selected.startedAtUtc,locale)} · ${timeText(selected.startedAtUtc,locale)}`} subtitle={`${selected.chargeType||"—"} · ${num(selected.socStartPct,locale,0)} → ${num(selected.socEndPct,locale,0)}%`}><div className="simple-detail-metrics is-six"><Metric label={t("batteryEnergy")} value={num(selected.batteryEnergyKwh,locale)} unit=" kWh"/><Metric label={t("gridEnergy")} value={num(selected.wallEnergyKwh,locale)} unit=" kWh"/><Metric label={t("chargeEfficiency")} value={num(selected.efficiencyPct,locale)} unit="%"/><Metric label={t("duration")} value={duration(selected.durationMinutes,t)}/><Metric label={t("maximumPower")} value={num(selected.maxPowerKw,locale)} unit=" kW"/><Metric label={cost?.cost!=null?t("reportEstimatedCost"):t("losses")} value={cost?.cost!=null?num(cost.cost,locale,2):num(selected.lossKwh,locale)} unit={cost?.cost!=null?` ${currency}`:" kWh"}/></div></Panel><div className="simple-charge-charts has-temperature"><Panel title={t("chargeCurve")} subtitle={t("powerAndSoc")}>{safe(selected.series).length?<Chart height={260}><LineChart data={selected.series} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsedMinutes"/><YAxis yAxisId="a" unit=" kW" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="b" orientation="right" domain={[0,100]} unit="%" tick={{fill:"var(--muted)",fontSize:9}}/><ChargingTip series={selected.series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{fontSize:10}}/><Line yAxisId="a" dataKey="powerKw" name={t("powerKw")} stroke={C.teal} dot={false} strokeWidth={2}/><Line yAxisId="b" dataKey="socPct" name={t("soc")} stroke={C.amber} dot={false} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("temperatureProfile")} subtitle={t("chargingTemperatureHelp")}>{temperatureSeries.length?<Chart height={260}><LineChart data={temperatureSeries} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsedMinutes"/><YAxis unit={` ${temperatureUnit(units.system)}`} tick={{fill:"var(--muted)",fontSize:9}}/><ChargingTip series={selected.series} locale={locale} t={t} units={units}/><Line dataKey="batteryTemperatureDisplay" name={t("batteryTemperature")} stroke={C.coral} dot={false} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel></div></div>:null}
-    </div>
-  </div>;
-}
 
 function VehicleProfileEditor({ ownership, onSave, t }) {
   const value=validateOwnershipMetadata(ownership),profile=value.vehicleProfile||{},resolved=resolvedVehicleProfile(profile);
@@ -435,23 +368,42 @@ function VehicleProfileEditor({ ownership, onSave, t }) {
   return <div className="vehicle-profile-editor"><div><span><strong>{t("vehicleProfile")}</strong><small>{t("vehicleProfileHelp")}</small></span>{resolved?.sourceUrl?<a href={resolved.sourceUrl} target="_blank" rel="noreferrer">{t("officialSpecification")} ↗</a>:null}</div><select value={profile.variantId||""} onChange={(event)=>select(event.currentTarget.value)}><option value="">{t("selectVehicleVersion")}</option>{VEHICLE_VARIANTS.map((item)=><option key={item.id} value={item.id}>{item.model} · {item.generation} · {item.variant} · {item.usableCapacityKwh} kWh</option>)}<option value="custom">{t("customVehicleVersion")}</option></select>{profile.variantId==="custom"?<div className="vehicle-profile-custom"><input value={customModel} maxLength={60} placeholder={t("vehicleModelPlaceholder")} onChange={(event)=>setCustomModel(event.currentTarget.value)}/><div className="input-with-unit"><input value={customCapacity} inputMode="decimal" placeholder="80" onChange={(event)=>setCustomCapacity(event.currentTarget.value)}/><small>kWh</small></div><button className="secondary-button" type="button" onClick={saveCustom}>{t("save")}</button></div>:null}</div>;
 }
 
-function SimpleBattery({ data, locale, t, period, maxDate, customRange, onSaveOwnership, units }) {
-  const history=safe(data.battery?.history).filter((row)=>inPeriod(row.date,period,maxDate,customRange)),assessment=useMemo(()=>assessBatteryHealth(history),[history]);
-  const profile=resolvedVehicleProfile(data.ownership?.vehicleProfile),healthPct=profile&&assessment.capacityMedianKwh?assessment.capacityMedianKwh/profile.usableCapacityKwh*100:null;
-  const daily=safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange)),distance=sum(daily,"distanceKm"),energy=sum(daily,"netEnergyKwh"),consumption=distance?energy/distance*100:null,estimatedRange=assessment.capacityMedianKwh&&consumption?assessment.capacityMedianKwh/consumption*100:null;
-  const parking=safe(data.battery?.parking).filter((row)=>inPeriod(row.startedAtUtc,period,maxDate,customRange)),observedSeconds=sum(parking,"observedSeconds"),parkedEnergy=sum(parking,"energyKwh"),parkedWatts=observedSeconds?parkedEnergy/(observedSeconds/3600)*1000:null,longParking=parking.filter((row)=>Number(row.durationHours)>=6&&finiteValue(row.socLossPerDay)),parkedLoss=median(longParking.map((row)=>row.socLossPerDay));
-  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState(false);
-  const chart=history.map((row)=>({...row,capacity:row.rollingCapacityKwh??row.capacityKwh}));
-  const exportReport=async()=>{if(!profile||!history.length||exporting)return;setExporting(true);setExportError(false);try{const {downloadBatteryReportPdf}=await import("./battery-report-pdf.js");await downloadBatteryReportPdf({data:{...data,battery:{...data.battery,history}},locale,t});}catch(error){console.error(error);setExportError(true);}finally{setExporting(false);}};
-  return <div className="simple-dashboard simple-battery-page">
-    <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>
-    {!history.length?<div className="simple-battery-empty"><strong>{t("batteryEstimateUnavailable")}</strong><p>{t("batteryEstimateUnavailableHelp")}</p></div>:<>
-      <div className="battery-report-hero"><div className={`battery-health-ring status-${assessment.level}`} style={{"--health":`${Math.max(0,Math.min(100,healthPct||0))}%`}}><span><strong>{healthPct==null?"—":`${num(healthPct,locale)}%`}</strong><small>{t("batteryEstimatedHealth")}</small></span></div><div><span>{t("batteryEstimateSummary")}</span><h2>{num(assessment.capacityMedianKwh,locale)} kWh</h2><p>{profile?`${t("batteryComparedWith")} ${profile.usableCapacityKwh} kWh · ${vehicleProfileLabel(data.ownership.vehicleProfile)}`:t("batterySelectVehiclePrompt")}</p><div className="battery-report-evidence"><span><small>{t("confidence")}</small><strong>{t(`batteryConfidence_${assessment.level}`)}</strong></span><span><small>{t("qualifiedCharges")}</small><strong>{assessment.sampleCount}</strong></span><span><small>{t("observationPeriod")}</small><strong>{assessment.spanDays} {t("daysLower")}</strong></span></div></div><button className="battery-report-button" type="button" disabled={!profile||assessment.sampleCount<1||exporting} onClick={exportReport}><Icon name="report"/><span><strong>{exporting?t("reportGenerating"):t("downloadBatteryReport")}</strong><small>{profile?t("batteryReportButtonHelp"):t("batterySelectVehicleFirst")}</small></span></button></div>
-      <div className="simple-battery-metrics"><Metric tone="mint" label={t("estimatedCapacity")} value={num(assessment.capacityMedianKwh,locale)} unit=" kWh" note={`${assessment.sampleCount} ${t("qualifiedChargesLower")}`}/><Metric tone="cyan" label={t("realRange100")} value={num(distanceValue(estimatedRange,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${num(consumptionValue(consumption,units.system),locale)} ${consumptionUnit(units.system)}`}/><Metric tone="violet" label={t("parkedObservedDraw")} value={num(parkedWatts,locale)} unit=" W" note={`${num(parkedEnergy,locale)} kWh ${t("measuredWhileParked")}`}/><Metric tone="coral" label={t("parkedLossPerDay")} value={num(parkedLoss,locale,2)} unit={`%/${t("dayShort")}`} note={`${longParking.length} ${t("longIntervals")}`}/></div>
-      <div className="battery-estimate-notice"><strong>{t("batteryEstimateNoticeTitle")}</strong><p>{t("batteryReportDisclaimer")}</p></div>
-      {exportError?<div className="report-error">{t("batteryReportError")}</div>:null}
-      <Panel title={t("batteryCapacityHistory")} subtitle={t("batteryCapacityHistoryHelp")}>{chart.length?<Chart height={260}><LineChart data={chart} margin={{top:15,right:14,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="date" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis domain={["auto","auto"]} unit=" kWh" tick={{fill:"var(--muted)",fontSize:9}}/><Tip locale={locale} suffix=" kWh"/><Line dataKey="capacity" name={t("estimatedCapacity")} stroke={C.mint} dot={{r:2}} strokeWidth={2}/>{profile?<ReferenceLine y={profile.usableCapacityKwh} stroke={C.amber} strokeDasharray="5 4" label={{value:t("batteryNewReference"),fill:"var(--muted)",fontSize:9}}/>:null}</LineChart></Chart>:<ChartEmpty t={t}/>}</Panel>
-    </>}
+function SimpleBatteryReport({ data, history, health, locale, t, onConfigure }) {
+  const profile = resolvedVehicleProfile(data.ownership?.vehicleProfile);
+  const [exporting, setExporting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const download = async () => {
+    setExporting(true);
+    setFailed(false);
+    try {
+      const { downloadBatteryReportPdf } = await import("./battery-report-pdf.js");
+      await downloadBatteryReportPdf({ data: { ...data, battery: { ...data.battery, history } }, locale, t });
+    } catch {
+      setFailed(true);
+    } finally {
+      setExporting(false);
+    }
+  };
+  if (!profile) return <button type="button" className="simple-action" onClick={onConfigure}>{t("batterySelectVehicleFirst")}</button>;
+  return <div>
+    <button type="button" className="simple-action" disabled={!health.sampleCount || exporting} onClick={download}>
+      {t(exporting ? "reportGenerating" : "downloadBatteryReport")}
+    </button>
+    {failed && <p role="alert">{t("batteryReportError")}</p>}
+  </div>;
+}
+
+function SimpleCapacityHistory({ history, locale, t }) {
+  const points = sampleTimeline(history.filter((row) => finiteValue(row.capacityKwh)), 90)
+    .map((row) => ({ date: row.date, capacity: row.rollingCapacityKwh ?? row.capacityKwh }));
+  return <div role="group" aria-label={t("batteryCapacityHistory")}>
+    <Chart height={180}><LineChart data={points} margin={{ top: 16, right: 12, bottom: 8, left: 0 }}>
+      <CartesianGrid stroke="var(--grid)" vertical={false}/>
+      <XAxis dataKey="date" tickFormatter={(value) => String(value).slice(5)} tick={{ fill: "var(--muted)", fontSize: 10 }}/>
+      <YAxis domain={["auto", "auto"]} unit=" kWh" width={60} tick={{ fill: "var(--muted)", fontSize: 10 }}/>
+      <Tip locale={locale} suffix=" kWh"/>
+      <Line dataKey="capacity" name={t("estimatedCapacity")} stroke="var(--mint-strong)" strokeWidth={2} dot={points.length < 8} isAnimationActive={false}/>
+    </LineChart></Chart>
   </div>;
 }
 
@@ -613,12 +565,13 @@ function JourneyGroupDetail({group,trips,locale,t,units,onEdit,onDelete}){
   return <div className="journey-group-detail"><div className="journey-group-heading"><div><span>{t("manualJourneyGroup")}</span><h2>{group.name||t("unnamedJourneyGroup")}</h2><small>{group.sourceJourneys.length} {t("journeysLower")} · {group.attachedCharges.length} {t("chargesLower")}</small></div><div><button type="button" className="secondary-button" onClick={()=>onEdit(group)}>{t("editGroup")}</button><button type="button" className="danger-link" onClick={()=>onDelete(group)}>{t("ungroupJourneys")}</button></div></div><div className="journey-group-tabs" role="tablist" aria-label={t("analyseJourneyGroup")}><button type="button" role="tab" aria-selected={active==="combined"} className={active==="combined"?"is-active":""} onClick={()=>setActive("combined")}>{t("combinedJourney")}</button>{group.sourceJourneys.map((journey,index)=><button key={journey.journeyId} type="button" role="tab" aria-selected={active===journey.journeyId} className={active===journey.journeyId?"is-active":""} onClick={()=>setActive(journey.journeyId)}>{t("segment")} {index+1} · {timeText(journey.startedAtUtc,locale)}</button>)}</div><JourneyDetailSection selected={selected} trips={trips} locale={locale} t={t} units={units}/></div>;
 }
 
-function Journeys({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveJourneyGroups, onSaveOwnership, onRequestRecordDetails }) {
+function Journeys({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveJourneyGroups, onSaveOwnership, onRequestRecordDetails, filters }) {
   const groupView=useMemo(()=>buildJourneyGroupView(data),[data]), groupedIds=groupView.membership;
   const allBaseRows=useMemo(()=>newestFirst(safe(data.journeys)),[data.journeys]);
   const baseRows=useMemo(()=>allBaseRows.filter((row)=>inPeriod(row.date,period,maxDate,customRange)),[allBaseRows,period,maxDate,customRange]);
   const displayRows=useMemo(()=>newestFirst([...groupView.groups.filter((row)=>inPeriod(row.date,period,maxDate,customRange)),...baseRows.filter((row)=>!safe(row.tripIds).some((id)=>groupedIds.has(id)))]),[baseRows,groupView.groups,groupedIds,period,maxDate,customRange]);
-  const [query,setQuery]=useState(""),[labelFilter,setLabelFilter]=useState("all"),[editing,setEditing]=useState(null),[picked,setPicked]=useState(()=>new Set()),[groupName,setGroupName]=useState("");
+  const { journeyQuery: query, setJourneyQuery: setQuery, journeyFilter: labelFilter, setJourneyFilter: setLabelFilter } = filters;
+  const [editing,setEditing]=useState(null),[picked,setPicked]=useState(()=>new Set()),[groupName,setGroupName]=useState("");
   const ownership=useMemo(()=>ownershipMaps(data.ownership),[data.ownership]);
   const selecting=editing!==null;
   const visible=useMemo(()=>displayRows.filter((row)=>{const tag=ownership.journeys.get(row.journeyId),matchesLabel=labelFilter==="all"?(true):labelFilter==="unlabelled"?!tag:tag?.kind===labelFilter;return matchesLabel&&`${row.name||""} ${row.date} ${row.distanceKm} ${tag?.kind||""} ${tag?.label||""}`.toLowerCase().includes(query.toLowerCase());}),[displayRows,labelFilter,ownership.journeys,query]);
@@ -692,12 +645,12 @@ function ChargeTechnicalSummary({ selected, locale, t, units }) {
   return <Panel title={t("chargingTechnicalDetails")} subtitle={t("chargingTechnicalDetailsHelp")} collapsible defaultCollapsed t={t}><div className="metric-grid detail-metrics"><Metric label={t("voltageRange")} value={`${num(selected.voltageMinV,locale)}–${num(selected.voltageMaxV,locale)}`} unit=" V"/><Metric label={t("peakCurrent")} value={num(selected.peakCurrentA,locale)} unit=" A"/><Metric label={t("batteryTemperatureRange")} value={`${num(temperatureValue(selected.batteryTempStartC,units.system),locale)}–${num(temperatureValue(selected.batteryTempMaxC,units.system),locale)}`} unit={` ${temperatureUnit(units.system)}`}/><Metric label={t("displayedRangeAdded")} value={num(distanceValue(rangeAdded,units.system),locale)} unit={` ${distanceUnit(units.system)}`}/><Metric label={t("cellTemperaturePositions")} value={`${num(selected.coldestCellIndex,locale,0)} / ${num(selected.hottestCellIndex,locale,0)}`} note={t("coldestHottest")}/><Metric label={t("odometer")} value={num(distanceValue(selected.odometerKm,units.system),locale,0)} unit={` ${distanceUnit(units.system)}`}/></div></Panel>;
 }
 
-function Charging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveOwnership, onRequestRecordDetails }) {
-  const [chargeFilter,setChargeFilter]=useState("all"),[categoryFilter,setCategoryFilter]=useState("all");
+function Charging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveOwnership, onRequestRecordDetails, filters }) {
+  const { chargeFilter, setChargeFilter, chargeCategory: categoryFilter, setChargeCategory: setCategoryFilter } = filters;
   const ownership=useMemo(()=>ownershipMaps(data.ownership),[data.ownership]);
   const rows = newestFirst(safe(data.charges).filter((row) => inPeriod(row.date, period, maxDate, customRange))); const selected = rows.find((row) => row.chargeId === selectedId) ?? rows[0];
   useEffect(()=>{if(selected&&!selected.detailLoaded)onRequestRecordDetails?.({chargeIds:[selected.chargeId]});},[onRequestRecordDetails,selected]);
-  const summary = rows.slice().reverse().map((row) => ({ ...row, label: row.date?.slice(5), acEnergyKwh: row.chargeType === "AC" ? row.batteryEnergyKwh : 0, dcEnergyKwh: row.chargeType === "DC" ? row.batteryEnergyKwh : 0 })), series = safe(selected.series), temperatureSeries=series.map((row)=>({...row,batteryTemperatureDisplay:temperatureValue(row.batteryTempC,units.system)}));
+  const summary = rows.slice().reverse().map((row) => ({ ...row, label: row.date?.slice(5), acEnergyKwh: row.chargeType === "AC" ? row.batteryEnergyKwh : 0, dcEnergyKwh: row.chargeType === "DC" ? row.batteryEnergyKwh : 0 })), series = safe(selected?.series), temperatureSeries=series.map((row)=>({...row,batteryTemperatureDisplay:temperatureValue(row.batteryTempC,units.system)}));
   const hourCounts=rows.reduce((map,row)=>{const hour=localHour(row.startedAtUtc);if(Number.isFinite(hour))map.set(hour,(map.get(hour)||0)+1);return map;},new Map()), common=[...hourCounts].sort((a,b)=>b[1]-a[1])[0], hourShare=common?common[1]/rows.length:0;
   const chargeTypes=["AC","DC"].map((type)=>{const sessions=rows.filter((row)=>row.chargeType===type);return {type,sessions:sessions.length,batteryEnergyKwh:sum(sessions,"batteryEnergyKwh"),wallEnergyKwh:sum(sessions,"wallEnergyKwh"),durationMinutes:sum(sessions,"durationMinutes")};});
   const historyRows=rows.filter((row)=>{const category=ownership.charges.get(row.chargeId)?.category;return (chargeFilter==="all"||row.chargeType===chargeFilter)&&(categoryFilter==="all"||(categoryFilter==="unlabelled"?!category:category===categoryFilter));});
@@ -706,7 +659,7 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
   const selectedCost=ownership.activeTariff?chargeCostBreakdown(selected,data.ownership).cost:null;
   const totalTypedEnergy=sum(chargeTypes,"batteryEnergyKwh");
   const limitCounts=rows.filter((row)=>(row.socEndPct??100)<99&&((row.socEndPct??0)-(row.socStartPct??0))>=5).reduce((map,row)=>{const value=Math.round(row.socEndPct);map.set(value,(map.get(value)||0)+1);return map;},new Map()), recurring=[...limitCounts].filter(([,count])=>count>=3).sort((a,b)=>b[1]-a[1])[0], typicalGain=median(rows.map((row)=>(row.socEndPct??0)-(row.socStartPct??0)));
-  return <><div className="metric-grid charging-metrics"><Metric tone="mint" label={t("chargedEnergy")} value={num(sum(rows, "batteryEnergyKwh"), locale)} unit=" kWh" note={`${rows.length} ${t("chargesLower")}`} /><Metric tone="cyan" label={t("gridEnergy")} value={num(sum(rows, "wallEnergyKwh"), locale)} unit=" kWh" /><Metric tone="amber" label={t("chargeEfficiency")} value={num(sum(rows, "wallEnergyKwh") ? sum(rows, "batteryEnergyKwh") / sum(rows, "wallEnergyKwh") * 100 : null, locale)} unit="%" /><Metric tone="violet" label={t("totalChargingTime")} value={duration(sum(rows,"durationMinutes"),t)} /><Metric tone="mint" label={t("maximumPower")} value={num(maximum(rows,"maxPowerKw"),locale)} unit=" kW" /><Metric tone="coral" label={t("losses")} value={num(sum(rows, "lossKwh"), locale)} unit=" kWh" note={t("totalEstimatedLosses")} /></div>
+  return <><div className="metric-grid charging-metrics"><Metric tone="mint" label={t("chargedEnergy")} value={num(sum(rows, "batteryEnergyKwh"), locale)} unit=" kWh" note={`${rows.length} ${t("chargesLower")}`} /><Metric tone="cyan" label={t("gridEnergy")} value={num(sum(rows, "wallEnergyKwh"), locale)} unit=" kWh" /><Metric tone="amber" label={t("chargeEfficiency")} value={num(efficiencyForCharges(rows), locale)} unit="%" /><Metric tone="violet" label={t("totalChargingTime")} value={duration(sum(rows,"durationMinutes"),t)} /><Metric tone="mint" label={t("maximumPower")} value={num(maximum(rows,"maxPowerKw"),locale)} unit=" kW" /><Metric tone="coral" label={t("losses")} value={num(sum(rows, "lossKwh"), locale)} unit=" kWh" note={t("totalEstimatedLosses")} /></div>
     <Panel title={t("chargingHabits")} subtitle={t("chargingHabitsHelp")} collapsible t={t}><div className="metric-grid detail-metrics charging-habits-metrics"><Metric tone="mint" label={t("mostCommonHour")} value={common?`${String(common[0]).padStart(2,"0")}:00`:"—"} note={common?`${common[1]} ${t("ofLower")} ${rows.length} ${t("chargesLower")}`:null}/><Metric tone="cyan" label={t("possibleSchedule")} value={common&&common[1]>=3&&hourShare>=.35?`${String(common[0]).padStart(2,"0")}:00`:t("noStrongPattern")} note={`${num(hourShare*100,locale)}% ${t("ofSample")}`}/><Metric tone="amber" label={t("recurringLimit")} value={recurring?`${recurring[0]}%`:t("noStrongPattern")} note={recurring?`${recurring[1]} ${t("sessionsLower")}`:t("minimumThreeSessions")}/><Metric tone="violet" label={t("typicalSocGain")} value={num(typicalGain,locale)} unit=" pp" note={`${rows.length} ${t("sessionsLower")}`}/></div></Panel>
     <Panel title={t("chargingByType")} subtitle={t("chargingByTypeHelp")} collapsible t={t}><div className="charging-type-layout"><div className="metric-grid charge-type-metrics">{chargeTypes.map((row)=><Metric key={row.type} tone={row.type==="AC"?"cyan":"violet"} label={t(`chargeType_${row.type}`)} value={num(row.batteryEnergyKwh,locale)} unit=" kWh" note={`${row.sessions} ${t("sessionsLower")} · ${num(row.wallEnergyKwh,locale)} kWh ${t("fromGrid")}`}/>)}</div>{totalTypedEnergy>0?<Chart height={230}><PieChart><Pie data={chargeTypes} dataKey="batteryEnergyKwh" nameKey="type" innerRadius={52} outerRadius={82} paddingAngle={3}>{chargeTypes.map((row)=><Cell key={row.type} fill={row.type==="AC"?C.cyan:C.violet}/>)}</Pie><Tip locale={locale} suffix=" kWh"/><Legend wrapperStyle={{fontSize:11}}/></PieChart></Chart>:<ChartEmpty t={t}/>}</div></Panel>
     <ChargingLab charges={rows} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/>
@@ -738,9 +691,9 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
   const history = safe(battery.history).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
   const healthConfidence = useMemo(()=>assessBatteryHealth(history),[history]);
   const parking = safe(battery.parking).filter((row)=>inPeriod(row.startedAtUtc,period,maxDate,customRange));
-  const capacity = median(history.map((row)=>row.capacityKwh));
-  const distance = sum(daily,"distanceKm"), consumption = distance ? sum(daily,"netEnergyKwh") / distance * 100 : null;
-  const range100 = capacity && consumption ? capacity / consumption * 100 : null, range70 = range100 == null ? null : range100 * .7;
+  const capacity = healthConfidence.capacityMedianKwh;
+  const consumption = consumptionForDays(daily);
+  const range100 = estimatedRangeFor(capacity, consumption), range70 = range100 == null ? null : range100 * .7;
   const observedSeconds = sum(parking,"observedSeconds"), parkedEnergy = sum(parking,"energyKwh");
   const parkedWatts = observedSeconds ? parkedEnergy / (observedSeconds / 3600) * 1000 : null;
   const longParking = parking.filter((row)=>Number(row.durationHours)>=6 && finiteValue(row.socLossPerDay));
@@ -1162,15 +1115,15 @@ function DataProtectionCentre({data,locale,t,persistence,drive}){
   return <section className={`data-protection-centre status-${assessment.level}`}><header><div><span>{t("dataProtectionKicker")}</span><h2>{t("dataProtectionTitle")}</h2><p>{t("dataProtectionHelp")}</p></div><strong>{t(statusKey)}</strong></header><div className="data-protection-grid"><article><small>{t("latestTelemetry")}</small><b>{dateText(assessment.coverage.endUtc,locale)}</b><span>{assessment.ageDays==null?t("dataUnavailable"):`${num(assessment.ageDays,locale,0)} ${t("daysAgo")}`}</span></article><article><small>{t("recoverableWindow")}</small><b>{assessment.recoverableDays==null?"—":`${num(assessment.recoverableDays,locale,0)} ${t("daysLower")}`}</b><span>{t("recoverableWindowHelp")}</span></article><article><small>{t("portableProtection")}</small><b>{assessment.hasPortableProtection?t("protectedStatus"):t("notProtectedStatus")}</b><span>{drive?.hasBackup?t("protectedByDrive"):persistence?.hasSavedHistory?t("protectedOnDevice"):t("protectionNeeded")}</span></article><article><small>{t("driveBackupStatus")}</small><b>{!drive?.hasBackup?t("driveBackupMissing"):assessment.backupCurrent?t("upToDate"):t("updateNeeded")}</b><span>{assessment.rawCount?`${assessment.rawCount} ${t("rawSourcesProtected")}`:t("noRawSourcesProtected")}</span></article><article><small>{t("coverageWarnings")}</small><b>{assessment.importGaps.length+assessment.odometerGaps.length}</b><span>{assessment.importGaps.length?`${assessment.importGaps.length} ${t("possibleExportGaps")}`:assessment.odometerGaps.length?`${assessment.odometerGaps.length} ${t("odometerGaps")}`:t("noCoverageWarnings")}</span></article></div><p className="analysis-disclaimer">{t("dataProtectionDisclaimer")}</p></section>;
 }
 
-function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistory, onExport, onExportConsolidatedCsv, onReset, persistence, onToggleRememberHistory, onToggleImportReminder, onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive, onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal }) {
+function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistory, onExport, onExportConsolidatedCsv, onReset, persistence, onToggleRememberHistory, onToggleImportReminder, onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive, onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal, compact = false }) {
   const [trimMeters,setTrimMeters]=useState(0);
   const [dragging,setDragging]=useState(false);
   const driveGaps=useMemo(()=>detectLikelyImportGaps(data.imports),[data.imports]);
   return <div className="dashboard-grid two data-layout">
-    <DataProtectionCentre data={data} locale={locale} t={t} persistence={persistence} drive={drive}/>
+    {!compact && <DataProtectionCentre data={data} locale={locale} t={t} persistence={persistence} drive={drive}/>}
     <Panel title={t("addMoreData")} subtitle={t("addMoreHelp")}><div className="data-actions"><label className={`dashboard-upload ${busy ? "is-disabled" : ""} ${dragging ? "is-dragging" : ""}`} onDragEnter={(event)=>{event.preventDefault();if(!busy)setDragging(true);}} onDragOver={(event)=>event.preventDefault()} onDragLeave={(event)=>{event.preventDefault();if(!event.currentTarget.contains(event.relatedTarget))setDragging(false);}} onDrop={(event)=>{event.preventDefault();setDragging(false);if(!busy)onChooseAdditional(event.dataTransfer.files,{trimMeters});}}><input type="file" multiple accept=".zip,.gpx,.csv,application/zip,application/gpx+xml,text/csv" disabled={busy} onChange={(event)=>{onChooseAdditional(event.target.files,{trimMeters});event.target.value="";}}/><Icon name="data"/><strong>{busy?t("importing"):dragging?t("dropActive"):t("chooseFiles")}</strong><small>{t("additionalDropHint")}</small></label><label className="gps-trim-control unified-route-privacy"><span>{t("routePrivacyTrim")}</span><select value={trimMeters} disabled={busy} onChange={(event)=>setTrimMeters(Number(event.currentTarget.value))}><option value="0">{t("trimNone")}</option><option value="100">100 m</option><option value="250">250 m</option><option value="500">500 m</option></select><small>{t("routePrivacyTrimHelp")}</small></label><label className="secondary-action"><input type="file" accept=".xpeng,.json.gz,.gz,application/octet-stream,application/gzip" disabled={busy} onChange={(event)=>{onChooseHistory(event.target.files);event.target.value="";}}/><strong>{t("replaceFromHistory")}</strong></label><button className="primary-action" type="button" disabled={busy} onClick={onExport}>{t("exportHistory")}</button><p className="export-help">{t("exportHistoryHelp")}</p><p className="history-warning">{t("historySensitiveWarning")}</p><button className="danger-link" type="button" disabled={busy} onClick={onReset}>{t("reset")}</button></div></Panel>
     <Panel title={t("importHistory")} subtitle={`${safe(data.imports).length} ${t("filesLower")}`}><div className="import-history">{safe(data.imports).map((row)=><div key={row.sha256}><span><strong>{row.name}</strong><small>{dateText(row.completedAtUtc,locale)} · {num(row.rows,locale,0)} {t("rowsLower")}</small>{row.sourceStartUtc&&row.sourceEndUtc?<small className="import-coverage">{dateText(row.sourceStartUtc,locale)} — {dateText(row.sourceEndUtc,locale)}</small>:null}</span><code>{row.sha256?.slice(0,10)}…</code></div>)}</div></Panel>
-    <div className="advanced-export-panel">
+    {!compact && <div className="advanced-export-panel">
       <Panel title={t("advancedDataExport")} subtitle={t("advancedDataExportHelp")}>
         <div className="advanced-export-content">
           <div><strong>{t("consolidatedCsvExport")}</strong><p>{t("consolidatedCsvExportHelp")}</p><div className="advanced-export-files"><span>{t("consolidatedCsvOperation")}.csv</span><span>{t("consolidatedCsvEnergy")}.csv</span><span>{t("consolidatedCsvStatus")}.csv</span><span>manifest.json</span></div></div>
@@ -1180,8 +1133,8 @@ function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistor
         <p className="history-warning">{t("consolidatedCsvSensitive")}</p>
         <p className="advanced-export-next">{t("encryptedHistoryNext")}</p>
       </Panel>
-    </div>
-    <div className="gps-management-panel">
+    </div>}
+    {!compact && <div className="gps-management-panel">
       <Panel title={t("gpsRoutes")} subtitle={t("gpsRoutesHelp")}>
         <div className="gps-summary"><span><strong>{num(safe(data.gpsImports).length,locale,0)}</strong>{t("gpsSources")}</span><span><strong>{num(data.gps?.matchedCount||0,locale,0)}</strong>{t("matchedRoutes")}</span><span><strong>{num(data.gps?.matchedTripCount||0,locale,0)}</strong>{t("matchedTripRoutes")}</span><span><strong>{num(data.gps?.duplicateCount||0,locale,0)}</strong>{t("duplicateRoutesIgnored")}</span></div>
         {data.gps?.diagnosticCounts?<div className="gps-diagnostic-summary"><span>{t("gpsPartialMatches")}: <strong>{num(data.gps.diagnosticCounts.partial||0,locale,0)}</strong></span><span>{t("gpsSparseTracks")}: <strong>{num(data.gps.diagnosticCounts.sparse||0,locale,0)}</strong></span><span>{t("gpsClockCorrections")}: <strong>{num(data.gps.diagnosticCounts.clockAdjusted||0,locale,0)}</strong></span></div>:null}
@@ -1189,7 +1142,7 @@ function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistor
         <p className="history-warning gps-sensitive-warning">{t("gpsSensitiveWarning")}</p>
         {!data.gps?.matchedCount?<div className="section-empty gps-empty"><strong>{t("noGpsTracks")}</strong><p>{t("noGpsTracksHelp")}</p></div>:null}
       </Panel>
-    </div>
+    </div>}
     <div className="persistent-history-panel">
       <Panel title={t("persistentHistoryTitle")} subtitle={t("persistentHistoryHelp")}>
         <div className="persistent-history-settings">
@@ -1267,20 +1220,51 @@ const PeriodComparisonSection = memo(PeriodComparison);
 const ReportSection = memo(Report);
 const QualitySection = memo(Quality);
 
-export default function Dashboard({ data, locale, setLocale, t, busy, progress, error, onChooseAdditional, onChooseHistory, onExport, onExportConsolidatedCsv, onSaveCustomCharts, onSaveJourneyGroups, onSaveOwnership, onRequestRecordDetails, onReset, onCancel, canCancel, persistence, onToggleRememberHistory, onToggleImportReminder, onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive, onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal, theme, onToggleTheme, onStartTutorial }) {
-  const [section,setSection]=useState("overview"), [viewMode,setViewModeState]=useState(initialViewMode), [period,setPeriod]=useState("all"), [selectedJourneyId,setSelectedJourneyId]=useState(null), [selectedChargeId,setSelectedChargeId]=useState(null), [selectedChartId,setSelectedChartId]=useState(null), [measurementSystem,setMeasurementSystem]=useState("metric"), [pressureUnit,setPressureUnit]=useState("bar"), [settingsOpen,setSettingsOpen]=useState(false), [searchOpen,setSearchOpen]=useState(false), [compactNavigation,setCompactNavigation]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(max-width: 1050px)").matches);
+export default function Dashboard({ data, startingDashboardMode, onViewModeChanged, locale, setLocale, t, busy, progress, error, onChooseAdditional, onChooseHistory, onExport, onExportConsolidatedCsv, onSaveCustomCharts, onSaveJourneyGroups, onSaveOwnership, onRequestRecordDetails, onReset, onCancel, canCancel, persistence, onToggleRememberHistory, onToggleImportReminder, onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive, onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal, theme, onToggleTheme, onStartTutorial }) {
+  const [section, setSection] = useState("overview");
+  const [viewMode, setViewModeState] = useState(() => readPreference("view-mode", ["simple", "advanced"], startingDashboardMode || "simple"));
+  const [period, setPeriod] = useState(() => viewMode === "simple" ? "30" : "all");
+  const [selectedJourneyId, setSelectedJourneyId] = useState(null);
+  const [selectedChargeId, setSelectedChargeId] = useState(null);
+  const [selectedChartId, setSelectedChartId] = useState(null);
+  const [measurementSystem, setMeasurementSystem] = useState(() => readPreference("units", ["metric", "imperial"], "metric"));
+  const [pressureUnit, setPressureUnit] = useState(() => readPreference("pressure", ["bar", "psi"], "bar"));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1050px)").matches);
+  const [journeyQuery, setJourneyQuery] = useState("");
+  const [journeyFilter, setJourneyFilter] = useState("all");
+  const [chargeFilter, setChargeFilter] = useState("all");
+  const [chargeCategory, setChargeCategory] = useState("all");
+  const filters = useMemo(() => ({
+    journeyQuery, setJourneyQuery, journeyFilter, setJourneyFilter, chargeFilter, setChargeFilter, chargeCategory, setChargeCategory,
+  }), [journeyQuery, journeyFilter, chargeFilter, chargeCategory]);
+  const lastPages = useRef({ simple: "overview", advanced: "overview" });
+  useEffect(() => {
+    savePreference("view-mode", viewMode);
+    onViewModeChanged?.(viewMode);
+  }, [onViewModeChanged, viewMode]);
+  useEffect(() => savePreference("units", measurementSystem), [measurementSystem]);
+  useEffect(() => savePreference("pressure", pressureUnit), [pressureUnit]);
   const [expandedNavGroups,setExpandedNavGroups]=useState(()=>new Set());
   const settingsRef=useRef(null);
-  const [minDate,maxDate]=useMemo(()=>{
-    const availableDates=[...safe(data.daily).map((row)=>row.date),...safe(data.trips).map((row)=>row.date),...safe(data.journeys).map((row)=>row.date),...safe(data.charges).map((row)=>row.date),...safe(data.battery?.history).map((row)=>row.date),...safe(data.battery?.parking).map((row)=>String(row.startedAtUtc||"").slice(0,10))].filter(Boolean).sort();
-    return [availableDates.at(0)??"",availableDates.at(-1)??new Date().toISOString().slice(0,10)];
-  },[data]);
+  const [minDate,maxDate] = useMemo(() => {
+    let first = "", last = "";
+    for (const rows of [data.daily, data.trips, data.journeys, data.charges, data.battery?.history, data.battery?.parking]) {
+      for (const row of safe(rows)) {
+        const date = row.date || String(row.startedAtUtc || "").slice(0, 10);
+        if (!date) continue;
+        if (!first || date < first) first = date;
+        if (date > last) last = date;
+      }
+    }
+    return [first, last || new Date().toISOString().slice(0, 10)];
+  }, [data.daily, data.trips, data.journeys, data.charges, data.battery]);
   const [customRange,setCustomRange]=useState(()=>({start:minDate,end:maxDate}));
   const dataCoverage=useMemo(()=>formatTelemetryCoverage(data,locale),[data,locale]);
   const units=useMemo(()=>({system:measurementSystem,pressure:pressureUnit}),[measurementSystem,pressureUnit]);
   const shared={data,locale,t,period,maxDate,customRange,units};
   const activeNavGroups=viewMode==="simple"?simpleNavGroups:navGroups;
-  const setViewMode=useCallback((next)=>{const mode=next==="advanced"?"advanced":"simple";setViewModeState(mode);try{globalThis.localStorage?.setItem(viewModeStorageKey,mode);}catch{}if(mode==="simple"&&!simpleSections.has(section))setSection("overview");requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));},[section]);
   useEffect(()=>{
     if(!settingsOpen)return undefined;
     const dismiss=(event)=>{if(!settingsRef.current?.contains(event.target))setSettingsOpen(false);};
@@ -1296,25 +1280,54 @@ export default function Dashboard({ data, locale, setLocale, t, busy, progress, 
   useEffect(()=>{const shortcut=(event)=>{const editing=/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName);if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setSearchOpen(true);}else if(event.key==="/"&&!editing&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();setSearchOpen(true);}};document.addEventListener("keydown",shortcut);return()=>document.removeEventListener("keydown",shortcut);},[]);
   const openSection=useCallback((target)=>{setSection(target);setSettingsOpen(false);const group=navGroups.find((candidate)=>candidate.key&&candidate.items.includes(target));if(group)setExpandedNavGroups(new Set([group.key]));requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));},[]);
   const toggleNavGroup=useCallback((key)=>setExpandedNavGroups((current)=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;}),[]);
-  const openRecord=useCallback((target,id)=>{if(target==="journeys")setSelectedJourneyId(id);if(target==="charging")setSelectedChargeId(id);openSection(target);},[openSection]);
+  const openRecord=useCallback((target,id)=>{
+    if(target==="journeys"){setSelectedJourneyId(id);setJourneyFilter("all");setJourneyQuery("");}
+    if(target==="charging"){setSelectedChargeId(id);setChargeFilter("all");setChargeCategory("all");}
+    openSection(target);
+  },[openSection]);
+  const setViewMode = useCallback((mode, target) => {
+    if (mode === viewMode && !target) return;
+    lastPages.current[viewMode] = section;
+    setViewModeState(mode);
+    openSection(target || pageForMode(section, mode, lastPages.current[mode]));
+  }, [openSection, section, viewMode]);
+  const openAdvanced = (target, id) => {
+    if (target === "journeys" && id) setSelectedJourneyId(id);
+    if (target === "charging" && id) setSelectedChargeId(id);
+    setViewMode("advanced", target);
+  };
   const openInsightDetails=useCallback((target,event)=>{
     const date=String(event?.date||"").slice(0,10);
     if(date){setCustomRange({start:date,end:date});setPeriod("custom");}
     if(target==="charging"&&event?.sourceId)setSelectedChargeId(event.sourceId);
     openSection(target);
   },[openSection]);
-  const openSearchResult=useCallback((result)=>{if(result.type==="settings"){setSettingsOpen(true);return;}if(result.date){setCustomRange({start:result.date,end:result.date});setPeriod("custom");}if(result.type==="journey"&&result.sourceId)setSelectedJourneyId(result.sourceId);if(result.type==="charge"&&result.sourceId)setSelectedChargeId(result.sourceId);if(result.type==="chart"&&result.sourceId)setSelectedChartId(result.sourceId);const target=result.section||"overview";if(!simpleSections.has(target))setViewMode("advanced");openSection(target);},[openSection,setViewMode]);
+  const openSearchResult=useCallback((result)=>{if(result.type==="settings"){setSettingsOpen(true);return;}if(result.date){setCustomRange({start:result.date,end:result.date});setPeriod("custom");}if(result.type==="journey"&&result.sourceId){setSelectedJourneyId(result.sourceId);setJourneyQuery("");setJourneyFilter("all");}if(result.type==="charge"&&result.sourceId){setSelectedChargeId(result.sourceId);setChargeFilter("all");setChargeCategory("all");}if(result.type==="chart"&&result.sourceId)setSelectedChartId(result.sourceId);const target=result.section||"overview";if(viewMode==="simple"&&!simplePages.includes(target))setViewMode("advanced",target);else openSection(target);},[openSection,setViewMode,viewMode]);
+  const dataTools = <DataSection {...{ data, locale, t, busy, onChooseAdditional, onChooseHistory, onExport,
+    onExportConsolidatedCsv, onReset, persistence, onToggleRememberHistory, onToggleImportReminder,
+    onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive,
+    onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal }}/>;
   let content;
-  if(viewMode==="simple"&&section==="overview")content=<SimpleOverview {...shared} openRecord={openRecord}/>;
-  else if(viewMode==="simple"&&section==="journeys")content=<SimpleJourneys {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onRequestRecordDetails={onRequestRecordDetails}/>;
-  else if(viewMode==="simple"&&section==="charging")content=<SimpleCharging {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onRequestRecordDetails={onRequestRecordDetails}/>;
-  else if(viewMode==="simple"&&section==="battery")content=<SimpleBattery {...shared} onSaveOwnership={onSaveOwnership}/>;
-  else if(viewMode==="simple"&&section==="highlights")content=<div className="simple-dashboard simple-tool-page"><LifetimeHighlights data={data} locale={locale} t={t} units={units} onClose={()=>openSection("overview")}/></div>;
-  else if(viewMode==="simple"&&section==="replay")content=<div className="simple-dashboard simple-tool-page"><React.Suspense fallback={<div className="section-empty"><strong>{t("replayLoading")}</strong></div>}><Replay data={data} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/></React.Suspense></div>;
+  if (viewMode === "simple") {
+    const state = { ...filters, selectedJourneyId, setSelectedJourneyId, selectedChargeId, setSelectedChargeId };
+    const tools = section === "myCar" ? {
+      data: React.cloneElement(dataTools, { compact: true }),
+      vehicle: <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>,
+      reminders: <ReminderManager ownership={data.ownership} currentOdometer={maximum(safe(data.charges).filter((row) => finiteValue(row.odometerKm)), "odometerKm")} onSave={onSaveOwnership} locale={locale} t={t}/>,
+      tariffs: <TariffManager ownership={data.ownership} onSave={onSaveOwnership} t={t}/>,
+    } : null;
+    content = <React.Suspense fallback={<div className="section-empty">{t("loadingEngine")}</div>}>
+      <SimpleDashboard {...shared} {...{ section, state, drive, persistence, openAdvanced, tools, onRequestRecordDetails }}
+        openPage={openSection} openSettings={() => setSettingsOpen(true)}
+        renderJourney={(journey) => <JourneyDetailSection selected={journey} trips={data.trips} locale={locale} t={t} units={units} mode="simple"/>}
+        renderCapacityHistory={(history) => <SimpleCapacityHistory {...{ history, locale, t }}/>}
+        renderBatteryReport={(history, health) => <SimpleBatteryReport {...{ data, history, health, locale, t }} onConfigure={() => openSection("myCar")}/>}/>
+    </React.Suspense>;
+  }
   else if(section==="overview")content=<OverviewSection {...shared} openSection={openSection} openRecord={openRecord}/>;
-  else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails}/>;
+  else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
   else if(section==="driving")content=<DrivingSection {...shared}/>;
-  else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails}/>;
+  else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
   else if(section==="battery")content=<BatterySection {...shared} onSaveOwnership={onSaveOwnership}/>;
   else if(section==="tyres")content=<TyresSection {...shared}/>;
   else if(section==="activity")content=<ActivitySection {...shared}/>;
@@ -1327,19 +1340,24 @@ export default function Dashboard({ data, locale, setLocale, t, busy, progress, 
   else if(section==="mycharts")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("loadingEngine")}</strong></div>}><MyCharts data={data} locale={locale} t={t} units={units} onSave={onSaveCustomCharts} focusId={selectedChartId}/></React.Suspense>;
   else if(section==="report")content=<ReportSection data={data} locale={locale} t={t} minDate={minDate} maxDate={maxDate} units={units} onSaveOwnership={onSaveOwnership}/>;
   else if(section==="quality")content=<QualitySection data={data} locale={locale} t={t}/>;
-  else content=<DataSection data={data} locale={locale} t={t} busy={busy} onChooseAdditional={onChooseAdditional} onChooseHistory={onChooseHistory} onExport={onExport} onExportConsolidatedCsv={onExportConsolidatedCsv} onReset={onReset} persistence={persistence} onToggleRememberHistory={onToggleRememberHistory} onToggleImportReminder={onToggleImportReminder} onSetImportReminderDays={onSetImportReminderDays} onForgetSavedHistory={onForgetSavedHistory} drive={drive} onConnectDrive={onConnectDrive} onSaveDrive={onSaveDrive} onOpenDrive={onOpenDrive} onDisconnectDrive={onDisconnectDrive} onToggleDriveAutoSync={onToggleDriveAutoSync} onToggleDriveOriginalArchive={onToggleDriveOriginalArchive} onToggleDriveGpsArchive={onToggleDriveGpsArchive} onDownloadDriveOriginal={onDownloadDriveOriginal} onDeleteDriveOriginal={onDeleteDriveOriginal}/>;
+  else content=dataTools;
   const filteredSections=["overview","journeys","driving","charging","battery","tyres","activity","trends","insights"];
-  const modeSwitch=<div className="view-mode-switch" role="group" aria-label={t("viewMode")}><button type="button" className={viewMode==="simple"?"is-active":""} onClick={()=>setViewMode("simple")}><span>{t("simpleMode")}</span><small>{t("simpleModeHelp")}</small></button><button type="button" className={viewMode==="advanced"?"is-active":""} onClick={()=>setViewMode("advanced")}><span>{t("advancedMode")}</span><small>{t("advancedModeHelp")}</small></button></div>;
-  const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={()=>setSearchOpen(true)} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${section==="data"?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} type="button" onClick={()=>openSection("data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover" ref={settingsRef}><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button>{settingsOpen?<div className="settings-panel" id="dashboard-settings" role="dialog" aria-label={t("settings")}><header><span><strong>{t("settings")}</strong><small>{t("settingsHelp")}</small></span><button type="button" onClick={()=>setSettingsOpen(false)}>{t("close")}</button></header>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>:null}</div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
+  const modeSwitch=<div className="view-mode-switch" role="group" aria-label={t("viewMode")}><button type="button" aria-pressed={viewMode==="simple"} className={viewMode==="simple"?"is-active":""} onClick={()=>setViewMode("simple")}><span>{t("simpleMode")}</span><small>{t("simpleModeHelp")}</small></button><button type="button" aria-pressed={viewMode==="advanced"} className={viewMode==="advanced"?"is-active":""} onClick={()=>setViewMode("advanced")}><span>{t("advancedMode")}</span><small>{t("advancedModeHelp")}</small></button></div>;
+  const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={()=>setSearchOpen(true)} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover" ref={settingsRef}><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button>{settingsOpen?<div className="settings-panel" id="dashboard-settings" role="dialog" aria-label={t("settings")}><header><span><strong>{t("settings")}</strong><small>{t("settingsHelp")}</small></span><button type="button" onClick={()=>setSettingsOpen(false)}>{t("close")}</button></header>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>:null}</div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
   return <div className={`dashboard-shell cockpit-shell view-${viewMode}`}>
     <aside className="dashboard-sidebar">
       <button className="dashboard-brand" type="button" onClick={()=>openSection("overview")} aria-label={`XPENG Analytics — ${t("nav_overview")}${dataCoverage?` — ${dataCoverage}`:""}`}><span className="brand-mark"><img src={`${import.meta.env.BASE_URL}assets/xpeng-analytics-mark-96.png`} alt="" /></span><span className="dashboard-brand-copy"><strong>XPENG</strong><small>Analytics</small>{dataCoverage?<span className="brand-data-range" title={`${t("dataCoverage")}: ${dataCoverage}`}>{dataCoverage}</span>:null}</span></button>
-      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>{if(expanded)toggleNavGroup(group.key);else if(active)setExpandedNavGroups(new Set([group.key]));else openSection(group.items[0]);}}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items">{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} onClick={()=>openSection(item)}><Icon name={item}/><span>{t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
+      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>{if(expanded)toggleNavGroup(group.key);else if(active)setExpandedNavGroups(new Set([group.key]));else openSection(group.items[0]);}}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items">{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} onClick={()=>openSection(item)}><Icon name={simplePageIcon(item)}/><span>{viewMode==="simple"?simplePageTitle(item,t):t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
       <div className="sidebar-bottom">{!compactNavigation?utilityActions:null}<a className="sidebar-kofi" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">{t("supportCta")}</a><div className="privacy-mini"><i/><span><strong>{t("localOnly")}</strong><small>{persistence.enabled ? t("savedOnThisDevice") : t("sessionOnly")}</small></span></div><small className="sidebar-version">XPENG Analytics · v{APP_VERSION}</small></div>
     </aside>
     <main className="dashboard-main">
-      <header className="dashboard-topbar"><div><span className="dashboard-eyebrow">{t("dashboard")}</span><h1>{t(`section_${section}`)}</h1><p>{t(`section_${section}_help`)}</p></div><div className="dashboard-topbar-actions">{modeSwitch}<time>{new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</time></div>{compactNavigation?utilityActions:null}</header>
-      <label className="mobile-nav"><span>{t("navigation")}</span><select name="dashboard-navigation" value={section} onChange={(event)=>openSection(event.currentTarget.value)}>{activeNavGroups.map((group)=>group.key?<optgroup key={group.key} label={t(`navGroup_${group.key}`)}>{group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>)}</optgroup>:group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>))}</select>{dataCoverage?<small className="mobile-data-range" title={t("dataCoverage")}>{dataCoverage}</small>:null}</label>
+      <header className="dashboard-topbar"><div><span className="dashboard-eyebrow">{t("dashboard")}</span><h1>{viewMode==="simple"?simplePageTitle(section,t):t(`section_${section}`)}</h1>{viewMode==="advanced"&&<p>{t(`section_${section}_help`)}</p>}</div><div className="dashboard-topbar-actions">{modeSwitch}<time>{new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</time></div>{compactNavigation?utilityActions:null}</header>
+      {viewMode === "simple" ? <nav className="simple-nav-mobile" aria-label={t("navigation")}>
+        {simplePages.map((page) => <button key={page} type="button" aria-current={section === page ? "page" : undefined} onClick={() => openSection(page)}>
+          <Icon name={simplePageIcon(page)}/><span>{simplePageTitle(page, t)}</span>
+        </button>)}
+      </nav> : <label className="mobile-nav"><span>{t("navigation")}</span><select name="dashboard-navigation" value={section} onChange={(event)=>openSection(event.currentTarget.value)}>{activeNavGroups.map((group)=>group.key?<optgroup key={group.key} label={t(`navGroup_${group.key}`)}>{group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>)}</optgroup>:group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>))}</select>{dataCoverage?<small className="mobile-data-range" title={t("dataCoverage")}>{dataCoverage}</small>:null}</label>}
+      {viewMode === "advanced" && compactNavigation && <div className="advanced-mobile-mode">{modeSwitch}</div>}
       {filteredSections.includes(section)?<PeriodBar period={period} setPeriod={setPeriod} customRange={customRange} setCustomRange={setCustomRange} minDate={minDate} maxDate={maxDate} t={t}/>:null}
       {busy?<div className="dashboard-progress"><div className="dashboard-progress-heading"><strong>{Math.round(progress.percent||0)}%</strong><span>{t(phaseKeys[progress.phase]||"loadingEngine")}{progress.detail?` · ${progress.detail}`:""}</span>{canCancel?<button className="cancel-processing" type="button" onClick={onCancel}>{t("cancelProcessing")}</button>:null}</div>{["drive_backup_save","drive_original_archive","drive_history_refresh"].includes(progress.phase)?<small className="drive-progress-warning">{t("driveLongOperationWarning")}</small>:null}<div><i style={{width:`${Math.max(3,progress.percent||0)}%`}}/></div></div>:null}
       {error?<div className="dashboard-error">{t(`error_${error}`)}</div>:null}<div className="dashboard-content">{content}</div><footer className="site-footer dashboard-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">Ko-fi</a></footer>

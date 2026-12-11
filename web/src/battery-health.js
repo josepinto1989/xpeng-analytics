@@ -1,4 +1,4 @@
-const finite = (value) => Number.isFinite(Number(value));
+const finite = (value) => value != null && value !== "" && Number.isFinite(Number(value));
 const clamp = (value, minimum = 0, maximum = 1) => Math.max(minimum, Math.min(maximum, value));
 
 function median(values) {
@@ -14,7 +14,7 @@ function daySpan(history) {
 }
 
 export function assessBatteryHealth(history) {
-  const rows = Array.isArray(history) ? history.filter((row) => finite(row?.capacityKwh)) : [];
+  const rows = Array.isArray(history) ? history.filter((row) => finite(row?.capacityKwh) && Number(row.capacityKwh) > 0) : [];
   const sampleCount = rows.length;
   const spanDays = daySpan(rows);
   const capacities = rows.map((row) => Number(row.capacityKwh));

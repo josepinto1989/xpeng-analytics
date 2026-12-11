@@ -28,5 +28,6 @@ jobs:
       - run: pnpm install --dir web --frozen-lockfile
       - run: pnpm --dir web test
       - run: pnpm --dir web test:phase18
+      - run: pnpm --dir web test:phase-a
       - run: pnpm --dir web build
 

@@ -1207,6 +1207,9 @@ body{background:var(--app-canvas)}
 .simple-charge-charts{display:grid;gap:14px}.simple-charge-charts.has-temperature{grid-template-columns:repeat(2,minmax(0,1fr))}
 .simple-charge-filters{display:flex;gap:4px;flex-wrap:nowrap}.simple-charge-filters button{min-width:38px;padding:6px 8px}
 .simple-tool-page{max-width:1500px}.simple-tool-page>.lifetime-highlights,.simple-tool-page>.replay-page{width:100%}
+.advanced-mobile-mode { padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.advanced-mobile-mode .view-mode-switch { width: fit-content; }
+.advanced-mobile-mode button { min-height: 36px; }
 @media(max-height:760px) and (min-width:1051px){
   .cockpit-shell .dashboard-sidebar{padding-top:12px;padding-bottom:10px}
   .cockpit-shell .dashboard-brand{min-height:45px;padding-bottom:10px}

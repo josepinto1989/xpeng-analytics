@@ -1,5 +1,8 @@
 # Roadmap
 
+The [3.0 roadmap](ROADMAP_3.0.md) tracks the new staging work alongside the
+existing commitments below.
+
 ## Version 3 design track — Phase 24: Simple mode and battery report (Beta)
 
 - [x] Make a simpler, owner-friendly experience the default without removing advanced analytics.

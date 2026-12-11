@@ -39,6 +39,8 @@ jobs:
         run: pnpm --dir web test
       - name: Test Phase 18 intelligence
         run: pnpm --dir web test:phase18
+      - name: Test Phase A dashboard
+        run: pnpm --dir web test:phase-a
       - name: Build static site
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com' }}
