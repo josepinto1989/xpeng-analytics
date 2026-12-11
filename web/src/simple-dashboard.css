@@ -115,9 +115,15 @@
 }
 .simple-mini-chart { min-width: 0; margin-top: 16px; }
 .simple-mini-chart .chart-wrap { padding: 8px 0 0; }
+#simple-journey-map { container-type: inline-size; }
 .simple-journey-chart { display: grid; min-width: 0; gap: 12px; }
 .simple-journey-chart.has-map { margin-top: 16px; }
+.simple-journey-chart .workspace-map { min-width: 0; }
 .simple-journey-chart .workspace-map .route-map { height: 300px; }
+@container (min-width: 640px) {
+  .simple-journey-chart.has-map { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .simple-journey-chart.has-map .simple-mini-chart { margin-top: 0; }
+}
 .simple-parked { background: color-mix(in srgb, var(--panel) 92%, var(--cyan, #63b7d4)); }
 .simple-experience .data-layout > *, .simple-experience .vehicle-profile-editor { min-width: 0; }
 .simple-nav-mobile { display: none; }
