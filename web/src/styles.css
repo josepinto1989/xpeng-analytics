@@ -1200,6 +1200,22 @@ body{background:var(--app-canvas)}
 
 /* Simple workspace refinements */
 .cockpit-shell .dashboard-sidebar{overflow:hidden}
+#dashboard-settings {
+  position: fixed;
+  inset: auto auto max(12px, env(safe-area-inset-bottom)) 12px;
+  z-index: 10010;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
+  --surface: var(--panel);
+  --surface-soft: var(--panel-soft);
+}
+#dashboard-settings .view-mode-switch { grid-column: 1 / -1; }
+#dashboard-settings :focus-visible { outline: 2px solid var(--mint-strong); outline-offset: 2px; }
+@media (min-width: 1051px) {
+  #dashboard-settings { left: 126px; bottom: 62px; max-height: calc(100dvh - 74px); }
+}
 .cockpit-shell .dashboard-brand{flex:none}
 .cockpit-shell .dashboard-sidebar nav{flex:1;min-height:0;overflow-y:auto}
 .cockpit-shell .sidebar-bottom{flex:none}

@@ -58,4 +58,12 @@ const compared = simplePeriodModel({ daily: [
 assert.equal(compared.consumption, 15);
 assert.equal(compared.previousConsumption, 20);
 assert.equal(compared.previousDistance, 50);
+const parked = simplePeriodModel({ battery: { parking: [
+  { startedAtUtc: "2026-03-01T10:00:00Z", durationHours: 8, coveragePct: 60, socLossPerDay: 2, energyKwh: 0.4, observedSeconds: 100 },
+  { startedAtUtc: "2026-03-01T20:00:00Z", durationHours: 10, coveragePct: 1, socLossPerDay: 22, energyKwh: 0, observedSeconds: 0 },
+] } }, "all");
+assert.equal(parked.parkedLossPerDay, 2);
+assert.equal(parked.parkedSamples, 1);
+assert.equal(parked.parkedEnergy, 0.4);
+assert.equal(simplePeriodModel({}, "all").parkedLossPerDay, null);
 console.log("Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed.");

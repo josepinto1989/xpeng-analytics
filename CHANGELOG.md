@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0-beta.10 — Phase A feedback
+
+- Added compact daily distance, journey speed and battery power, and charging
+  power and battery level charts to Simple mode.
+- Added a parking battery-loss estimate based on sufficiently observed stops.
+- Fixed the clipped Settings panel and the unused space in My Car imports
+  and backups.
+
 ## 3.0.0-beta.9 — Phase A
 
 - Rebuilt Simple mode around Overview, Journeys, Charging, Battery and My Car.

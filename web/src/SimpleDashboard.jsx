@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { assessDataProtection } from "./data-protection.js";
 import { detectPersonalAnomalies } from "./anomaly-detection.js";
 import { comparedWithTypical, hasValue, inDateRange, medianValue, records } from "./dashboard-metrics.js";
@@ -65,7 +65,7 @@ function DataStatus({ data, drive, persistence, locale, t, onOpen }) {
   </section>;
 }
 
-function Overview({ model, data, costs, locale, t, units, drive, persistence, openPage, openAdvanced }) {
+function Overview({ model, data, costs, locale, t, units, drive, persistence, openPage, openAdvanced, renderDistance }) {
   const system = units.system;
   const totals = [...costs.totals].map(([currency, value]) => currencyText(value, currency, locale));
   const costNote = costs.priced < model.charges.length && costs.priced
@@ -80,6 +80,7 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
         <strong className="simple-big">{measure(model.daily.length ? model.distance : null, distanceUnit(system), locale)}</strong>
         <Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/>
         <Action onClick={() => openPage("journeys")}>{t("v3SeeJourneys")}</Action>
+        {renderDistance(model.daily)}
       </section>
       <section className="simple-card">
         <h2>{t("v3EnergyQuestion")}</h2>
@@ -138,7 +139,6 @@ function SelectFilter({ label, value, onChange, options }) {
 function Journeys({ model, data, ownership, costs, locale, t, units, state, openAdvanced, renderJourney, onRequestRecordDetails }) {
   const { selectedJourneyId, setSelectedJourneyId, journeyFilter, setJourneyFilter, journeyQuery } = state;
   const [mapId, setMapId] = useState(null);
-  const mapRef = useRef(null);
   const all = useMemo(() => {
     const groups = buildJourneyGroupView(data);
     return [...groups.groups, ...records(data.journeys).filter((row) =>
@@ -153,14 +153,11 @@ function Journeys({ model, data, ownership, costs, locale, t, units, state, open
   const showMap = selected?.gps && selected.journeyId === mapId;
   const mapReady = records(selected?.gps?.segments).some((segment) => records(segment).length > 1);
   useEffect(() => {
-    if (showMap) mapRef.current?.scrollIntoView({ block: "nearest" });
-  }, [showMap, mapId]);
-  useEffect(() => {
-    if (!showMap) return;
+    if (!selected) return;
     const source = selected.isManualGroup ? selected.sourceJourneys : [selected];
     const journeyIds = source.filter((row) => !row.detailLoaded).map((row) => row.journeyId);
     if (journeyIds.length) onRequestRecordDetails?.({ journeyIds });
-  }, [onRequestRecordDetails, selected, showMap]);
+  }, [onRequestRecordDetails, selected]);
   const tag = ownership.journeys.get(selected?.journeyId);
   const tagText = (tag) => tag && (tag.kind === "custom" && tag.label ? tag.label : t(`journeyKind_${tag.kind}`));
   const system = units.system;
@@ -199,15 +196,16 @@ function Journeys({ model, data, ownership, costs, locale, t, units, state, open
             onClick={() => setMapId(showMap ? null : selected.journeyId)}>{t(showMap ? "v3HideMap" : "v3ShowMap")}</button>}
           <Action onClick={() => openAdvanced("journeys", selected.journeyId)}>{t("v3AdvancedDetails")}</Action>
         </div>
+        <div id="simple-journey-map">
+          {showMap && !mapReady && <EmptyState>{t("v3LoadingMap")}</EmptyState>}
+          {renderJourney(selected, Boolean(showMap && mapReady))}
+        </div>
       </section>}
-    </div>
-    <div id="simple-journey-map" ref={mapRef} hidden={!showMap}>
-      {showMap && (mapReady ? renderJourney(selected) : <EmptyState>{t("v3LoadingMap")}</EmptyState>)}
     </div>
   </>;
 }
 
-function Charging({ model, data, ownership, costs, locale, t, state, openAdvanced }) {
+function Charging({ model, data, ownership, costs, locale, t, state, openAdvanced, onRequestRecordDetails, renderCharge }) {
   const { chargeFilter, setChargeFilter, chargeCategory, setChargeCategory, selectedChargeId, setSelectedChargeId } = state;
   const rows = useMemo(() => model.charges.filter((row) => {
     const category = ownership.charges.get(row.chargeId)?.category;
@@ -215,6 +213,9 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
       (chargeCategory === "all" || (chargeCategory === "unlabelled" ? !category : category === chargeCategory));
   }).sort(latestFirst), [model.charges, ownership, chargeFilter, chargeCategory]);
   const selected = rows.find((row) => row.chargeId === selectedChargeId) ?? rows[0];
+  useEffect(() => {
+    if (selected && !selected.detailLoaded) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
+  }, [onRequestRecordDetails, selected]);
   const typical = selected && ["AC", "DC"].includes(selected.chargeType)
     ? comparedWithTypical(selected, data.charges, "durationMinutes", "chargeId", "chargeType") : null;
   const cost = costs.costs.get(selected?.chargeId);
@@ -245,6 +246,7 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
           [t("v3EstimatedCost"), costLabel],
         ]}/>
         {typical && <p className="simple-trend">{interpolate(t("v3TypicalCharge"), { value: measure(typical.value, t("minuteShort"), locale, 0), count: typical.count })}</p>}
+        {renderCharge(selected)}
         <Action onClick={() => openAdvanced("charging", selected.chargeId)}>{t("v3AdvancedDetails")}</Action>
       </section>}
     </div>
@@ -274,6 +276,13 @@ function Battery({ model, locale, t, units, openAdvanced, renderBatteryReport, r
         ]}/>
       </section>
     </div>
+    <section className="simple-card simple-parked">
+      <h2>{t("v3ParkedQuestion")}</h2>
+      {model.parkedLossPerDay !== null
+        ? <p>{interpolate(t("v3ParkedTypical"), { loss: measure(model.parkedLossPerDay, "%", locale, 2), count: model.parkedSamples })}</p>
+        : <p>{t("v3ParkedInsufficient")}</p>}
+      {model.parkedEnergy !== null && <p>{interpolate(t("v3ParkedEnergy"), { energy: measure(model.parkedEnergy, "kWh", locale) })}</p>}
+    </section>
     <section className="simple-card">
       <h2>{t("v3BatteryChange")}</h2>
       {health.sampleCount > 1 && hasValue(health.relativeChangePct)

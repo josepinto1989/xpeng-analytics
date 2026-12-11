@@ -102,7 +102,23 @@
 .simple-history li button b { white-space: nowrap; }
 .simple-fold > summary { cursor: pointer; font-weight: 750; color: var(--ink); padding-block: 8px; }
 .simple-fold[open] > summary { margin-bottom: 12px; }
-.simple-experience .data-layout { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.simple-experience .dashboard-grid.simple-data-layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  margin: 0;
+}
+.simple-data-layout .import-history { max-height: 340px; }
+@media (min-width: 800px) {
+  .simple-experience .dashboard-grid.simple-data-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.simple-mini-chart { min-width: 0; margin-top: 16px; }
+.simple-mini-chart .chart-wrap { padding: 8px 0 0; }
+.simple-journey-chart { display: grid; min-width: 0; gap: 12px; }
+.simple-journey-chart.has-map { margin-top: 16px; }
+.simple-journey-chart .workspace-map .route-map { height: 300px; }
+.simple-parked { background: color-mix(in srgb, var(--panel) 92%, var(--cyan, #63b7d4)); }
 .simple-experience .data-layout > *, .simple-experience .vehicle-profile-editor { min-width: 0; }
 .simple-nav-mobile { display: none; }
 .view-simple .view-mode-switch .is-active { color: var(--ink); }

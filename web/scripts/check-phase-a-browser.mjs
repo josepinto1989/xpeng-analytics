@@ -68,6 +68,7 @@ async function check(browser, name, mobile = false) {
   await load(page, "/", null);
   await page.locator(".simple-experience").waitFor();
   assert.match(await textOf(page, ".simple-big"), /km/);
+  await page.getByRole("group", { name: "Distance by day" }).locator(".recharts-bar-rectangle").first().waitFor({ state: "attached" });
   assert.equal(await page.locator(mobile ? ".simple-nav-mobile button" : ".dashboard-sidebar nav button").count(), 5);
   const boxed = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(boxed, "Simple overview fits the viewport");
@@ -77,6 +78,7 @@ async function check(browser, name, mobile = false) {
   const journey = page.locator(".simple-history li button");
   assert.equal(await journey.count(), sevenDays.length);
   await journey.nth(1).click();
+  await page.getByRole("group", { name: "Speed and power" }).locator(".recharts-line-curve").nth(1).waitFor({ state: "attached" });
   await page.getByRole("searchbox").fill("2026");
   const active = await journey.nth(1).innerText();
   if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-journeys.png"), animations: "disabled" });
@@ -92,14 +94,26 @@ async function check(browser, name, mobile = false) {
   assert.equal(await page.locator(".simple-history li").count(), 0);
   await page.locator(".simple-filters select").first().selectOption("AC");
   assert.equal(await page.locator(".simple-history li").count(), sevenDays.length);
+  await page.getByRole("group", { name: "Charging progress" }).locator(".recharts-line-curve").nth(1).waitFor({ state: "attached" });
   if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-charging.png"), animations: "disabled" });
   await clickNav(page, "Battery", mobile);
   await page.getByRole("heading", { name: "How far can I go?" }).waitFor();
   assert.match(await textOf(page, ".simple-big"), /\d.*km/);
   if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-battery.png"), animations: "disabled" });
   await clickNav(page, "My Car", mobile);
+  const grid = await page.locator(".simple-data-layout").evaluate((element) => {
+    const [importer, history] = element.children;
+    return { width: element.clientWidth, cards: [importer.offsetWidth, history.offsetWidth] };
+  });
+  assert.ok(grid.cards.reduce((sum, width) => sum + width, 0) >= grid.width - 20);
   await page.locator(".simple-experience").getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.locator("#dashboard-settings");
+  assert.equal(await settings.evaluate((element) => element.parentElement === document.body), true);
+  const fullyVisible = await settings.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.x >= 0 && rect.right <= innerWidth && rect.y >= 0 && rect.bottom <= innerHeight;
+  });
+  assert.ok(fullyVisible, "Settings fits within the viewport outside the sidebar");
   await settings.getByRole("combobox").nth(0).selectOption("pt-PT");
   await settings.getByRole("combobox").nth(1).selectOption("imperial");
   await settings.getByRole("button", { name: /Tema escuro|Escuro/i }).click();
@@ -154,7 +168,7 @@ async function check(browser, name, mobile = false) {
     await clickNav(page, "Viagens");
     await page.locator(".simple-history button").filter({ hasText: "Com mapa" }).click();
     assert.deepEqual([...external], [], "Route tiles must only be requested on explicit opening");
-    await page.getByRole("button", { name: "Ver mapa e gráficos" }).click();
+    await page.getByRole("button", { name: "Ver mapa", exact: true }).click();
     await page.locator(".leaflet-container").waitFor();
     await page.locator(".route-elevation").waitFor();
     assert.deepEqual([...external], ["https://tile.openstreetmap.org"]);

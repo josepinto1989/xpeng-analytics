@@ -6,6 +6,10 @@ Promotion to production requires explicit owner approval.
 
 ## A. Simple and Advanced
 
+The Beta 10 candidate incorporates owner feedback on compact charts,
+parked battery use, Settings, and the My Car import layout. Phase B follows
+owner validation of this candidate.
+
 Build a question-led, mobile-first Simple experience in Portuguese and English
 with light and dark themes. Keep the existing Advanced workspace, original
 import engine, versioned history, and local and Drive backup flows. Both modes

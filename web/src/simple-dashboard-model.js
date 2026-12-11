@@ -1,6 +1,7 @@
 import { assessBatteryHealth } from "./battery-health.js";
 import { dashboardPeriod, inDateRange, previousPeriod, consumptionForDays, estimatedRangeFor, efficiencyForCharges, hasValue, records, total } from "./dashboard-metrics.js";
 import { chargeCostFromMaps } from "./ownership-metadata.js";
+import { buildParkingInvestigation } from "./parking-investigator.js";
 
 export function periodRows(rows, range, field = "date") {
   return records(rows).filter((row) => inDateRange(row[field] || row.startedAtUtc, range));
@@ -33,6 +34,7 @@ export function simplePeriodModel(data, period, maxDate, customRange) {
   const charges = periodRows(data.charges, range);
   const battery = periodRows(data.battery?.history, range);
   const parking = periodRows(data.battery?.parking, range, "startedAtUtc");
+  const parked = buildParkingInvestigation(parking.filter((row) => row.confidence !== "low"));
   const consumption = consumptionForDays(daily);
   const health = assessBatteryHealth(battery);
   const earlier = previousPeriod(range, daily);
@@ -45,7 +47,10 @@ export function simplePeriodModel(data, period, maxDate, customRange) {
     chargedEnergy: charges.some((row) => hasValue(row.batteryEnergyKwh)) ? total(charges, "batteryEnergyKwh") : null,
     efficiency: efficiencyForCharges(charges),
     estimatedRange: estimatedRangeFor(health.capacityMedianKwh, consumption),
-    parkedEnergy: parking.some((row) => hasValue(row.energyKwh)) ? total(parking, "energyKwh") : null,
+    parkedEnergy: parking.some((row) => Number(row.observedSeconds) > 0 && hasValue(row.energyKwh))
+      ? total(parking.filter((row) => Number(row.observedSeconds) > 0), "energyKwh") : null,
+    parkedLossPerDay: parked.typicalLossPct,
+    parkedSamples: parked.eligible.length,
     previousConsumption: comparisonCovered ? consumptionForDays(priorDaily) : null,
     previousDistance: comparisonCovered && priorDaily.length ? total(priorDaily, "distanceKm") : null,
     temperatureSessions,
