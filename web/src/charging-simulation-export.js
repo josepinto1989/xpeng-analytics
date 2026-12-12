@@ -1,7 +1,7 @@
 import { chargingSlices, estimateCharging } from "./charging-calculator.js";
 import { hasValue } from "./dashboard-metrics.js";
 
-export function buildDcSimulationProfile({ curve, coverage, capacityKwh, efficiencyPct, start, target, chargerKw, price, currency, selection }) {
+export function buildChargingSimulationProfile({ type, curve, coverage, capacityKwh, efficiencyPct, start, target, chargerKw, price, currency, selection }) {
   const slices = chargingSlices(curve, coverage);
   const round = (value) => Number(value.toFixed(5));
   const capacity = capacityKwh > 0 ? Number(capacityKwh) : null;
@@ -17,7 +17,7 @@ export function buildDcSimulationProfile({ curve, coverage, capacityKwh, efficie
   const estimate = estimateCharging({ start, target, chargerKw, price, capacityKwh: capacity, efficiencyPct: efficiency, curve, coverage });
   const fullObserved = bands.length >= 2 && bands.length <= 20 && bands[0].socStartPct === 0 && bands.at(-1).socEndPct === 100
     && bands.every((band, i) => band.source === "observed" && (i === 0 || bands[i - 1].socEndPct === band.socStartPct));
-  const tomtom = capacity != null && fullObserved ? {
+  const tomtom = type === "DC" && capacity != null && fullObserved ? {
     chargingParameters: { batteryCurveInterpolation: "piecewiseConstant", batteryCurve: bands.map((band) => ({
       stateOfChargeInkWh: capacity * band.socStartPct / 100, maxPowerInkW: band.inputPowerKw,
     })) },
@@ -29,7 +29,7 @@ export function buildDcSimulationProfile({ curve, coverage, capacityKwh, efficie
       capacity, bands.at(-1).inputPowerKw].join(","),
   } : null;
   return {
-    schema: "xpeng-analytics-dc-simulation/v1", selection, usableCapacityKwh: capacity, efficiencyPct: efficiency,
+    schema: `xpeng-analytics-${type.toLowerCase()}-simulation/v1`, selection: { ...selection, type }, usableCapacityKwh: capacity, efficiencyPct: efficiency,
     powerBasis: "observed-median-charging-input", scenario, bands, estimate, tomtom, here,
   };
 }

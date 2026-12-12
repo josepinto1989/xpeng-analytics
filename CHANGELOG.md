@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.0-beta.17 — AC charging simulation exports
+
+- Export AC charging scenarios and curve bands using the same calculator inputs as DC, including the station limit and energy price.
+
 ## 3.0.0-beta.16 — DC charging simulation exports
 
 - Export a DC charging scenario with the selected charge window, station limit, input power by battery band, efficiency, price and calculated time and cost.

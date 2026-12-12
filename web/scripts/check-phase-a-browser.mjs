@@ -122,7 +122,7 @@ async function check(browser, name, mobile = false) {
   assert.match(fastManual, /\d+ min/);
   assert.notEqual(fastManual, slowManual);
   await calculator.getByLabel("Calculation method").selectOption("history");
-  await personalCurve.locator("summary").click();
+  await personalCurve.getByText("Statistics by battery level", { exact: true }).click();
   assert.ok(await personalCurve.getByRole("rowheader").count() > 0);
   await personalCurve.getByLabel("Min. starting temperature").fill("28");
   await personalCurve.getByText("4 / 4 selected sessions with usable readings").waitFor();
@@ -136,16 +136,24 @@ async function check(browser, name, mobile = false) {
     await startLevel.fill("55");
     await targetLevel.fill("65");
     await calculator.getByLabel("Energy price").fill("0.40");
-    await calculator.getByText("Export for DC simulators", { exact: true }).click();
-    const event = page.waitForEvent("download");
-    await calculator.getByRole("button", { name: "Scenario JSON" }).click();
-    const file = await event;
-    const scenario = JSON.parse(await readFile(await file.path()));
-    assert.equal(file.suggestedFilename(), "xpeng-dc-simulation.json");
-    assert.equal(scenario.selection.type, "DC");
-    assert.equal(scenario.bands.find((band) => band.socStartPct === 55).inputPowerKw, 44);
-    assert.ok(scenario.estimate.coveredMinutes > 0 && scenario.estimate.cost > 0);
-    assert.equal(scenario.tomtom, null);
+    for (const [type, power] of [["DC", 44], ["AC", 11]]) {
+      await personalCurve.getByLabel("Charge type").selectOption(type);
+      await calculator.getByText(`Export for simulators · ${type}`, { exact: true }).click();
+      const event = page.waitForEvent("download");
+      await calculator.getByRole("button", { name: "Scenario JSON" }).click();
+      const file = await event;
+      const scenario = JSON.parse(await readFile(await file.path()));
+      assert.equal(file.suggestedFilename(), `xpeng-${type.toLowerCase()}-simulation.json`);
+      assert.equal(scenario.selection.type, type);
+      assert.equal(scenario.bands.find((band) => band.socStartPct === 55).inputPowerKw, power);
+      assert.ok(scenario.estimate.coveredMinutes > 0 && scenario.estimate.cost > 0);
+      assert.equal(scenario.tomtom, null);
+      const csvEvent = page.waitForEvent("download");
+      await calculator.getByRole("button", { name: "Curve CSV" }).click();
+      const csvFile = await csvEvent;
+      assert.equal(csvFile.suggestedFilename(), `xpeng-${type.toLowerCase()}-bands.csv`);
+      assert.match((await readFile(await csvFile.path())).toString(), /inputPowerKw/);
+    }
   }
   const drivingNav = page.locator(".dashboard-sidebar nav").getByRole("button", { name: "Driving", exact: true });
   if (mobile) await page.locator("select[name=dashboard-navigation]").selectOption("driving");

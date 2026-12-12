@@ -53,7 +53,8 @@ shown for context. Historical tyre and payload configurations remain in phase J.
 Beta 15 exports filtered consumption and charging curves locally as CSV, JSON,
 SVG and PNG. CSV and JSON use metric units. The JSON includes the filters.
 
-Beta 16 adds DC simulation JSON and band CSV. The JSON includes the current
+Beta 16 adds DC simulation JSON and band CSV, and Beta 17 extends both to AC.
+The JSON includes the current
 calculator inputs and outputs. Provider fragments use typical observed input
 power as a proxy for the vehicle limit and require contiguous observed 0–100%
 coverage. HERE uses kWh/kW support points and its own efficiency assumptions.

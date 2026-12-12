@@ -28,7 +28,7 @@ import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, fil
 import { estimateCharging, observedChargingEfficiency } from "./charging-calculator.js";
 import { buildConsumptionCurve } from "./consumption-curve.js";
 import { curveDataFile, downloadCurveFile, routingParameters } from "./curve-export.js";
-import { buildDcSimulationProfile } from "./charging-simulation-export.js";
+import { buildChargingSimulationProfile } from "./charging-simulation-export.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
@@ -777,18 +777,20 @@ function Driving({ data, locale, t, period, maxDate, customRange, units, onReque
     <div className="dashboard-grid two"><Panel title={t("speedDistribution")} subtitle={t("speedDistributionHelp")}><Chart><BarChart data={speedRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.mint} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("acceleratorUse")} subtitle={t("acceleratorUseHelp")}><Chart><BarChart data={pedalRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("ggDiagram")} subtitle={t("ggDiagramHelp")}><Chart><ScatterChart margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="lateralG" name={t("lateralAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="longitudinalG" name={t("longitudinalAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={gg} fill={C.violet}/></ScatterChart></Chart></Panel><Panel title={t("dynamicEvents")} subtitle={t("dynamicEventsHelp")}><div className="compact-records">{events.slice(0,12).map((row,index)=><div key={`${row.timestampUtc}-${index}`}><span><strong>{t(`event_${row.kind}`)}</strong><small>{dateText(row.timestampUtc,locale)} · {timeText(row.timestampUtc,locale)}</small></span><span><strong>{num(row.valueG,locale,2)} g</strong><small>{num(row.speedKmh,locale)} km/h</small></span></div>)}</div></Panel></div></>;
 }
 
-function DcSimulationExports({ profile, t }) {
+function ChargingSimulationExports({ profile, t }) {
   const json = (value, filename) => downloadBlob(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), filename);
-  return <details className="dc-simulation-export">
-    <summary>{t("dcSimulationExport")}</summary>
-    <p>{t("dcSimulationHelp")}</p>
+  const type = profile.selection.type;
+  const prefix = `xpeng-${type.toLowerCase()}`;
+  return <details className="charging-simulation-export">
+    <summary>{t("chargingSimulationExport")} · {type}</summary>
+    <p>{t("chargingSimulationHelp")}</p>
     <div className="curve-export">
-      <button type="button" className="secondary-button" onClick={() => json(profile, "xpeng-dc-simulation.json")}>{t("dcSimulationJson")}</button>
-      <button type="button" className="secondary-button" onClick={() => downloadBlob(curveDataFile("csv", "dc-simulation", profile.bands), "xpeng-dc-bands.csv")}>{t("dcSimulationCsv")}</button>
+      <button type="button" className="secondary-button" onClick={() => json(profile, `${prefix}-simulation.json`)}>{t("chargingSimulationJson")}</button>
+      <button type="button" className="secondary-button" onClick={() => downloadBlob(curveDataFile("csv", "charging-simulation", profile.bands), `${prefix}-bands.csv`)}>{t("chargingSimulationCsv")}</button>
       {profile.tomtom && <button type="button" className="secondary-button" onClick={() => json(profile.tomtom, "xpeng-dc-tomtom.json")}>TomTom API JSON</button>}
       {profile.here && <button type="button" className="secondary-button" onClick={() => json(profile.here, "xpeng-dc-here.json")}>HERE API JSON</button>}
     </div>
-    <p>{t(profile.tomtom ? "dcSimulationProviderPower" : "dcSimulationProviderCoverage")}</p>
+    {type === "DC" && <p>{t(profile.tomtom ? "dcSimulationProviderPower" : "dcSimulationProviderCoverage")}</p>}
   </details>;
 }
 
@@ -813,8 +815,8 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
   const efficiencyPct = manual ? (manualEfficiency ?? (typeEfficiency == null ? "90" : String(Math.round(typeEfficiency * 10) / 10))) : historicalEfficiency;
   const invalidEfficiency = manual && (!finiteValue(efficiencyPct) || efficiencyPct <= 0 || efficiencyPct > 100);
   const result = estimateCharging({ start, target, chargerKw, capacityKwh: capacity, efficiencyPct, price, consumption, curve, coverage, mode });
-  const simulation = type === "DC" && !manual && !pending && !invalidRange ? buildDcSimulationProfile({
-    curve, coverage, capacityKwh: capacity, efficiencyPct, start, target, chargerKw, price, currency, selection,
+  const simulation = !manual && !pending && !invalidRange ? buildChargingSimulationProfile({
+    type, curve, coverage, capacityKwh: capacity, efficiencyPct, start, target, chargerKw, price, currency, selection,
   }) : null;
   const observed = lowSoc ? matching.filter((charge) => finiteValue(charge.maxPowerKw) && charge.maxPowerKw <= Number(chargerKw))
     .map((charge) => charge.lowSocMinutes === undefined ? observedLowSocMinutes(charge.series) : charge.lowSocMinutes)
@@ -851,7 +853,7 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
       <p>{t(manual ? "calculatorManualMethod" : "calculatorMethod")}{result.interpolated ? ` ${t("calculatorInterpolation")}` : ""}</p>
       {manual && manualEfficiency === null && typeEfficiency == null && <p>{t("calculatorAssumedEfficiency")}</p>}
     </>}
-    {simulation?.bands.length > 0 && <DcSimulationExports profile={simulation} t={t}/>}
+    {simulation?.bands.length > 0 && <ChargingSimulationExports key={type} profile={simulation} t={t}/>}
   </section>;
 }
 

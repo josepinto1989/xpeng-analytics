@@ -3,8 +3,8 @@ import { simpleCopy } from "./simple-copy.js";
 export const translations = {
   "pt-PT": {
     dcSimulationProviderPower: "Os parâmetros usam a potência mediana observada como aproximação do limite do carro. Cada API aplica o seu modelo de carregamento.",
-    dcSimulationExport: "Exportar para simuladores DC", dcSimulationHelp: "O JSON inclui a curva, o cenário atual e a estimativa de tempo e custo. O CSV inclui os troços da curva, em percentagem, kWh e kW.",
-    dcSimulationJson: "Cenário JSON", dcSimulationCsv: "Curva DC CSV", dcSimulationProviderCoverage: "Os parâmetros HERE e TomTom precisam de capacidade útil e cobertura observada contínua de 0 a 100%.",
+    chargingSimulationExport: "Exportar para simuladores", chargingSimulationHelp: "O JSON inclui a curva, o cenário atual e as estimativas de tempo e custo disponíveis. O CSV inclui os troços da curva, em percentagem, kWh e kW.",
+    chargingSimulationJson: "Cenário JSON", chargingSimulationCsv: "Curva CSV", dcSimulationProviderCoverage: "Os parâmetros HERE e TomTom precisam de capacidade útil e cobertura observada contínua de 0 a 100%.",
     curveExport: "Exportar curva", curveExportFailed: "Não foi possível descarregar o ficheiro.",
     curveChartConsumption: "Cada ponto representa o centro de uma faixa de velocidade observada.", curveChartCharging: "Marcadores vazios indicam faixas interpoladas.",
     curveRouting: "Parâmetros para planeadores de rotas", curveRoutingHelp: "Copiar manualmente. Os valores usam troços planos e estáveis do período selecionado, com confiança média ou alta.",
@@ -241,8 +241,8 @@ export const translations = {
   },
   en: {
     dcSimulationProviderPower: "The parameters use observed median power as a proxy for the car’s limit. Each API applies its own charging model.",
-    dcSimulationExport: "Export for DC simulators", dcSimulationHelp: "JSON includes the curve, current scenario, and time and cost estimates. CSV lists the curve sections in percent, kWh and kW.",
-    dcSimulationJson: "Scenario JSON", dcSimulationCsv: "DC curve CSV", dcSimulationProviderCoverage: "HERE and TomTom parameters require usable capacity and continuous observed coverage from 0 to 100%.",
+    chargingSimulationExport: "Export for simulators", chargingSimulationHelp: "JSON includes the curve, current scenario, and any available time and cost estimates. CSV lists the curve sections in percent, kWh and kW.",
+    chargingSimulationJson: "Scenario JSON", chargingSimulationCsv: "Curve CSV", dcSimulationProviderCoverage: "HERE and TomTom parameters require usable capacity and continuous observed coverage from 0 to 100%.",
     curveExport: "Export curve", curveExportFailed: "The file could not be downloaded.",
     curveChartConsumption: "Each point marks the centre of an observed speed band.", curveChartCharging: "Hollow markers show interpolated bands.",
     curveRouting: "Route planner parameters", curveRoutingHelp: "Copy manually. Values use flat, steady sections in the selected period with medium or high confidence.",
