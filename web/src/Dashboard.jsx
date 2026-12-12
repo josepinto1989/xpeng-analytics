@@ -27,6 +27,7 @@ import { downloadChargingCsv, downloadJourneysCsv, downloadOwnershipCsv } from "
 import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, filterPersonalCharges, observedLowSocMinutes } from "./charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "./charging-calculator.js";
 import { buildConsumptionCurve } from "./consumption-curve.js";
+import { downloadCurveFile, routingParameters } from "./curve-export.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
@@ -649,6 +650,42 @@ function Journeys({ data, locale, t, period, maxDate, customRange, selectedId, s
   return <><div className="classification-filters" role="group" aria-label={t("journeyClassification")}>{["all","unlabelled",...JOURNEY_LABELS].map((option)=><button key={option} type="button" className={labelFilter===option?"is-active":""} onClick={()=>setLabelFilter(option)}>{option==="all"?t("allData"):option==="unlabelled"?t("unlabelled"):t(`journeyKind_${option}`)}</button>)}</div><div className={`list-toolbar journey-list-toolbar ${selecting?"is-selecting":""}`}><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder={t("searchJourneys")}/>{selecting?<div className="journey-group-builder"><input value={groupName} maxLength={80} onChange={(event)=>setGroupName(event.currentTarget.value)} placeholder={t("journeyGroupName")}/><span>{picked.size} {t("selectedLower")}</span><button type="button" className="secondary-button" onClick={cancel}>{t("chartCancel")}</button><button type="button" className="primary-action" disabled={picked.size<2} onClick={saveGroup}>{editing.groupId?t("saveGroup"):t("createJourneyGroup")}</button></div>:<div><span>{visible.length} {t("journeysLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!visible.length} onClick={()=>downloadJourneysCsv(visible,data.ownership)}>{t("exportVisibleCsv")}</button><button type="button" className="secondary-button" onClick={()=>begin()}>{t("combineJourneys")}</button></div>}</div><div className="master-detail"><Panel title={selecting?t("selectJourneysToCombine"):t("journeyList")}><div className="record-list">{(selecting?selectable:visible).map((row)=>selecting?<label key={row.journeyId} className={`record-button journey-select-row ${picked.has(row.journeyId)?"is-active":""}`}><input type="checkbox" checked={picked.has(row.journeyId)} onChange={()=>toggle(row.journeyId)}/><span><strong>{dateText(row.startedAtUtc,locale)}</strong><small>{timeText(row.startedAtUtc,locale)} · {duration(row.durationMinutes,t)}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{safe(row.tripIds).length} {t("segmentsLower")}</small></span></label>:<button key={row.journeyId} className={`record-button ${row.journeyId===selected?.journeyId?"is-active":""} ${row.isManualGroup?"is-journey-group":""}`} onClick={()=>setSelectedId(row.journeyId)}><span><strong>{row.isManualGroup?(row.name||t("unnamedJourneyGroup")):dateText(row.startedAtUtc,locale)} {row.isManualGroup?<i className="journey-group-badge">{t("groupBadge")}</i>:row.gps?<i className="route-available" title={t("routeAvailable")} aria-label={t("routeAvailable")}>GPS</i>:null}{ownership.journeys.get(row.journeyId)?<i className="classification-badge">{ownership.journeys.get(row.journeyId).kind==="custom"?(ownership.journeys.get(row.journeyId).label||t("journeyKind_custom")):t(`journeyKind_${ownership.journeys.get(row.journeyId).kind}`)}</i>:null}</strong><small>{row.isManualGroup?`${row.sourceJourneys.length} ${t("journeysLower")} · ${row.attachedCharges.length} ${t("chargesLower")}`:`${timeText(row.startedAtUtc,locale)} · ${safe(row.tripIds).length} ${t("segmentsLower")}`}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{num(consumptionValue(row.consumptionKwh100,units.system),locale)} {consumptionUnit(units.system)}</small></span></button>)}</div></Panel><div className={`journey-detail-shell ${detailPending?"is-updating":""}`} aria-busy={detailPending}>{selecting?<div className="journey-group-empty"><strong>{t("combineJourneys")}</strong><p>{t("combineJourneysHelp")}</p></div>:detailSelected?.isManualGroup?<>{metadata(detailSelected)}<JourneyGroupDetail group={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units} onEdit={begin} onDelete={remove}/></>:detailSelected?<>{metadata(detailSelected)}<JourneyDetailSection selected={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units}/></>:null}</div></div></>;
 }
 
+function CurveExports({ kind, rows, selection, chart, t }) {
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const save = async (format) => {
+    setFailed(false);
+    setSaving(true);
+    try { await downloadCurveFile(format, kind, rows, selection, chart); }
+    catch { setFailed(true); }
+    finally { setSaving(false); }
+  };
+  return <div className="curve-export" role="group" aria-label={t("curveExport")}>
+    <span>{t("curveExport")}</span>
+    {["csv", "json", "svg", "png"].map((format) => <button key={format} type="button" className="secondary-button" disabled={saving || (["svg", "png"].includes(format) && !chart.points.some(({ y }) => Number.isFinite(y)))}
+      onClick={() => save(format)}>{format.toUpperCase()}</button>)}
+    {failed && <small role="status">{t("curveExportFailed")}</small>}
+  </div>;
+}
+
+function RoutingProfile({ segments, t, locale }) {
+  const parameters = useMemo(() => {
+    const filters = { grade: "flat", verySteady: true };
+    const flat = buildConsumptionCurve(segments, filters);
+    const centred = buildConsumptionCurve(segments, { ...filters, offset: 5 });
+    return routingParameters(flat, centred.find((row) => row.lower === 105));
+  }, [segments]);
+  return <section className="routing-profile">
+    <h3>{t("curveRouting")}</h3><p>{t("curveRoutingHelp")}</p>
+    <div className="personal-curve-controls">
+      <label>{t("curveAbrp")}<input readOnly value={parameters.reference == null ? "" : `${num(parameters.reference, locale)} kWh/100 km`} placeholder={t("curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
+      <label>HERE Routing API v8 · ev[freeFlowSpeedTable]<input readOnly value={parameters.here ?? ""} placeholder={t("curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
+      <label>TomTom Long Distance EV Routing API · constantSpeedConsumptionInkWhPerHundredkm<input readOnly value={parameters.tomtom ?? ""} placeholder={t(parameters.here ? "curveTomTomUnavailable" : "curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
+    </div>
+    <p>{t("curveAbrpHelp")}</p>
+  </section>;
+}
+
 function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
   const [context, setContext] = useState("all"), [grade, setGrade] = useState("all");
   const [minTemp, setMinTemp] = useState(""), [maxTemp, setMaxTemp] = useState("");
@@ -664,12 +701,9 @@ function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRang
   const toCelsius = (value) => value === "" ? null : units.system === "imperial" ? (Number(value) - 32) * 5 / 9 : Number(value);
   const min = toCelsius(minTemp), max = toCelsius(maxTemp);
   const invalid = min !== null && max !== null && min > max;
-  const rows = useMemo(() => {
-    if (invalid) return [];
-    const segments = [...safe(data.driving?.contexts), ...Object.values(recovered || {}).flatMap((monthRows) => monthRows || [])]
-      .filter((row) => row.stableConsumption && inPeriod(row.date, period, maxDate, customRange));
-    return buildConsumptionCurve(segments, { context, grade, minTemp: min, maxTemp: max, verySteady });
-  }, [data.driving?.contexts, recovered, period, maxDate, customRange, invalid, context, grade, min, max, verySteady]);
+  const segments = useMemo(() => [...safe(data.driving?.contexts), ...Object.values(recovered || {}).flatMap((monthRows) => monthRows || [])]
+    .filter((row) => row.stableConsumption && inPeriod(row.date, period, maxDate, customRange)), [data.driving?.contexts, recovered, period, maxDate, customRange]);
+  const rows = useMemo(() => invalid ? [] : buildConsumptionCurve(segments, { context, grade, minTemp: min, maxTemp: max, verySteady }), [segments, invalid, context, grade, min, max, verySteady]);
   const display = rows.map((row) => ({
     ...row, value: consumptionValue(row.consumptionKwh100, units.system),
     label: `${num(speedValue(row.lower, units.system), locale, 0)}–${num(speedValue(row.upper, units.system), locale, 0)}`,
@@ -704,9 +738,13 @@ function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRang
             <td>{num(row.segments, locale, 0)}</td><td>{num(row.tripCount, locale, 0)}</td><td>{num(row.coveragePct, locale, 0)}%</td><td>{t(`confidence_${row.confidence}`)}</td></tr>)}</tbody>
         </table>
       </div></details>
+      {!month && <CurveExports kind="consumption-curve" rows={rows} selection={{ ...range, context, grade, minBatteryTempC: min, maxBatteryTempC: max, verySteady, incomplete }} t={t}
+        chart={{ title: t("consumptionCurveTitle"), xLabel: `${t("speed")} (${speedLabel})`, yLabel: `${t("averageConsumption")} (${consumptionLabel})`,
+          points: display.map((row) => ({ x: speedValue((row.lower + row.upper) / 2, units.system), y: row.value })), note: t("curveChartConsumption"), number: (value) => num(value, locale) }}/>}
     </> : !month && <p role="status">{t("consumptionEmpty")}</p>}
     <p>{t("consumptionMethod")}</p>
     <p>{t("consumptionConfidence")}</p>
+    {!month && <details><summary>{t("curveRouting")}</summary><RoutingProfile segments={segments} {...{ t, locale }}/></details>}
   </div>;
 }
 
@@ -797,7 +835,7 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
   </section>;
 }
 
-function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption, tariff }) {
+function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption, tariff, range }) {
   const [type, setType] = useState(charges.some((charge) => charge.chargeType === "DC") ? "DC" : "AC");
   const [lowSocRequested, setLowSocRequested] = useState(false);
   const [peakBand, setPeakBand] = useState("all");
@@ -867,6 +905,9 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
           </div>
         </details>
         <p>{t("personalCurveMethod")}</p>
+        {!missing.length && <CurveExports kind="charging-curve" rows={visible} selection={{ ...range, type, peakBand, minBatteryTempC: lower, maxBatteryTempC: upper, incomplete: matching.some((charge) => charge.personalCurveFailed) }} t={t}
+          chart={{ title: `${t("personalCurveTitle")} · ${type}`, xLabel: t("soc"), yLabel: `${t("personalCurveMedian")} (kW)`,
+            points: visible.map((row) => ({ x: row.socPct, y: row.medianKw, estimated: row.source === "interpolated" })), note: t("curveChartCharging"), number: (value) => num(value, locale) }}/>}
       </> : !missing.length && <p>{t("personalCurveEmpty")}</p>}
     </>}
     <ChargingCalculator {...{ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, invalidRange }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
@@ -921,7 +962,7 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
     <Panel title={t("chargingByType")} subtitle={t("chargingByTypeHelp")} collapsible t={t}><div className="charging-type-layout"><div className="metric-grid charge-type-metrics">{chargeTypes.map((row)=><Metric key={row.type} tone={row.type==="AC"?"cyan":"violet"} label={t(`chargeType_${row.type}`)} value={num(row.batteryEnergyKwh,locale)} unit=" kWh" note={`${row.sessions} ${t("sessionsLower")} · ${num(row.wallEnergyKwh,locale)} kWh ${t("fromGrid")}`}/>)}</div>{totalTypedEnergy>0?<Chart height={230}><PieChart><Pie data={chargeTypes} dataKey="batteryEnergyKwh" nameKey="type" innerRadius={52} outerRadius={82} paddingAngle={3}>{chargeTypes.map((row)=><Cell key={row.type} fill={row.type==="AC"?C.cyan:C.violet}/>)}</Pie><Tip locale={locale} suffix=" kWh"/><Legend wrapperStyle={{fontSize:11}}/></PieChart></Chart>:<ChartEmpty t={t}/>}</div></Panel>
     <ChargingLab charges={rows} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/>
     <Panel title={t("personalCurveTitle")} subtitle={t("personalCurveHelp")} collapsible defaultCollapsed t={t}>
-      <PersonalChargeCurve key={units.system} charges={rows} tariff={ownership.activeTariff} {...{ locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption }}/>
+      <PersonalChargeCurve key={units.system} charges={rows} tariff={ownership.activeTariff} range={dashboardPeriod(period, maxDate, customRange)} {...{ locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption }}/>
     </Panel>
     <div className="dashboard-grid two"><Panel title={t("energyByCharge")} subtitle={t("energyByChargeHelp")}><Chart><BarChart data={summary} margin={{ top: 15, right: 10, left: -8 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix=" kWh" /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar stackId="energy" dataKey="acEnergyKwh" name="AC" fill={C.cyan} /><Bar stackId="energy" dataKey="dcEnergyKwh" name="DC" fill={C.violet} /><Bar stackId="energy" dataKey="lossKwh" name={t("losses")} fill={C.coral} radius={[4,4,0,0]} /></BarChart></Chart></Panel><Panel title={t("efficiencyTrend")}><Chart><LineChart data={summary} margin={{ top: 15, right: 10, left: -14 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix="%" /><Line dataKey="efficiencyPct" name={t("efficiency")} stroke={C.amber} dot={{ r: 3 }} strokeWidth={2} /></LineChart></Chart></Panel></div>
     <div className="section-export-toolbar"><span>{historyRows.length} {t("sessionsLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!historyRows.length} onClick={()=>downloadChargingCsv(historyRows,data.ownership)}>{t("exportVisibleCsv")}</button></div>

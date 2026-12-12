@@ -1252,3 +1252,8 @@ body{background:var(--app-canvas)}
 .calculator-results dt { color: var(--muted); font-size: .78rem; }
 .calculator-results dd { margin: 4px 0 0; font-size: 1rem; font-weight: 700; }
 .consumption-steady-filter { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .82rem; }
+.curve-export { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.curve-export span { font-size: .82rem; font-weight: 650; }
+.routing-profile { display: grid; gap: 10px; padding-top: 12px; }
+.routing-profile h3 { margin: 0; }
+.routing-profile label { overflow-wrap: anywhere; }

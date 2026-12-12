@@ -139,8 +139,25 @@ async function check(browser, name, mobile = false) {
   const consumption = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Personal consumption curve", exact: true }) });
   await consumption.locator(".panel-collapse-button").click();
   await consumption.locator(".recharts-bar-rectangle").first().waitFor({ state: "attached" });
-  await consumption.locator("summary").click();
+  await consumption.getByText("Statistics by speed band", { exact: true }).click();
   assert.ok(await consumption.getByRole("rowheader").count() > 0);
+  if (name === "chrome" && !mobile) {
+    const buttons = consumption.getByRole("group", { name: "Export curve" });
+    for (const [format, verify] of [
+      ["CSV", (bytes) => assert.match(bytes.toString(), /consumptionKwh100/)],
+      ["JSON", (bytes) => assert.equal(JSON.parse(bytes).kind, "consumption-curve")],
+      ["SVG", (bytes) => assert.match(bytes.toString(), /<svg/)],
+      ["PNG", (bytes) => assert.equal(bytes.subarray(1, 4).toString(), "PNG")],
+    ]) {
+      const event = page.waitForEvent("download");
+      await buttons.getByRole("button", { name: format, exact: true }).click();
+      const file = await event;
+      assert.equal(file.suggestedFilename(), `xpeng-consumption-curve.${format.toLowerCase()}`);
+      verify(await readFile(await file.path()));
+    }
+    await consumption.locator("summary").filter({ hasText: "Route planner parameters" }).click();
+    assert.equal(await consumption.getByLabel("ABRP · approximate reference consumption").inputValue(), "");
+  }
   await consumption.getByLabel("Route gradient").selectOption("uphill");
   await consumption.getByText("No eligible driving sections for this period and filters.").waitFor();
   await page.getByRole("button", { name: /Simple/ }).filter({ hasText: "The essentials" }).click();

@@ -11,11 +11,14 @@ const finite = (value) => value !== null && value !== undefined && value !== "" 
 const rounded = (value, digits = 3) => finite(value) ? Number(Number(value).toFixed(digits)) : "";
 const table = (header, records) => [header, ...records].map((record) => record.map(csv).join(",")).join("\r\n");
 
-function downloadCsv(content, filename) {
-  const blob = new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" });
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob), anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadCsv(content, filename) {
+  downloadBlob(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }), filename);
 }
 
 function dateRange(records) {

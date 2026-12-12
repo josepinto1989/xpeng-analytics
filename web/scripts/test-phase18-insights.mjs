@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { curveDataFile, curveSvg, routingParameters } from "../src/curve-export.js";
 import { analyseChargeSession, buildChargeComparison, buildPersonalChargeCurve, filterPersonalCharges, observedLowSocMinutes, summariseChargeCurve } from "../src/charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "../src/charging-calculator.js";
 import { buildParkingInvestigation } from "../src/parking-investigator.js";
@@ -9,6 +10,15 @@ const charge = { chargeId:"c1", chargeType:"DC", maxPowerKw:100, avgPowerKw:70, 
   {elapsedMinutes:0,socPct:10,powerKw:95},{elapsedMinutes:10,socPct:40,powerKw:100},{elapsedMinutes:20,socPct:70,powerKw:90},{elapsedMinutes:25,socPct:80,powerKw:70},{elapsedMinutes:30,socPct:90,powerKw:55},{elapsedMinutes:35,socPct:95,powerKw:45},
 ] };
 const analysed=analyseChargeSession(charge);
+const exportRows = [{ lower: 50, upper: 60, consumptionKwh100: 12, confidence: "medium" }, { lower: 100, upper: 110, consumptionKwh100: 18, confidence: "high" }];
+const planner = routingParameters(exportRows, { confidence: "medium", consumptionKwh100: 19.23 });
+assert.deepEqual(planner, { here: "55,0.12,105,0.18", tomtom: "55,12:105,18", reference: 19.2 });
+assert.equal(routingParameters([exportRows[0], { ...exportRows[1], consumptionKwh100: 8 }]).tomtom, null);
+assert.equal(routingParameters([exportRows[0], { ...exportRows[1], consumptionKwh100: 60 }]).tomtom, null);
+assert.equal(routingParameters([], { confidence: "low", consumptionKwh100: 19 }).reference, null);
+assert.match(await curveDataFile("csv", "consumption-curve", exportRows, {}).text(), /50,60,12,medium/);
+assert.deepEqual(JSON.parse(await curveDataFile("json", "consumption-curve", exportRows, { grade: "flat" }).text()).selection, { grade: "flat" });
+assert.match(curveSvg({ title: "A & B", xLabel: "Speed", yLabel: "Power", points: [{ x: 1, y: 2, estimated: true }], note: "Note", number: String }), /A &amp; B.*fill="white"/);
 if(Math.round(analysed.tenToEightyMinutes)!==25||analysed.taperSocPct!==80)throw new Error("Charging Lab window or taper calculation failed");
 if(buildChargeComparison([charge]).curve.length<4)throw new Error("Charging Lab curve failed");
 

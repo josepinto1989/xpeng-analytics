@@ -1,6 +1,6 @@
 import { hasValue } from "./dashboard-metrics.js";
 
-export function buildConsumptionCurve(segments, { context = "all", minTemp = null, maxTemp = null, grade = "all", verySteady = false } = {}) {
+export function buildConsumptionCurve(segments, { context = "all", minTemp = null, maxTemp = null, grade = "all", verySteady = false, offset = 0 } = {}) {
   const bands = new Map();
   for (const row of segments) {
     const sample = row.stableConsumption;
@@ -14,7 +14,7 @@ export function buildConsumptionCurve(segments, { context = "all", minTemp = nul
       const direction = sample.gradePct > 1 ? "uphill" : sample.gradePct < -1 ? "downhill" : "flat";
       if (grade !== direction) continue;
     }
-    const lower = Math.floor(speed / 10) * 10;
+    const lower = Math.floor((speed - offset) / 10) * 10 + offset;
     const band = bands.get(lower) ?? { lower, upper: lower + 10, distanceKm: 0, netKwh: 0, segments: 0, trips: new Set(), coverageDistance: 0 };
     band.distanceKm += distance;
     band.netKwh += energy;

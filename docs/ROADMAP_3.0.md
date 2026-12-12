@@ -50,9 +50,16 @@ shown for context. Historical tyre and payload configurations remain in phase J.
 
 ## E. Export and routing integration
 
-Investigate local CSV, JSON, SVG and PNG exports and verify supported formats
-for ABRP, HERE EV Routing and TomTom EV Routing before implementation.
-Prefer manual exports created on the device.
+Beta 15 exports filtered consumption and charging curves locally as CSV, JSON,
+SVG and PNG. CSV and JSON use metric units. The JSON includes the filters.
+
+- [ABRP](https://abrp.featurebase.app/en/help/articles/3305478-reference-consumption) uses a manually entered reference consumption at 110 km/h. The app supplies an approximate value from qualifying flat samples around that speed.
+- [HERE Routing API v8](https://docs.here.com/routing/docs/routing-v8-calculate-consumption-section) uses `ev[freeFlowSpeedTable]` pairs in km/h and kWh/km.
+- [TomTom Long Distance EV Routing API](https://docs.tomtom.com/long-distance-ev-routing-api/documentation/tomtom-maps/long-distance-ev-routing) uses `constantSpeedConsumptionInkWhPerHundredkm` pairs. The app omits the parameter when the observed points fail the documented range and extrapolation constraints.
+
+HERE and TomTom values are API parameters. A complete routing request still
+needs its route, credentials and any other required provider inputs. The app
+does not transmit data to the planners or extrapolate missing reference values.
 
 ## F. Personal Range Simulator
 
@@ -96,4 +103,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). E through K remain roadmap items.
+[Privacy](../PRIVACY.md). F through K remain roadmap items.

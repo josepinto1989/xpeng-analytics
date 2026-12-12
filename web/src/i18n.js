@@ -2,6 +2,11 @@ import { simpleCopy } from "./simple-copy.js";
 
 export const translations = {
   "pt-PT": {
+    curveExport: "Exportar curva", curveExportFailed: "Não foi possível descarregar o ficheiro.",
+    curveChartConsumption: "Cada ponto representa o centro de uma faixa de velocidade observada.", curveChartCharging: "Marcadores vazios indicam faixas interpoladas.",
+    curveRouting: "Parâmetros para planeadores de rotas", curveRoutingHelp: "Copiar manualmente. Os valores usam troços planos e estáveis do período selecionado, com confiança média ou alta.",
+    curveAbrp: "ABRP · consumo de referência aproximado", curveAbrpHelp: "No ABRP, abre Settings → Vehicle → Reference consumption. O valor provém de troços entre 105 e 115 km/h. Vento e temperatura podem afetá-lo. Os campos HERE e TomTom são parâmetros das respetivas APIs.",
+    curveRoutingInsufficient: "Sem amostra suficiente", curveTomTomUnavailable: "A curva não cumpre os limites do TomTom",
     consumptionCurveTitle: "Curva de consumo pessoal", consumptionCurveHelp: "Compara o consumo líquido do teu carro por faixa de velocidade.",
     consumptionGrade: "Inclinação do percurso", consumptionGrade_flat: "Plano (até ±1%)", consumptionGrade_uphill: "Subida (mais de 1%)", consumptionGrade_downhill: "Descida (mais de 1%)",
     consumptionMinBatteryTemp: "Temperatura mínima da bateria", consumptionMaxBatteryTemp: "Temperatura máxima da bateria", consumptionVerySteady: "Só troços sem travagem ou aceleração forte registadas",
@@ -232,6 +237,11 @@ export const translations = {
     dataProtectionKicker: "Proteção do histórico", dataProtectionTitle: "Estado dos teus dados", dataProtectionHelp: "Confirma rapidamente se o histórico recente e os backups estão protegidos.", dataProtection_good: "Protegido", dataProtection_attention: "Requer atenção", dataProtection_risk: "Em risco", latestTelemetry: "Última telemetria", daysAgo: "dias atrás", recoverableWindow: "Janela ainda recuperável", recoverableWindowHelp: "estimativa baseada na janela móvel de 30 dias", portableProtection: "Histórico portátil", protectedStatus: "Protegido", notProtectedStatus: "Sem backup", protectedByDrive: "cópia atual no Google Drive", protectedOnDevice: "cópia guardada neste browser", protectionNeeded: "exporta um .xpeng ou ativa um backup", upToDate: "Atualizado", updateNeeded: "Precisa de atualização", rawSourcesProtected: "fontes RAW protegidas", noRawSourcesProtected: "nenhuma fonte RAW protegida", coverageWarnings: "Avisos de cobertura", possibleExportGaps: "intervalos possíveis entre exports", odometerGaps: "avanços do odómetro sem telemetria", noCoverageWarnings: "nenhum aviso conhecido", dataProtectionDisclaimer: "A janela recuperável é uma estimativa. A XPENG pode fornecer dados incompletos mesmo dentro do período selecionado.", dataUnavailable: "Sem dados",
   },
   en: {
+    curveExport: "Export curve", curveExportFailed: "The file could not be downloaded.",
+    curveChartConsumption: "Each point marks the centre of an observed speed band.", curveChartCharging: "Hollow markers show interpolated bands.",
+    curveRouting: "Route planner parameters", curveRoutingHelp: "Copy manually. Values use flat, steady sections in the selected period with medium or high confidence.",
+    curveAbrp: "ABRP · approximate reference consumption", curveAbrpHelp: "In ABRP, open Settings → Vehicle → Reference consumption. The value comes from sections between 105 and 115 km/h. Wind and temperature can affect it. HERE and TomTom fields are parameters for their APIs.",
+    curveRoutingInsufficient: "Insufficient sample", curveTomTomUnavailable: "The curve does not meet TomTom limits",
     consumptionCurveTitle: "Personal consumption curve", consumptionCurveHelp: "Compare your car’s net energy use by speed band.",
     consumptionGrade: "Route gradient", consumptionGrade_flat: "Flat (within ±1%)", consumptionGrade_uphill: "Uphill (over 1%)", consumptionGrade_downhill: "Downhill (over 1%)",
     consumptionMinBatteryTemp: "Minimum battery temperature", consumptionMaxBatteryTemp: "Maximum battery temperature", consumptionVerySteady: "Only sections with no recorded braking or hard acceleration",

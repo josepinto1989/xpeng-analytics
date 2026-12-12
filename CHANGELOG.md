@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-beta.15 — Phase E
+
+- Export the personal consumption and charging curves locally as CSV, JSON, SVG or PNG.
+- Copy an approximate ABRP reference value and documented HERE and TomTom consumption parameters when the selected period contains enough suitable data.
+
 ## 3.0.0-beta.14 — Phase D
 
 - Added a personal consumption curve based on steady-speed driving, with filters for context, battery temperature and GPX gradient.
