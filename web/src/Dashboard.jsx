@@ -721,7 +721,7 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
       <label>{t("calculatorPrice")} ({currency}/kWh)<input type="number" min="0" step="any" value={price} onChange={(event) => setPrice(event.target.value)}/></label>
       <label>{t("calculatorCurrency")}<select value={currency} onChange={(event) => setCurrency(event.target.value)}>{TARIFF_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</select></label>
     </div>
-    {!result || invalidEfficiency || (!manual && invalidRange) ? <p role="status">{t(invalidEfficiency ? "calculatorInvalidEfficiency" : !manual && invalidRange ? "personalCurveInvalidTemp" : "calculatorInvalid")}</p> : <>
+    {!manual && invalidRange ? null : !result || invalidEfficiency ? <p role="status">{t(invalidEfficiency ? "calculatorInvalidEfficiency" : "calculatorInvalid")}</p> : <>
       {pending ? <p role="status">{t("personalCurveLoading")}</p> : !result.complete && <p role="status">{coverageText ? `${t("calculatorCovered")} ${coverageText}` : t("calculatorNoCoverage")}</p>}
       <dl className="calculator-results">{results.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {lowSoc && <p>{t("calculatorObservedLow")} {observed.length ? `${time(median(observed))} · ${observed.length} ${t("sessionsLower")}` : !loading && t("calculatorObservedLowNone")}</p>}
