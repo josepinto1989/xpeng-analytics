@@ -56,6 +56,14 @@ O commit `b40caee` reúne o candidato beta.21. Quality e Deploy GitHub Pages con
 
 A beta.22 foi registada em `4209f65`. O teste local cobre a pesquisa acessível, 80 combinações de largura e ecrã, o ciclo completo de dados editados num `.xpeng` sintético e as exportações. A inspeção da captura encontrou o título parcialmente atrás do aviso beta ao usar o atalho para o conteúdo. A correção mantém o foco no painel sem deslocar o título para trás do aviso. A validação formal com leitor de ecrã, a conta OAuth de teste e os ensaios em aparelhos físicos ficam assinalados no guia e na matriz.
 
+## Refinamento a partir do feedback do proprietário
+
+- Baseline beta.22 em `df90885`. `5857ad6` cobre datas no gráfico Simples, período completo, microinterações, seleção de veículo em Definições, comparação de capacidade útil e protótipos separados. `d595eae` cobre expansão, Definições e Destaques sem sair da página.
+- Validação unitária da capacidade verificou comparação acima de 100%, ausência de referência verificada e a diferença absoluta e relativa. O teste de cobertura comprovou limite do período personalizado, dias sem dados e soma de intervalos longos.
+- O motor de cargas tem um ensaio separado de paridade antes/depois. As capturas e os protótipos usam apenas dados sintéticos. Os ensaios de desempenho com histórico pessoal devolveram apenas tempos agregados.
+- As 12 verificações de paridade passaram após a alteração da leitura de cargas. Mediana a frio de 1.596 para 511 ms no detalhe da sessão e 1.453 para 493 ms na preparação do mês AC. O cálculo da curva já resumida ficou em cerca de 0,6 ms. As medições são locais e descrevem a amostra testada.
+- `5a19baf` regista a otimização de leitura, os filtros e os estados de carregamento. As alterações visuais foram verificadas com dados sintéticos. Fluxo energético e História do mês têm página independente. No armazenamento do mesmo perfil, mantém-se o limite de isolamento de origem documentado para staging.
+
 ### Continuidade
 
 Abrir `pnpm --dir web dev --port 4174` para a aplicação e galeria e `node design-lab/serve.mjs` para o estudo. A pré-visualização da build beta usa 4198. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. O próximo passo é a validação manual do candidato no staging, seguindo as lacunas assinaladas na matriz. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).

@@ -3,7 +3,7 @@
 The Beta website is a public development channel for testing features before
 they reach the stable XPENG Analytics website.
 
-## Current candidate — 3.0.0-beta.22
+## Current candidate — 3.0.0-beta.23
 
 Open the [Beta website](https://josepinto1989.github.io/xpeng-analytics-staging/) and
 import your XPENG ZIP or `.xpeng` history. Use the **Simple** and **Advanced**

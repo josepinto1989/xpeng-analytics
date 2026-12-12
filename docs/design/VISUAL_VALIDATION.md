@@ -1,5 +1,14 @@
 # Validação visual · XPENG Analytics 3.0
 
+## Refinamento da beta.23
+
+- [Visão geral com período completo](candidate/beta23-overview-full-period.png). O intervalo e a contagem de observações ficam junto ao gráfico, mantendo os indicadores do período acima.
+- [Capacidade útil da bateria](candidate/beta23-battery-reference.png). As barras usam a mesma escala. O desvio é acompanhado por rácio, confiança, número de cargas e fonte.
+- [Destaques sobre a página anterior](candidate/beta23-highlights-dialog.png). O fundo mantém o contexto. Os controlos de exportação e fecho ficam no cabeçalho do diálogo.
+- [Fluxo de energia e história do mês](https://josepinto1989.github.io/xpeng-analytics-staging/design-lab/owner-experiments.html). Experiências independentes com dados sintéticos e sem dependências de rede.
+
+## Redesign de referência
+
 A comparação usa entradas sintéticas nas duas versões do dashboard. As propostas continuam disponíveis no [estudo original](README.md). O sistema comum usa a estrutura do conceito B no resumo Simples, o espaço de trabalho do conceito C no Avançado e as leituras do veículo do conceito A nos dois.
 
 | Percurso | O que se observou e refinou | Evidência |

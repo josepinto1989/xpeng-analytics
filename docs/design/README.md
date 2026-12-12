@@ -17,6 +17,7 @@ Escolhe uma proposta. Usa o seletor **Proposta** para comparar o mesmo ecrã, pe
 
 ## Documentação
 
+- [Fluxo de energia e história do mês](http://127.0.0.1:4196/design-lab/owner-experiments.html) no servidor local do estudo. Ambos os protótipos usam dados sintéticos e estão separados da aplicação.
 - [Auditoria técnica e baseline](AUDIT_TECHNICAL.md) · [Auditoria visual e capturas](AUDIT_VISUAL.md)
 - [Inventário funcional](FUNCTIONAL_INVENTORY.md) · [Matriz de preservação](FEATURE_PRESERVATION_MATRIX.md)
 - [Arquitetura da informação](INFORMATION_ARCHITECTURE.md) · [Direções e referências](DESIGN_CONCEPTS.md)

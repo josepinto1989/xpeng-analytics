@@ -130,7 +130,16 @@ async function check(browser, name, mobile = false) {
   await page.getByRole("tab", { name: "Charging Lab", exact: true }).press("ArrowLeft");
   await page.getByRole("tab", { name: "Period analysis", exact: true, selected: true }).waitFor();
   await page.getByRole("tab", { name: "Charging history", exact: true }).click();
-  await page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Session telemetry", exact: true }) }).locator(".panel-collapse-button").click();
+  const historyPanel = page.getByRole("tabpanel", { name: "Charging history", exact: true });
+  const chargeFilters = historyPanel.locator(".charge-workspace-filters");
+  await chargeFilters.locator("select").nth(0).selectOption("DC");
+  await chargeFilters.locator("select").nth(1).selectOption("home");
+  assert.equal(await historyPanel.locator(".record-list button").count(), 0);
+  await chargeFilters.locator("select").nth(1).selectOption("unlabelled");
+  assert.equal(await historyPanel.locator(".record-list button").count(), 1);
+  await chargeFilters.getByRole("button").click();
+  assert.equal(await historyPanel.locator(".record-list button").count(), sevenDays.length);
+  await page.getByRole("button", { name: "Session telemetry", exact: true, expanded: false }).click();
   await page.getByRole("heading", { name: "Voltage and current", exact: true }).waitFor();
   await page.getByRole("tab", { name: "Charging cost", exact: true }).click();
   await page.getByRole("button", { name: "Save cost", exact: true }).waitFor();
@@ -195,7 +204,6 @@ async function check(browser, name, mobile = false) {
   }
   await page.getByRole("tab", { name: "Charging Lab", exact: true }).click();
   const strategy = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Charging strategies", exact: true }) });
-  await strategy.locator(".panel-collapse-button").click();
   await strategy.getByRole("rowheader", { name: /AC/ }).first().waitFor();
   await strategy.getByRole("rowheader", { name: /DC/ }).first().waitFor();
   await curveTab.click();
@@ -294,6 +302,26 @@ async function check(browser, name, mobile = false) {
     return rect.x >= 0 && rect.right <= innerWidth && rect.y >= 0 && rect.bottom <= innerHeight;
   });
   assert.ok(fullyVisible, "Settings fits within the viewport outside the sidebar");
+  await settings.getByRole("combobox", { name: "Vehicle version" }).selectOption("g6-2025-long");
+  await settings.getByText("80.8 kWh", { exact: true }).waitFor();
+  await settings.getByRole("combobox", { name: "Vehicle version" }).selectOption("g9-2025-long");
+  await settings.getByText("92.2 kWh", { exact: true }).waitFor();
+  await page.mouse.click(4, 4);
+  await settings.waitFor({ state: "hidden" });
+  await clickNav(page, "Battery", mobile);
+  const capacity = page.getByRole("region", { name: "Usable battery capacity comparison" });
+  await capacity.getByText("92.2 kWh", { exact: true }).waitFor();
+  if (name === "chrome" && !mobile) await capacity.screenshot({ path: resolve(output, "beta23-battery-reference.png"), animations: "disabled" });
+  await clickNav(page, "My Car", mobile);
+  await page.locator(".simple-experience").getByRole("button", { name: "Settings", exact: true }).click();
+  await settings.getByRole("combobox", { name: "Vehicle version" }).selectOption("custom");
+  const draft = settings.locator('.pd-vehicle-custom input').first();
+  await draft.fill("Synthetic draft");
+  await page.mouse.click(4, 4);
+  await settings.waitFor({ state: "hidden" });
+  await page.locator(".simple-experience").getByRole("button", { name: "Settings", exact: true }).click();
+  assert.equal(await draft.inputValue(), "Synthetic draft");
+  await settings.getByRole("combobox", { name: "Vehicle version" }).selectOption("g9-2025-long");
   await settings.getByRole("combobox").nth(0).selectOption("pt-PT");
   await settings.getByRole("combobox").nth(1).selectOption("imperial");
   await settings.getByRole("button", { name: /Tema escuro|Escuro/i }).click();
@@ -457,11 +485,20 @@ async function compareAdvanced(browser) {
         if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
         for (const destination of pages) {
           const button = nav.getByRole("button", { name: destination, exact: true });
+          if (destination === "Highlights") {
+            await checkHighlights(page, button);
+            continue;
+          }
           await button.click();
           assert.equal(await button.getAttribute("aria-current"), "page", destination);
           await page.locator(".dashboard-content > *").first().waitFor();
-          if (destination === "Highlights") await page.locator(".highlights-close").click();
-          if (destination === "Journeys") await checkJourneyEdits(page);
+          if (destination === "Journeys") {
+            await page.getByRole("tab", { name: "Technical", exact: true }).click();
+            const powertrain = page.getByRole("button", { name: "Observed powertrain", exact: true, expanded: false });
+            await powertrain.click();
+            await page.getByRole("button", { name: "Observed powertrain", exact: true, expanded: true }).waitFor();
+            await checkJourneyEdits(page);
+          }
           if (destination === "Replay") {
             await page.getByRole("button", { name: /Start/ }).click();
             await page.locator(".replay-experience").waitFor();
@@ -509,6 +546,27 @@ async function compareAdvanced(browser) {
   await writeFile(resolve(output, "advanced-summary.json"), JSON.stringify(results, null, 2));
 }
 
+async function checkHighlights(page, button) {
+  const originalHeading = await page.locator(".dashboard-topbar h1").innerText();
+  await button.click();
+  const modal = page.getByRole("dialog", { name: "Your XPENG lifetime highlights" });
+  await modal.waitFor();
+  assert.equal(await page.locator(".dashboard-topbar h1").innerText(), originalHeading);
+  await page.screenshot({ path: resolve(output, "beta23-highlights-dialog.png"), animations: "disabled" });
+  const download = page.waitForEvent("download");
+  await modal.getByRole("button", { name: "Save image", exact: true }).click();
+  const image = await download;
+  assert.equal((await readFile(await image.path())).subarray(1, 4).toString(), "PNG");
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+  await button.click();
+  await modal.waitFor();
+  await page.mouse.click(4, 4);
+  await modal.waitFor({ state: "hidden" });
+  assert.ok(await button.evaluate((element) => document.activeElement === element));
+  assert.equal(await page.locator(".dashboard-topbar h1").innerText(), originalHeading);
+}
+
 async function checkJourneyEdits(page) {
   await page.getByRole("button", { name: "Combine journeys", exact: true }).click();
   const name = page.getByPlaceholder("Group name (optional)");
@@ -527,7 +585,7 @@ async function checkJourneyEdits(page) {
   await group.getByRole("heading", { name: "Synthetic return journey", exact: true }).waitFor();
   await page.locator(".journey-metadata-drawer > summary").click();
   const editor = page.locator(".journey-details-editor");
-  await editor.getByRole("button", { name: "Show", exact: true }).click();
+  await editor.getByRole("button", { name: "Journey details", exact: true, expanded: false }).click();
   await editor.getByLabel("Origin", { exact: true }).fill("Synthetic origin");
   await editor.getByLabel("Destination", { exact: true }).fill("Synthetic destination");
   await editor.getByLabel("Comments", { exact: true }).fill("Synthetic notes for the portable history test.");
@@ -630,6 +688,77 @@ async function checkRedesignWidths(browser) {
   await context.close();
 }
 
+async function checkChargeFeedback(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+  await context.route("**/*", (route) => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.testChargeMessages = [];
+    const LocalWorker = window.Worker;
+    window.Worker = class extends LocalWorker {
+      postMessage(message, options) {
+        if (message.type !== "load_details" || !message.request.chargeIds.length) return super.postMessage(message, options);
+        window.testChargeMessages.push({
+          send: () => super.postMessage(message, options),
+          fail: () => this.dispatchEvent(new MessageEvent("message", { data: {
+            type: "details_loaded", requestId: message.requestId, details: { charges: message.request.chargeIds.map((chargeId) => ({ chargeId, detailLoadFailed: true })) },
+          } })),
+        });
+      }
+    };
+  });
+  await load(page, "/", "simple", sevenDays, true);
+  assert.ok(await page.locator(".simple-metric-value").first().evaluate((element) => getComputedStyle(element).animationName === "none"));
+  assert.ok(await page.locator(".pd-vehicle-charge i").evaluate((element) => getComputedStyle(element).animationName === "none"));
+  await clickNav(page, "Charging");
+  const feedback = page.locator(".charge-chart-state");
+  const waiting = feedback.getByRole("status").filter({ hasText: "Preparing the readings for this session" });
+  await waiting.waitFor();
+  const before = await feedback.boundingBox();
+  assert.equal(await feedback.locator(".chart-wrap").count(), 0);
+  await page.waitForFunction(() => window.testChargeMessages.length === 1);
+  await page.evaluate(() => window.testChargeMessages.shift().send());
+  await feedback.locator(".recharts-line-curve").nth(1).waitFor({ state: "attached" });
+  const after = await feedback.boundingBox();
+  assert.equal(before.height, after.height);
+  assert.equal(await feedback.locator(".chart-wrap").evaluate((plot) => getComputedStyle(plot).animationName), "none");
+  await page.locator(".simple-history li button").nth(2).click();
+  await waiting.waitFor();
+  assert.equal(await feedback.locator(".chart-wrap").count(), 0);
+  await page.waitForFunction(() => window.testChargeMessages.length === 1);
+  await page.evaluate(() => window.testChargeMessages.shift().fail());
+  await feedback.getByRole("status").filter({ hasText: "The readings for this session could not be opened" }).waitFor();
+  assert.equal(await waiting.count(), 0);
+  assert.equal(await feedback.locator(".chart-wrap").count(), 0);
+  console.log("Session loading, stale-chart removal, fixed layout, failure and reduced motion passed.");
+  await context.close();
+}
+
+async function checkOverviewCoverage(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await context.route("**/*", (route) => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  const wideHistory = [0, 15, 30, 45, 59].map((days) => ({
+    name: `synthetic-range-${days}.zip`, mimeType: "application/zip", buffer: fixture(54, 41, fixtureUtc + days * 86_400),
+  }));
+  await load(page, "/", "simple", wideHistory, true);
+  await page.locator(".period-bar").getByRole("button", { name: "All", exact: true }).click();
+  const chart = page.getByRole("group", { name: "Distance by day" });
+  const toggle = chart.getByRole("button", { name: "Full period", exact: true });
+  await chart.getByText(/3 days with data/).waitFor();
+  const total = await page.locator(".simple-big").innerText();
+  await toggle.click();
+  await chart.getByText(/5 days with data/).waitFor();
+  assert.equal(await page.locator(".simple-big").innerText(), total);
+  await page.screenshot({ path: resolve(output, "beta23-overview-full-period.png"), animations: "disabled" });
+  await toggle.click();
+  await page.locator(".period-bar").getByRole("button", { name: "Custom", exact: true }).click();
+  await page.locator(".period-bar input[type=date]").last().fill("2026-12-20");
+  await chart.getByText(/2 days with data/).waitFor();
+  assert.equal(await toggle.count(), 0);
+  await context.close();
+}
+
 const targets = process.argv.slice(2);
 try {
   for (const name of targets.length ? targets : ["chrome", "edge", "firefox"]) {
@@ -638,6 +767,8 @@ try {
       await check(browser, name);
       await check(browser, name, true);
       if (name === "chrome") {
+        await checkChargeFeedback(browser);
+        await checkOverviewCoverage(browser);
         await compareAdvanced(browser);
         await checkRedesignWidths(browser);
       }

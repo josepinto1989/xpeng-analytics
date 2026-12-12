@@ -33,8 +33,9 @@ O modo Simples começa por uma leitura contextual seguida dos indicadores essenc
 | Filtros e campos | Filtro junto da lista ou do gráfico afetado. Etiqueta explícita. Associar ajuda e erro por `aria-describedby` e usar `aria-invalid` apenas se houver erro. Manter a seleção durante navegação compatível. |
 | Menus e submenus | Navegação usa grupos expansíveis, estado atual por texto e `aria-current`, e nomes consistentes com pesquisa e tutorial. Um botão de grupo apenas expande o grupo. |
 | Separadores | `Tabs` para painéis locais de ativação imediata. Setas, Home e End navegam dentro do conjunto. Para um conjunto pesado que precise de carga ao abrir, usar acionamento explícito ou uma página. |
-| Disclosure | `Disclosure` para metodologia e dados opcionais no mesmo contexto. Manter dados básicos e avisos necessários visíveis. |
-| Diálogos e folhas | `Modal` usa o diálogo nativo. A variante `sheet` abre junto da base em ecrãs estreitos. Escape fecha, o nome é explícito e o navegador devolve foco ao invocador. Fluxos longos mantêm página própria. |
+| Disclosure | Usar `Disclosure` ou `DisclosureHeading` com título, subtítulo opcional e chevron. As ações auxiliares ficam fora do acionador. Painéis centrais como o Laboratório ficam visíveis ao selecionar o separador. |
+| Diálogos e folhas | `Modal` usa o diálogo nativo. A variante `sheet` abre junto da base em ecrãs estreitos. Usar `closeOnBackdrop` quando for seguro. Confirmar que o gesto começa e termina fora. Escape fecha e o foco regressa ao invocador. |
+| Carregamento de gráficos | Reservar a altura do gráfico. Mostrar em preparação, sem dados ou falha junto ao registo selecionado. Usar as transições apenas quando existirem dados e respeitar `prefers-reduced-motion`. |
 | Estados | `StatusNotice` diferencia informação, sucesso, atenção e erro. Mensagens de erro indicam como recuperar. Operações em curso anunciam a mudança de estado e mostram progresso determinado quando existe uma medida fiável. |
 
 ## Validação

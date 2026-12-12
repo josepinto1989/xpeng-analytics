@@ -46,6 +46,13 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com' }}
           VITE_RELEASE_CHANNEL: ${{ github.repository == 'josepinto1989/xpeng-analytics-staging' && 'beta' || 'production' }}
         run: pnpm --dir web build
+      - name: Include synthetic design experiments in staging
+        if: github.repository == 'josepinto1989/xpeng-analytics-staging'
+        run: |
+          mkdir -p web/dist/design-lab web/dist/web/src web/dist/web/public/assets
+          cp design-lab/owner-experiments.html design-lab/owner-experiments.css design-lab/owner-experiments.js design-lab/lab.css design-lab/demo-data.js web/dist/design-lab/
+          cp web/src/dashboard-metrics.js web/src/monthly-summary.js web/dist/web/src/
+          cp web/public/assets/xpeng-analytics-mark-96.png web/dist/web/public/assets/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact

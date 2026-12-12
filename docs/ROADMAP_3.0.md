@@ -18,6 +18,10 @@ light-theme control contrast. Beta 22 improves keyboard and touch search and
 extends the portable history test through editing, export and restore. Start
 with the [staging acceptance checklist](design/CANDIDATE_VALIDATION.md).
 
+Beta 23 addresses owner feedback on chart coverage, vehicle settings, battery
+reference, charging and dashboard dialogs. The design lab contains separate
+energy flow and monthly story experiments awaiting feedback.
+
 ## A. Simple and Advanced
 
 Beta 10 incorporated feedback on compact charts, parked battery use,

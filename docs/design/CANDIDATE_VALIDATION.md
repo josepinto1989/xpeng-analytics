@@ -1,4 +1,4 @@
-# XPENG Analytics 3.0 · Validação da beta.22
+# XPENG Analytics 3.0 · Validação da beta.23
 
 ## Abrir e experimentar
 
@@ -16,7 +16,8 @@ Na pasta `web`, `pnpm dev --port 4174` arranca a aplicação local e a [galeria 
 |---|---|
 | Baseline | `9c73eab` confirmado no staging. Suite web, fase A, build, 4 testes Python e auditoria da árvore passaram na baseline. |
 | Equivalência analítica | `node web/scripts/check-design-parity.mjs <caminho absoluto>` passou com um histórico sintético e com o histórico pessoal fornecido, lido no computador. 12 comparações coincidiram, bem como a disponibilidade de curvas, detalhes, consumo por velocidade, exposição e relatório. |
-| Dados reais e desempenho | Na repetição final, abertura e snapshot em 230 ms na baseline e 210 ms no candidato. Pedido de um detalhe de viagem e sessões de carga AC/DC em 7,55 s e 8,25 s. Pico de RSS arredondado de 656 MiB em ambos. O ensaio anterior mediu 7,21 s e 6,84 s nos detalhes. Os dois ensaios mostram variação no tempo de detalhe. São medições locais em Node. |
+| Dados reais e desempenho | Mediana de três leituras locais a frio em Node, antes e depois. Detalhe de sessão de carga 1.596 → 511 ms. Preparação de um mês de curvas AC 1.453 → 493 ms. Com o mês em memória, ambas demoraram menos de 1 ms. O cálculo da curva a partir dos resumos demorou aproximadamente 0,6 ms. As medições isolam cálculo e leitura do histórico. |
+| Paridade após otimização de carga | 12 verificações passaram no histórico pessoal, incluindo detalhes, curvas e comparação. O teste do motor confirma igualdade de leituras completas e parciais, fronteira UTC e reaproveitamento da cache. |
 | Suite do candidato | Suite web completa, `test:phase-a`, 4 testes Python e build beta. Os scripts das fases 18 e 20 já fazem parte da suite principal. A simulação Drive executa 99 pedidos mock. |
 | Leituras do veículo | Teste de regressão com datas diferentes para SOC, autonomia indicada e odómetro, incluindo fusos horários, dados ausentes e zero válido. |
 | Browser | Chrome, Edge e Firefox com desktop e largura móvel emulados. Chrome verificou adicionalmente 80 combinações entre 320 e 1920 px, incluindo 844 × 390 em paisagem. Percorreu os grupos avançados e testou a recuperação de um ZIP inválido, os cursores de mapa e elevação, o Replay a 10× e os ficheiros PDF e CSV. |
@@ -37,5 +38,13 @@ As capturas de comparação usam apenas dados sintéticos. A comparação analí
 5. Em O meu XPENG, abre Configurações e custos, Tarifários, Lembretes e Impacto das atualizações XOS. Em Ferramentas, verifica pesquisa, os teus gráficos, relatório, dados e qualidade.
 6. Alterna tema, idioma, unidades e pressão. Usa Tab para chegar a **Ir para o conteúdo**, Escape para sair de **Definições** e as setas para percorrer resultados em **Pesquisa**. Em telemóvel, experimenta o botão **Fechar** da pesquisa.
 7. Em ambiente de teste com dados sintéticos, adiciona outro ZIP, reimporta um duplicado, exporta e restaura um histórico. Experimenta o Drive com uma conta e um backup de teste.
+
+## Alterações pedidas na beta.23
+
+1. Em **Simples → Visão geral**, escolhe mais de 30 dias. Confirma as datas e o número de dias com dados no gráfico. O botão **Período completo** alarga só o gráfico. Num período personalizado, os dias posteriores ao fim escolhido ficam fora.
+2. Em **Definições → O meu veículo**, muda a versão. Confirma que a referência de capacidade útil muda em **Bateria** nos dois modos. O catálogo identifica os mercados e as fontes. [Referências e metodologia](VEHICLE_REFERENCE_SOURCES.md).
+3. Em **Avançado → Energia → Carregamentos**, combina tipo e localização, limpa os filtros e abre o **Laboratório**. Os seletores, a comparação e as estratégias estão disponíveis ao entrar. Na curva pessoal, alterna AC e DC e confirma que o estado de espera desaparece ao terminar.
+4. Abre os **Destaques** a partir de uma página com um período selecionado. Guarda a imagem e fecha por clique exterior ou Escape. Confirma que continuas na mesma página, com o mesmo período. Em **Viagens → Técnico**, confirma que o sistema de propulsão começa recolhido.
+5. Abre os [protótipos separados](https://josepinto1989.github.io/xpeng-analytics-staging/design-lab/owner-experiments.html) para experimentar **Fluxo de energia** e **História do mês**. O seletor de mês é interativo e os dados são sintéticos.
 
 O âmbito e a cobertura restante de cada funcionalidade estão na [matriz de preservação](FEATURE_PRESERVATION_MATRIX.md). A validação OAuth ao vivo requer uma conta dedicada de teste. Os ensaios em aparelhos físicos e Safari, a avaliação formal por leitor de ecrã e a revisão exaustiva de todas as séries e combinações de dados continuam por executar.

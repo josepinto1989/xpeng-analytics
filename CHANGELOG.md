@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0-beta.23 — Owner feedback and interface refinements
+
+- Simple Overview shows the dates and observation count used by the distance and energy chart, with a choice to show the full selected period.
+- Vehicle selection is in Settings. Battery compares observed usable capacity with the published usable reference for the selected version, where available.
+- Charging has combined type and location filters, visible Charging Lab tools and stable loading and empty states. Older histories prepare charging details without rebuilding unrelated analytics for the month.
+- Lifetime Highlights opens over the current screen and retains image export. Settings and Highlights support Escape and backdrop dismissal. Optional sections use a shared disclosure header.
+- Simple indicators use short transitions with reduced-motion support. The energy flow and monthly story are separate design experiments.
+
 ## 3.0.0-beta.22 — Navigation and history verification
 
 - Global search has a native dialog, a dedicated Close button and keyboard selection with announced results.
