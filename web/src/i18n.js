@@ -2,6 +2,14 @@ import { simpleCopy } from "./simple-copy.js";
 
 export const translations = {
   "pt-PT": {
+    consumptionCurveTitle: "Curva de consumo pessoal", consumptionCurveHelp: "Compara o consumo líquido do teu carro por faixa de velocidade.",
+    consumptionGrade: "Inclinação do percurso", consumptionGrade_flat: "Plano (até ±1%)", consumptionGrade_uphill: "Subida (mais de 1%)", consumptionGrade_downhill: "Descida (mais de 1%)",
+    consumptionMinBatteryTemp: "Temperatura mínima da bateria", consumptionMaxBatteryTemp: "Temperatura máxima da bateria", consumptionVerySteady: "Só troços sem travagem ou aceleração forte registadas",
+    consumptionConfiguration: "O perfil usa o histórico do carro. Alterações de pneus ou carga transportada ficam misturadas.",
+    consumptionLoading: "A preparar os dados dos meses mais antigos…", consumptionIncomplete: "Não foi possível ler todos os meses selecionados.", consumptionEmpty: "Sem troços elegíveis para este período e filtros.",
+    consumptionStats: "Estatísticas por faixa de velocidade", consumptionSegments: "Troços", consumptionTrips: "Viagens registadas",
+    consumptionMethod: "Usa troços com pelo menos 40 segundos, variação de velocidade até 10 km/h e pelo menos 90% de cobertura de energia. O consumo é a energia líquida dividida pela distância com medições. Os filtros usam temperatura da bateria e inclinação de GPX quando disponíveis.",
+    consumptionConfidence: "Confiança da amostra por faixa. Média a partir de 3 viagens e 5 km, alta a partir de 5 viagens e 20 km.",
     calculatorMode: "Método de cálculo", calculatorHistoryMode: "Curva do histórico", calculatorManualMode: "Potência manual",
     calculatorEffectivePower: "Potência efetiva de carga", calculatorManualHelp: "Indica a potência média que esperas que o carro receba do posto.",
     calculatorManualMethod: "O cálculo assume potência constante e aplica a eficiência indicada. Em DC, a potência pode baixar à medida que a bateria enche.",
@@ -224,6 +232,14 @@ export const translations = {
     dataProtectionKicker: "Proteção do histórico", dataProtectionTitle: "Estado dos teus dados", dataProtectionHelp: "Confirma rapidamente se o histórico recente e os backups estão protegidos.", dataProtection_good: "Protegido", dataProtection_attention: "Requer atenção", dataProtection_risk: "Em risco", latestTelemetry: "Última telemetria", daysAgo: "dias atrás", recoverableWindow: "Janela ainda recuperável", recoverableWindowHelp: "estimativa baseada na janela móvel de 30 dias", portableProtection: "Histórico portátil", protectedStatus: "Protegido", notProtectedStatus: "Sem backup", protectedByDrive: "cópia atual no Google Drive", protectedOnDevice: "cópia guardada neste browser", protectionNeeded: "exporta um .xpeng ou ativa um backup", upToDate: "Atualizado", updateNeeded: "Precisa de atualização", rawSourcesProtected: "fontes RAW protegidas", noRawSourcesProtected: "nenhuma fonte RAW protegida", coverageWarnings: "Avisos de cobertura", possibleExportGaps: "intervalos possíveis entre exports", odometerGaps: "avanços do odómetro sem telemetria", noCoverageWarnings: "nenhum aviso conhecido", dataProtectionDisclaimer: "A janela recuperável é uma estimativa. A XPENG pode fornecer dados incompletos mesmo dentro do período selecionado.", dataUnavailable: "Sem dados",
   },
   en: {
+    consumptionCurveTitle: "Personal consumption curve", consumptionCurveHelp: "Compare your car’s net energy use by speed band.",
+    consumptionGrade: "Route gradient", consumptionGrade_flat: "Flat (within ±1%)", consumptionGrade_uphill: "Uphill (over 1%)", consumptionGrade_downhill: "Downhill (over 1%)",
+    consumptionMinBatteryTemp: "Minimum battery temperature", consumptionMaxBatteryTemp: "Maximum battery temperature", consumptionVerySteady: "Only sections with no recorded braking or hard acceleration",
+    consumptionConfiguration: "This profile uses your car’s history. Tyre and payload changes are grouped together.",
+    consumptionLoading: "Preparing data from older months…", consumptionIncomplete: "Some selected months could not be read.", consumptionEmpty: "No eligible driving sections for this period and filters.",
+    consumptionStats: "Statistics by speed band", consumptionSegments: "Sections", consumptionTrips: "Recorded trips",
+    consumptionMethod: "Uses sections of at least 40 seconds with up to 10 km/h speed variation and at least 90% energy coverage. Consumption is net energy divided by distance with readings. Filters use battery temperature and GPX gradient where available.",
+    consumptionConfidence: "Sample confidence per band. Medium starts at 3 trips and 5 km, and high starts at 5 trips and 20 km.",
     calculatorMode: "Calculation method", calculatorHistoryMode: "Historical curve", calculatorManualMode: "Manual power",
     calculatorEffectivePower: "Effective charging power", calculatorManualHelp: "Enter the average power you expect the car to draw from the charger.",
     calculatorManualMethod: "This calculation assumes constant power and applies the entered efficiency. DC charging power can drop as the battery fills.",

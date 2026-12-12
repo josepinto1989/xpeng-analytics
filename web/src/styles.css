@@ -1251,3 +1251,4 @@ body{background:var(--app-canvas)}
 .calculator-results > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
 .calculator-results dt { color: var(--muted); font-size: .78rem; }
 .calculator-results dd { margin: 4px 0 0; font-size: 1rem; font-weight: 700; }
+.consumption-steady-filter { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .82rem; }

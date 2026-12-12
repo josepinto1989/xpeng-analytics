@@ -58,7 +58,7 @@ function creator(text) {
   return attr(text.match(/<(?:[\w.-]+:)?gpx\b([^>]*)>/i)?.[1] || "", "creator") || "GPX";
 }
 
-function distanceMeters(lat1, lon1, lat2, lon2) {
+export function distanceMeters(lat1, lon1, lat2, lon2) {
   const radius = 6_371_008.8;
   const first = lat1 * Math.PI / 180, second = lat2 * Math.PI / 180;
   const deltaLat = second - first, deltaLon = (lon2 - lon1) * Math.PI / 180;

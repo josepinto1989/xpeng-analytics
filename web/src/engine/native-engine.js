@@ -1,6 +1,6 @@
 // Streaming, columnar browser architecture inspired by LogbooX.
 // See THIRD_PARTY_NOTICES.md for attribution and the MIT licence notice.
-import { GPX_LIMITS, gpsSnapshot, looksLikeGpsCsv, parseGpxText, parseGpsCsvText } from "./gpx.js";
+import { GPX_LIMITS, distanceMeters, gpsSnapshot, looksLikeGpsCsv, parseGpxText, parseGpsCsvText } from "./gpx.js";
 import { validateCustomCharts } from "../custom-charts.js";
 import { validateJourneyGroups } from "../journey-groups.js";
 import { validateOwnershipMetadata } from "../ownership-metadata.js";
@@ -566,13 +566,15 @@ function replayStateEvents(operation, status, startTime, endTime) {
 }
 
 function newContextBlock() {
-  return { seconds: 0, distanceKm: 0, energyUsedKwh: 0, regeneratedKwh: 0, lowSeconds: 0, middleSeconds: 0, highSeconds: 0, stoppedSeconds: 0, dynamicSeconds: 0, stops: 0 };
+  return { seconds: 0, distanceKm: 0, energyUsedKwh: 0, regeneratedKwh: 0, lowSeconds: 0, middleSeconds: 0, highSeconds: 0, stoppedSeconds: 0, dynamicSeconds: 0, stops: 0, energySeconds: 0, temperatureSeconds: 0, temperatureTotal: 0, minSpeed: Infinity, maxSpeed: -Infinity };
 }
 
 function observeContextBlock(block, speedKmh, previousSpeedKmh, seconds, energyKwh, longitudinalG, braking) {
   block.seconds += seconds;
   block.distanceKm += speedKmh * seconds / 3600;
   if (finite(energyKwh)) {
+    block.energySeconds += seconds;
+    block.energyDistanceKm = (block.energyDistanceKm || 0) + speedKmh * seconds / 3600;
     if (energyKwh >= 0) block.energyUsedKwh += energyKwh;
     else block.regeneratedKwh -= energyKwh;
   }
@@ -617,6 +619,15 @@ function finishContextBlock(block, trip, position) {
     netEnergyKwh: rounded(netEnergyKwh, 4),
     consumptionKwh100: rounded(block.distanceKm ? netEnergyKwh / block.distanceKm * 100 : NaN, 1),
     stopCount: block.stops,
+    stableConsumption: !block.invalidSpeed && block.seconds >= 40 && block.maxSpeed - block.minSpeed <= 10 && dynamicShare <= .1
+      && block.energySeconds >= (block.endTime - block.startTime) * .9 && averageSpeedKmh >= 20 ? {
+        temperatureC: block.temperatureSeconds >= block.seconds * .5 ? rounded(block.temperatureTotal / block.temperatureSeconds, 1) : null,
+        coveragePct: rounded(block.energySeconds / (block.endTime - block.startTime) * 100, 1),
+        distanceKm: rounded(block.energyDistanceKm, 4),
+        seconds: block.energySeconds,
+        dynamicSharePct: rounded(dynamicShare * 100, 1),
+        gradePct: null,
+      } : null,
   };
 }
 
@@ -632,6 +643,13 @@ function buildTrips(operation, energy, status, local) {
       if (finite(p1) && finite(p2)) { const p = (p1 + p2) / 2; amount = p * dt / 3600; if (amount >= 0) used += amount; else regenerated -= amount; peakDrive = !finite(peakDrive) ? Math.max(p1, p2) : Math.max(peakDrive, p1, p2); peakRegen = !finite(peakRegen) ? Math.min(p1, p2) : Math.min(peakRegen, p1, p2); }
       const contextPosition = Math.floor((operation.time[i] - startTime) / 60), block = contextBlocks.get(contextPosition) || newContextBlock();
       observeContextBlock(block, avgSpeed, s1, dt, amount, val(operation, "longitudinal_accel", i), Boolean(val(operation, "brake_status", i)));
+      block.minSpeed = Math.min(block.minSpeed, s1, s2);
+      block.maxSpeed = Math.max(block.maxSpeed, s1, s2);
+      block.invalidSpeed ||= !finite(speed[i - 1]) || !finite(speed[i]);
+      block.startTime ??= operation.time[i - 1];
+      block.endTime = operation.time[i];
+      const temperature = val(energy, "battery_temp_max_c", e2);
+      if (finite(temperature)) { block.temperatureSeconds += dt; block.temperatureTotal += temperature * dt; }
       contextBlocks.set(contextPosition, block);
       e1 = e2;
     }
@@ -645,9 +663,38 @@ function buildTrips(operation, energy, status, local) {
     trip.maxFrontTorqueNm = rounded(maxFinite(energy.columns.front_motor_torque_nm, eStart, eEnd), 1);
     trip.maxFrontRotorTempC = rounded(maxPositiveFinite(energy.columns.front_rotor_temp_c, eStart, eEnd), 1);
     trips.push(trip);
-    for (const [position, block] of contextBlocks) { const context = finishContextBlock(block, trip, position); if (context) contexts.push(context); }
+    for (const [position, block] of contextBlocks) {
+      const context = finishContextBlock(block, trip, position);
+      if (!context) continue;
+      if (context.stableConsumption) {
+        context.stableConsumption.startTime = block.startTime;
+        context.stableConsumption.endTime = block.endTime;
+      }
+      contexts.push(context);
+    }
   }
   return { trips, contexts };
+}
+
+function assignConsumptionGrades(contexts, tracks) {
+  const byTrack = new Map(tracks.map((track) => [track.matchedTripId, track]));
+  for (const context of contexts) {
+    const track = byTrack.get(context.tripId);
+    if (!context.stableConsumption) continue;
+    const { startTime: start, endTime: end } = context.stableConsumption;
+    delete context.stableConsumption.startTime;
+    delete context.stableConsumption.endTime;
+    if (!track) continue;
+    const first = lowerBound(track.time, start), last = upperBound(track.time, end) - 1;
+    if (last <= first || track.time[first] - start > 10 || end - track.time[last] > 10) continue;
+    let distance = 0, contiguous = true;
+    for (let i = first + 1; i <= last; i++) {
+      if (track.segment[i] !== track.segment[i - 1] || track.time[i] - track.time[i - 1] > 15) { contiguous = false; break; }
+      distance += distanceMeters(track.lat[i - 1], track.lon[i - 1], track.lat[i], track.lon[i]);
+    }
+    const grade = 100 * (track.elevation[last] - track.elevation[first]) / distance;
+    if (contiguous && distance >= 100 && finite(grade) && Math.abs(grade) <= 25) context.stableConsumption.gradePct = rounded(grade, 1);
+  }
 }
 
 function buildCharges(operation, energy, local) {
@@ -722,6 +769,7 @@ export function buildSnapshot(state, report = () => {}) {
   for (const trip of trips) { const previous = current.at(-1); if (!previous || new Date(trip.startedAtUtc) / 1000 - new Date(previous.endedAtUtc) / 1000 <= JOURNEY_BREAK) current.push(trip); else { journeys.push(current); current = [trip]; } } if (current.length) journeys.push(current);
   const journeyRows = journeys.map((group) => { const first = group[0], last = group.at(-1), distance = sum(group, "distanceKm"), net = sum(group, "netEnergyKwh"), regenerated = sum(group, "regeneratedKwh"), used = sum(group, "energyUsedKwh"), duration = (new Date(last.endedAtUtc) - new Date(first.startedAtUtc)) / 60000; return { journeyId: id("journey", new Date(first.startedAtUtc) / 1000, new Date(last.endedAtUtc) / 1000), date: first.date, startedAtUtc: first.startedAtUtc, endedAtUtc: last.endedAtUtc, durationMinutes: rounded(duration, 1), drivingMinutes: rounded(sum(group, "durationMinutes"), 1), stoppedMinutes: rounded(duration - sum(group, "durationMinutes"), 1), distanceKm: rounded(distance), netEnergyKwh: rounded(net, 3), regeneratedKwh: rounded(regenerated, 3), energyUsedKwh: rounded(used, 3), regenerationSharePct: rounded(used + regenerated ? regenerated / (used + regenerated) * 100 : NaN, 1), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...group.map((row) => row.maxSpeedKmh || 0)), 1), tripIds: group.map((row) => row.tripId) }; });
   const gpsData = gpsSnapshot(state.gpsTracks || [], journeyRows, trips), enrichedJourneyRows = gpsData.journeys;
+  assignConsumptionGrades(contexts, gpsData.selectedTracks);
   state.gpsSelectedTracks = gpsData.selectedTracks;
   report(82, "native_analytics", "Daily, battery and driving metrics");
   const advancedData = advanced(operation, energy, status, local), dailyMap = new Map();
@@ -1026,7 +1074,8 @@ function combineSnapshots(shards, metadata = {}) {
     format: "xpeng-analytics-dashboard/v3", generatedAtUtc: new Date().toISOString(), timezone: snapshots[0]?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "local",
     overview: { activeDays: daily.filter((row) => row.trips || row.charges).length, tripCount: trips.length, journeyCount: journeys.length, chargeCount: charges.length, distanceKm: rounded(distance), drivingHours: rounded(sum(trips, "durationMinutes") / 60, 1), netEnergyKwh: rounded(net), regeneratedKwh: rounded(regenerated), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(0, ...trips.map((row) => Number(row.maxSpeedKmh || 0))), 1), wallEnergyKwh: rounded(wall), batteryEnergyKwh: rounded(batteryEnergy), chargeEfficiencyPct: rounded(wall ? batteryEnergy / wall * 100 : NaN, 1), maxChargePowerKw: rounded(Math.max(0, ...charges.map((row) => Number(row.maxPowerKw || 0))), 1), firstUtc: trips.at(-1)?.startedAtUtc || null, lastUtc: trips[0]?.endedAtUtc || null },
     daily, telemetry: rows(["telemetry"]), trips, journeys, journeyGroups: validateJourneyGroups(metadata.journeyGroups), charges,
-    driving: { speed: rows(["driving", "speed"]), pedal: rows(["driving", "pedal"]), gg: rows(["driving", "gg"]), events: rows(["driving", "events"]), contexts: rows(["driving", "contexts"]) },
+    driving: { speed: rows(["driving", "speed"]), pedal: rows(["driving", "pedal"]), gg: rows(["driving", "gg"]), events: rows(["driving", "events"]), contexts: rows(["driving", "contexts"]),
+      pendingConsumptionMonths: shards.filter((shard) => !shard.summary.quality?.consumptionCurveReady && shard.summary.trips?.length).map((shard) => shard.key) },
     battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: rows(["battery", "parking"]).sort((a, b) => String(b.startedAtUtc).localeCompare(String(a.startedAtUtc))), daily: uniqueRows(rows(["battery", "daily"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))), rangeSamples: rows(["battery", "rangeSamples"]), tyres: uniqueRows(rows(["battery", "tyres"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))) },
     activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: rows(["activity", "heatmap"]) },
     gps: { tracks: gpsTracks, matchedCount: journeys.filter((row) => row.gps).length, matchedTripCount: mappedTripIds.size, duplicateCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.duplicateCount || 0), 0), ignoredTrackCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.ignoredTrackCount || 0), 0), diagnosticCounts: { partial: gpsTracks.filter((row) => row.partialMatch).length, sparse: gpsTracks.filter((row) => row.sparseRecording).length, clockAdjusted: gpsTracks.filter((row) => Number(row.clockOffsetMinutes)).length } },
@@ -1034,9 +1083,16 @@ function combineSnapshots(shards, metadata = {}) {
   };
 }
 
+export async function loadConsumptionMonth(state, month) {
+  const shard = state?.shards?.find((row) => row.key === month);
+  if (!shard) return [];
+  const snapshot = await loadShardSnapshot(shard);
+  return snapshot.driving.contexts.filter((row) => row.stableConsumption);
+}
+
 async function createShard(rawState, key, report = () => {}) {
   const shardState = sliceRawState(rawState, key), full = buildSnapshot(shardState, report), summary = compactSnapshot(full), payload = new Blob([await exportLegacyHistory(shardState)]);
-  summary.quality = { ...summary.quality, analysisVersion: 2 };
+  summary.quality = { ...summary.quality, analysisVersion: 2, consumptionCurveReady: true };
   return { key, summary, payload, rawBytes: Object.values(shardState.streams).reduce((total, stream) => total + stream.time.byteLength + Object.values(stream.columns).reduce((sumBytes, column) => sumBytes + column.byteLength, 0), 0) };
 }
 

@@ -1,4 +1,4 @@
-import { addHistoryRebuildSource, beginHistoryRebuild, buildSnapshot, clearDetailCache, detectAdditionalFileKind, emptyState, exportConsolidatedCsv, exportHistory, finishHistoryRebuild, importArchive, importGps, importHistory, loadRecordDetails, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "./native-engine.js";
+import { addHistoryRebuildSource, beginHistoryRebuild, buildSnapshot, clearDetailCache, detectAdditionalFileKind, emptyState, exportConsolidatedCsv, exportHistory, finishHistoryRebuild, importArchive, importGps, importHistory, loadConsumptionMonth, loadRecordDetails, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "./native-engine.js";
 
 let state = emptyState();
 let queue = Promise.resolve();
@@ -63,6 +63,17 @@ async function handle(message) {
   }
   if (message?.type === "load_details") {
     const request = message.request || {};
+    if (request.consumptionMonth) {
+      const month = request.consumptionMonth;
+      try {
+        const rows = await loadConsumptionMonth(state, month);
+        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { consumption: { month, rows } } });
+      } catch (error) {
+        console.error(error);
+        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { consumption: { month, failed: true } } });
+      }
+      return;
+    }
     let details;
     if (request.chargeCurveIds?.length) {
       try {

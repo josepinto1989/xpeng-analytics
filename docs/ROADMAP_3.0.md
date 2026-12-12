@@ -43,8 +43,10 @@ battery and grid energy, losses, average power, cost and range recovered.
 
 ## D. Personal Consumption Curve
 
-Model energy use at steady speeds. Consider temperature, driving style,
-configuration, gradient when available, and data quantity and quality.
+Beta 14 adds a personal curve for steady-speed sections with energy coverage,
+driving context, battery temperature and GPX gradient filters. Each band shows
+distance, trips, coverage and confidence. The selected vehicle profile is
+shown for context. Historical tyre and payload configurations remain in phase J.
 
 ## E. Export and routing integration
 
@@ -94,4 +96,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). D through K remain roadmap items.
+[Privacy](../PRIVACY.md). E through K remain roadmap items.

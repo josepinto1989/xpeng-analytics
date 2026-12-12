@@ -453,6 +453,18 @@ export default function App() {
         detailRequestsRef.current.delete(message.requestId);
         const details = message.details || {}, current = snapshotRef.current;
         if (!current) return;
+        if (details.consumption) {
+          const { month, rows, failed } = details.consumption;
+          const driving = current.driving;
+          if (!driving?.pendingConsumptionMonths?.includes(month)) return;
+          const updated = { ...current, driving: { ...driving,
+            pendingConsumptionMonths: driving.pendingConsumptionMonths.filter((key) => key !== month),
+            recoveredConsumption: { ...driving.recoveredConsumption, [month]: failed ? null : rows },
+          } };
+          snapshotRef.current = updated;
+          setSnapshot(updated);
+          return;
+        }
         const replace = (existing, incoming, key) => {
           const updates = new Map((incoming || []).map((row) => [row[key], row]));
           return (existing || []).map((row) => updates.has(row[key]) ? { ...row, ...updates.get(row[key]) } : row);
@@ -1166,6 +1178,7 @@ export default function App() {
       tripIds: [...new Set(request?.tripIds || [])],
       chargeIds: [...new Set(request?.chargeIds || [])],
       chargeCurveIds: [...new Set(request?.chargeCurveIds || [])],
+      consumptionMonth: request?.consumptionMonth || undefined,
     };
     const requestId = JSON.stringify(normalized);
     if (detailRequestsRef.current.has(requestId)) return;

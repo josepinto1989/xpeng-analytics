@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-beta.14 — Phase D
+
+- Added a personal consumption curve based on steady-speed driving, with filters for context, battery temperature and GPX gradient.
+- Shows distance, trips, telemetry coverage and sample confidence per speed band. Older portable histories can calculate the profile one month at a time.
+
 ## 3.0.0-beta.13 — Manual charging power
 
 - Added a constant-power charging calculation alongside the historical curve, with editable efficiency.

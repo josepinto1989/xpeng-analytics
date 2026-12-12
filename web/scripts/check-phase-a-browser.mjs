@@ -30,7 +30,7 @@ const url = `http://127.0.0.1:${server.address().port}`;
 const fixtureUtc = Math.floor(Date.UTC(2026, 11, 3, 10) / 1000);
 const sevenDays = [...Array(8)].map((_, i) => ({
   name: `synthetic-day-${i}.zip`, mimeType: "application/zip",
-  buffer: fixture(45 + i * 4, 35 + i, fixtureUtc + i * 86_400, { chargeSeconds: 6_000 + i * 40, chargeTemp: 20 + i * 2 }),
+  buffer: fixture(45 + i * 4, 35 + i, fixtureUtc + i * 86_400, { chargeSeconds: 6_000 + i * 40, chargeTemp: 20 + i * 2, steady: i < 4 }),
 }));
 const textOf = (page, selector) => page.locator(selector).innerText();
 const clickNav = async (page, name, mobile = false) => {
@@ -130,6 +130,19 @@ async function check(browser, name, mobile = false) {
   await personalCurve.getByLabel("Max. starting temperature").clear();
   await personalCurve.getByLabel("Charge type").selectOption("DC");
   await personalCurve.getByText("There are no power and battery readings for these filters.").waitFor();
+  const drivingNav = page.locator(".dashboard-sidebar nav").getByRole("button", { name: "Driving", exact: true });
+  if (mobile) await page.locator("select[name=dashboard-navigation]").selectOption("driving");
+  else {
+    if (await drivingNav.first().getAttribute("aria-expanded") === "false") await drivingNav.first().click();
+    await drivingNav.last().click();
+  }
+  const consumption = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Personal consumption curve", exact: true }) });
+  await consumption.locator(".panel-collapse-button").click();
+  await consumption.locator(".recharts-bar-rectangle").first().waitFor({ state: "attached" });
+  await consumption.locator("summary").click();
+  assert.ok(await consumption.getByRole("rowheader").count() > 0);
+  await consumption.getByLabel("Route gradient").selectOption("uphill");
+  await consumption.getByText("No eligible driving sections for this period and filters.").waitFor();
   await page.getByRole("button", { name: /Simple/ }).filter({ hasText: "The essentials" }).click();
   await clickNav(page, "Battery", mobile);
   await page.getByRole("heading", { name: "How far can I go?" }).waitFor();

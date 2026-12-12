@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildSnapshot, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setRawArchives } from "../src/engine/native-engine.js";
+import { buildSnapshot, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setRawArchives } from "../src/engine/native-engine.js";
+import { buildConsumptionCurve } from "../src/consumption-curve.js";
 import { CURRENT_HISTORY_VERSION } from "../src/history-version.js";
 import { fixture } from "./synthetic-vehicle-fixture.mjs";
 
@@ -154,6 +155,26 @@ assert.equal(buildSnapshot(mobileRestored).trips.length, snapshot.trips.length, 
 const duplicate = await importArchive(restored, source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength), "fixture.zip", () => {}, 2_000_000_000);
 assert.equal(duplicate.skipped, true);
 if (!process.argv[2]) {
+  assert.ok(snapshot.driving.contexts.every((row) => !row.stableConsumption));
+  const steadyStart = Math.floor(Date.UTC(2026, 11, 4, 8) / 1000);
+  const steadyImport = await importArchive(emptyState(), new Blob([fixture(65, 42, steadyStart, { steady: true })]), "steady.zip");
+  const route = Array.from({ length: 37 }, (_, i) => `<trkpt lat="${38 + i * .000812}" lon="-9"><ele>${100 + i * 2}</ele><time>${new Date((steadyStart + 60 + i * 5) * 1000).toISOString()}</time></trkpt>`);
+  const gps = await importGps(steadyImport.state, new Blob([`<gpx version="1.1"><trk><trkseg>${route.join("")}</trkseg></trk></gpx>`]), "steady.gpx");
+  const curveRows = buildSnapshot(gps.state).driving.contexts.filter((row) => row.stableConsumption);
+  assert.ok(curveRows.length >= 2);
+  assert.ok(curveRows.every((row) => row.stableConsumption.coveragePct === 100));
+  const [band] = buildConsumptionCurve(curveRows, { grade: "uphill", minTemp: 20, verySteady: true });
+  assert.equal(band.lower, 60);
+  assert.ok(Math.abs(band.consumptionKwh100 - 8 / 65 * 100) < .02);
+  assert.equal(band.confidence, "low");
+  assert.deepEqual(buildConsumptionCurve(curveRows, { grade: "downhill" }), []);
+  for (const shard of gps.state.shards) {
+    delete shard.summary.quality.consumptionCurveReady;
+    for (const row of shard.summary.driving.contexts) delete row.stableConsumption;
+  }
+  const oldConsumption = await importHistory(await exportHistory(gps.state));
+  assert.deepEqual(buildSnapshot(oldConsumption).driving.pendingConsumptionMonths, ["2026-12"]);
+  assert.equal((await loadConsumptionMonth(oldConsumption, "2026-12")).length, curveRows.length);
   for (const [speed, expected] of [[25, "urban"], [65, "road"], [110, "motorway"]]) {
     const contextFixture = fixture(speed), contextImport = await importArchive(emptyState(), contextFixture.buffer.slice(contextFixture.byteOffset, contextFixture.byteOffset + contextFixture.byteLength), `${expected}.zip`, () => {}, 2_000_000_000);
     const contexts = buildSnapshot(contextImport.state).driving.contexts;

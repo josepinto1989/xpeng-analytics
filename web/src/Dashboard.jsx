@@ -26,6 +26,7 @@ import { journeySuggestions, ownershipCostSummary, reminderState } from "./owner
 import { downloadChargingCsv, downloadJourneysCsv, downloadOwnershipCsv } from "./ownership-export.js";
 import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, filterPersonalCharges, observedLowSocMinutes } from "./charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "./charging-calculator.js";
+import { buildConsumptionCurve } from "./consumption-curve.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
@@ -648,7 +649,68 @@ function Journeys({ data, locale, t, period, maxDate, customRange, selectedId, s
   return <><div className="classification-filters" role="group" aria-label={t("journeyClassification")}>{["all","unlabelled",...JOURNEY_LABELS].map((option)=><button key={option} type="button" className={labelFilter===option?"is-active":""} onClick={()=>setLabelFilter(option)}>{option==="all"?t("allData"):option==="unlabelled"?t("unlabelled"):t(`journeyKind_${option}`)}</button>)}</div><div className={`list-toolbar journey-list-toolbar ${selecting?"is-selecting":""}`}><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder={t("searchJourneys")}/>{selecting?<div className="journey-group-builder"><input value={groupName} maxLength={80} onChange={(event)=>setGroupName(event.currentTarget.value)} placeholder={t("journeyGroupName")}/><span>{picked.size} {t("selectedLower")}</span><button type="button" className="secondary-button" onClick={cancel}>{t("chartCancel")}</button><button type="button" className="primary-action" disabled={picked.size<2} onClick={saveGroup}>{editing.groupId?t("saveGroup"):t("createJourneyGroup")}</button></div>:<div><span>{visible.length} {t("journeysLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!visible.length} onClick={()=>downloadJourneysCsv(visible,data.ownership)}>{t("exportVisibleCsv")}</button><button type="button" className="secondary-button" onClick={()=>begin()}>{t("combineJourneys")}</button></div>}</div><div className="master-detail"><Panel title={selecting?t("selectJourneysToCombine"):t("journeyList")}><div className="record-list">{(selecting?selectable:visible).map((row)=>selecting?<label key={row.journeyId} className={`record-button journey-select-row ${picked.has(row.journeyId)?"is-active":""}`}><input type="checkbox" checked={picked.has(row.journeyId)} onChange={()=>toggle(row.journeyId)}/><span><strong>{dateText(row.startedAtUtc,locale)}</strong><small>{timeText(row.startedAtUtc,locale)} · {duration(row.durationMinutes,t)}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{safe(row.tripIds).length} {t("segmentsLower")}</small></span></label>:<button key={row.journeyId} className={`record-button ${row.journeyId===selected?.journeyId?"is-active":""} ${row.isManualGroup?"is-journey-group":""}`} onClick={()=>setSelectedId(row.journeyId)}><span><strong>{row.isManualGroup?(row.name||t("unnamedJourneyGroup")):dateText(row.startedAtUtc,locale)} {row.isManualGroup?<i className="journey-group-badge">{t("groupBadge")}</i>:row.gps?<i className="route-available" title={t("routeAvailable")} aria-label={t("routeAvailable")}>GPS</i>:null}{ownership.journeys.get(row.journeyId)?<i className="classification-badge">{ownership.journeys.get(row.journeyId).kind==="custom"?(ownership.journeys.get(row.journeyId).label||t("journeyKind_custom")):t(`journeyKind_${ownership.journeys.get(row.journeyId).kind}`)}</i>:null}</strong><small>{row.isManualGroup?`${row.sourceJourneys.length} ${t("journeysLower")} · ${row.attachedCharges.length} ${t("chargesLower")}`:`${timeText(row.startedAtUtc,locale)} · ${safe(row.tripIds).length} ${t("segmentsLower")}`}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{num(consumptionValue(row.consumptionKwh100,units.system),locale)} {consumptionUnit(units.system)}</small></span></button>)}</div></Panel><div className={`journey-detail-shell ${detailPending?"is-updating":""}`} aria-busy={detailPending}>{selecting?<div className="journey-group-empty"><strong>{t("combineJourneys")}</strong><p>{t("combineJourneysHelp")}</p></div>:detailSelected?.isManualGroup?<>{metadata(detailSelected)}<JourneyGroupDetail group={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units} onEdit={begin} onDelete={remove}/></>:detailSelected?<>{metadata(detailSelected)}<JourneyDetailSection selected={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units}/></>:null}</div></div></>;
 }
 
-function Driving({ data, locale, t, period, maxDate, customRange }) {
+function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
+  const [context, setContext] = useState("all"), [grade, setGrade] = useState("all");
+  const [minTemp, setMinTemp] = useState(""), [maxTemp, setMaxTemp] = useState("");
+  const [verySteady, setVerySteady] = useState(false);
+  const range = dashboardPeriod(period, maxDate, customRange);
+  const inRangeMonth = (month) => (!range.start || month >= range.start.slice(0, 7)) && (!range.end || month <= range.end.slice(0, 7));
+  const month = safe(data.driving?.pendingConsumptionMonths).find(inRangeMonth);
+  useEffect(() => {
+    if (month) onRequestRecordDetails?.({ consumptionMonth: month });
+  }, [month, onRequestRecordDetails, data.driving?.pendingConsumptionMonths]);
+  const recovered = data.driving?.recoveredConsumption;
+  const incomplete = Object.entries(recovered || {}).some(([key, rows]) => !rows && inRangeMonth(key));
+  const toCelsius = (value) => value === "" ? null : units.system === "imperial" ? (Number(value) - 32) * 5 / 9 : Number(value);
+  const min = toCelsius(minTemp), max = toCelsius(maxTemp);
+  const invalid = min !== null && max !== null && min > max;
+  const rows = useMemo(() => {
+    if (invalid) return [];
+    const segments = [...safe(data.driving?.contexts), ...Object.values(recovered || {}).flatMap((monthRows) => monthRows || [])]
+      .filter((row) => row.stableConsumption && inPeriod(row.date, period, maxDate, customRange));
+    return buildConsumptionCurve(segments, { context, grade, minTemp: min, maxTemp: max, verySteady });
+  }, [data.driving?.contexts, recovered, period, maxDate, customRange, invalid, context, grade, min, max, verySteady]);
+  const display = rows.map((row) => ({
+    ...row, value: consumptionValue(row.consumptionKwh100, units.system),
+    label: `${num(speedValue(row.lower, units.system), locale, 0)}–${num(speedValue(row.upper, units.system), locale, 0)}`,
+  }));
+  const speedLabel = speedUnit(units.system), consumptionLabel = consumptionUnit(units.system), tempLabel = temperatureUnit(units.system);
+  const profile = resolvedVehicleProfile(data.ownership?.vehicleProfile);
+  return <div className="personal-charge-curve">
+    <div className="personal-curve-controls">
+      <label>{t("drivingContext")}<select value={context} onChange={(event) => setContext(event.target.value)}>
+        {['all', 'urban', 'road', 'motorway'].map((key) => <option key={key} value={key}>{t(key === "all" ? "allData" : `context_${key}`)}</option>)}
+      </select></label>
+      <label>{t("consumptionGrade")}<select value={grade} onChange={(event) => setGrade(event.target.value)}>
+        {['all', 'flat', 'uphill', 'downhill'].map((key) => <option key={key} value={key}>{t(key === "all" ? "allData" : `consumptionGrade_${key}`)}</option>)}
+      </select></label>
+      <label>{t("consumptionMinBatteryTemp")} ({tempLabel})<input type="number" step="any" value={minTemp} onChange={(event) => setMinTemp(event.target.value)}/></label>
+      <label>{t("consumptionMaxBatteryTemp")} ({tempLabel})<input type="number" step="any" value={maxTemp} onChange={(event) => setMaxTemp(event.target.value)}/></label>
+    </div>
+    <label className="consumption-steady-filter"><input type="checkbox" checked={verySteady} onChange={(event) => setVerySteady(event.target.checked)}/>{t("consumptionVerySteady")}</label>
+    <p>{t("consumptionConfiguration")}{profile && ` · ${[profile.model, profile.generation, profile.variant].filter(Boolean).join(" ")}`}</p>
+    {month && <p role="status">{t("consumptionLoading")}</p>}
+    {incomplete && <p role="status">{t("consumptionIncomplete")}</p>}
+    {invalid ? <p role="status">{t("personalCurveInvalidTemp")}</p> : display.length ? <>
+      {display.some((row) => row.value !== null) && <Chart height={250}><BarChart data={display} margin={{ top: 12, right: 12, left: 0 }}>
+        <CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" minTickGap={12} unit={` ${speedLabel}`}/>
+        <YAxis width={48} tick={{ fill: "var(--muted)", fontSize: 10 }}/><ReferenceLine y={0} stroke="var(--line)"/>
+        <Tip locale={locale} suffix={` ${consumptionLabel}`}/><Bar dataKey="value" name={`${t("averageConsumption")} (${consumptionLabel})`} maxBarSize={45} radius={[4, 4, 0, 0]}>
+          {display.map((row) => <Cell key={row.lower} fill={row.confidence === "low" ? C.cyan : C.teal}/>)}</Bar>
+      </BarChart></Chart>}
+      <details><summary>{t("consumptionStats")}</summary><div className="personal-curve-table" tabIndex={0} role="region" aria-label={t("consumptionStats")}>
+        <table><thead><tr>{[`${t("speed")} (${speedLabel})`, `${t("averageConsumption")} (${consumptionLabel})`, t("distance"), t("consumptionSegments"), t("consumptionTrips"), t("coverage"), t("confidence")].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{display.map((row) => <tr key={row.lower}><th scope="row">{row.label}</th><td>{num(row.value, locale)}</td><td>{num(distanceValue(row.distanceKm, units.system), locale)} {distanceUnit(units.system)}</td>
+            <td>{num(row.segments, locale, 0)}</td><td>{num(row.tripCount, locale, 0)}</td><td>{num(row.coveragePct, locale, 0)}%</td><td>{t(`confidence_${row.confidence}`)}</td></tr>)}</tbody>
+        </table>
+      </div></details>
+    </> : !month && <p role="status">{t("consumptionEmpty")}</p>}
+    <p>{t("consumptionMethod")}</p>
+    <p>{t("consumptionConfidence")}</p>
+  </div>;
+}
+
+function Driving({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
   const model = useMemo(() => {
     const filter = (row) => inPeriod(row.date,period,maxDate,customRange);
     const trips=safe(data.trips).filter(filter), speed=safe(data.driving?.speed).filter(filter), pedal=safe(data.driving?.pedal).filter(filter), gg=safe(data.driving?.gg).filter(filter), events=safe(data.driving?.events).filter(filter);
@@ -670,6 +732,9 @@ function Driving({ data, locale, t, period, maxDate, customRange }) {
   if(!trips.length)return <Empty t={t}/>;
   return <><div className="metric-grid activity-metrics"><Metric tone="mint" label={t("regeneratedEnergy")} value={num(regenerated,locale)} unit=" kWh" note={`${num(used+regenerated?regenerated/(used+regenerated)*100:null,locale)}% ${t("grossEnergy")}`}/><Metric tone="cyan" label={t("movingTime")} value={duration(drivingMinutes,t)} note={`${trips.length} ${t("segmentsLower")}`}/><Metric tone="violet" label={t("maximumAcceleration")} value={num(peak("acceleration"),locale,2)} unit=" g"/><Metric tone="amber" label={t("maximumBraking")} value={num(peak("braking"),locale,2)} unit=" g"/><Metric tone="coral" label={t("maximumCornering")} value={num(peak("cornering"),locale,2)} unit=" g"/><Metric tone="violet" label={t("timeAbove120")} value={duration(fast,t)} note={`${num(drivingMinutes?fast/drivingMinutes*100:null,locale)}%`}/><DrivingPersonalityMetric personality={personality} profileKey={profileKey} t={t}/></div>
     <div className="method-note"><strong>{t("observationalMetrics")}</strong><p>{t("drivingDisclaimer")}</p></div>
+    <Panel title={t("consumptionCurveTitle")} subtitle={t("consumptionCurveHelp")} collapsible defaultCollapsed t={t}>
+      <PersonalConsumptionCurve key={units.system} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
+    </Panel>
     <div className="dashboard-grid two"><Panel title={t("speedDistribution")} subtitle={t("speedDistributionHelp")}><Chart><BarChart data={speedRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.mint} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("acceleratorUse")} subtitle={t("acceleratorUseHelp")}><Chart><BarChart data={pedalRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("ggDiagram")} subtitle={t("ggDiagramHelp")}><Chart><ScatterChart margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="lateralG" name={t("lateralAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="longitudinalG" name={t("longitudinalAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={gg} fill={C.violet}/></ScatterChart></Chart></Panel><Panel title={t("dynamicEvents")} subtitle={t("dynamicEventsHelp")}><div className="compact-records">{events.slice(0,12).map((row,index)=><div key={`${row.timestampUtc}-${index}`}><span><strong>{t(`event_${row.kind}`)}</strong><small>{dateText(row.timestampUtc,locale)} · {timeText(row.timestampUtc,locale)}</small></span><span><strong>{num(row.valueG,locale,2)} g</strong><small>{num(row.speedKmh,locale)} km/h</small></span></div>)}</div></Panel></div></>;
 }
 
@@ -1528,7 +1593,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   }
   else if(section==="overview")content=<OverviewSection {...shared} openSection={openSection} openRecord={openRecord}/>;
   else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
-  else if(section==="driving")content=<DrivingSection {...shared}/>;
+  else if(section==="driving")content=<DrivingSection {...shared} onRequestRecordDetails={onRequestRecordDetails}/>;
   else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
   else if(section==="battery")content=<BatterySection {...shared} onSaveOwnership={onSaveOwnership}/>;
   else if(section==="tyres")content=<TyresSection {...shared}/>;
