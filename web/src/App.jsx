@@ -241,10 +241,9 @@ export default function App() {
     { target: [".dashboard-topbar"], title: t("tutorialDashboardTitle"), body: t("tutorialDashboardBody") },
     { target: [".period-bar", ".mobile-nav"], title: t("tutorialFiltersTitle"), body: t("tutorialFiltersBody") },
     { target: ["[data-tutorial='driving']", ".mobile-nav"], title: t("tutorialNavigationTitle"), body: t("tutorialNavigationBody") },
-    { target: ["[data-tutorial='vehicle']", ".mobile-nav"], title: t("tutorialVehicleTitle"), body: t("tutorialVehicleBody") },
-    { target: ["[data-tutorial='tools']", ".mobile-nav"], title: t("tutorialToolsTitle"), body: t("tutorialToolsBody") },
-    { target: [".topbar-data-action"], title: t("tutorialMoreDataTitle"), body: t("tutorialMoreDataBody") },
-    { target: ["[data-tutorial='data']", ".mobile-nav"], title: t("tutorialDataTitle"), body: t("tutorialDataBody") },
+    { target: ["[data-tutorial='energy']", ".mobile-nav"], title: t("tutorialVehicleTitle"), body: t("productGuideEnergy") },
+    { target: ["[data-tutorial='tools']", ".mobile-nav"], title: t("tutorialToolsTitle"), body: t("productGuideTools") },
+    { target: ["[data-tutorial='data']"], title: t("tutorialDataTitle"), body: t("tutorialDataBody") },
     { target: [".settings-trigger"], title: t("tutorialSettingsTitle"), body: t("tutorialSettingsBody") },
   ] : [
     { target: [".hero-copy"], title: t("tutorialWelcomeTitle"), body: t("tutorialWelcomeBody") },
@@ -1247,7 +1246,7 @@ export default function App() {
   </div> : null;
 
   if (snapshot) {
-    return <><BetaBanner t={t}/><React.Suspense fallback={<main className="app-shell"><div className="section-empty"><strong>{t("loadingEngine")}</strong></div></main>}><Dashboard
+    return <><BetaBanner t={t}/><React.Suspense fallback={<main className="app-shell product-theme"><div className="section-empty" role="status"><strong>{t("loadingEngine")}</strong></div></main>}><Dashboard
       data={snapshot}
       startingDashboardMode={startingDashboardMode}
       onViewModeChanged={setDashboardMode}
@@ -1291,7 +1290,7 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell product-theme product-entry">
       <BetaBanner t={t}/>
       <header className="topbar">
         <a className="brand" href="./">

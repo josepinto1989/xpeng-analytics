@@ -1,5 +1,4 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Area as RechartsArea, AreaChart as RechartsAreaChart, Bar as RechartsBar, BarChart, CartesianGrid, Cell, ComposedChart as RechartsComposedChart, Legend, Line as RechartsLine, LineChart as RechartsLineChart, Pie as RechartsPie, PieChart, ReferenceLine, ResponsiveContainer, Scatter as RechartsScatter, ScatterChart, Tooltip, XAxis as RechartsXAxis, YAxis, ZAxis } from "recharts";
 import "leaflet/dist/leaflet.css";
 import { APP_VERSION } from "./version.js";
@@ -39,23 +38,25 @@ import { aggregateBands } from "./distribution-bands.js";
 import { VEHICLE_VARIANTS, resolvedVehicleProfile } from "./vehicle-catalog.js";
 import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRangeFor, inDateRange } from "./dashboard-metrics.js";
 import { pageForMode, readPreference, savePreference, simplePages } from "./dashboard-preferences.js";
+import VehicleOverview from "./product-design/VehicleOverview.jsx";
+import { Modal, Tabs } from "./product-design/Primitives.jsx";
 
 const Replay = React.lazy(() => import("./Replay.jsx"));
 const SimpleDashboard = React.lazy(() => import("./SimpleDashboard.jsx"));
 const MyCharts = React.lazy(() => import("./MyCharts.jsx"));
 const navGroups = [
   { key: null, items: ["overview"] },
+  { key: "review", icon: "insights", items: ["insights", "compare", "highlights"] },
   { key: "driving", icon: "driving", items: ["journeys", "driving", "activity", "replay"] },
-  { key: "energy", icon: "charging", items: ["charging", "trends"] },
-  { key: "vehicle", icon: "battery", items: ["battery", "tyres", "insights", "ownership", "quality"] },
-  { key: "reports", icon: "report", items: ["compare", "highlights", "mycharts", "report"] },
+  { key: "energy", icon: "charging", items: ["charging", "battery", "trends"] },
+  { key: "vehicle", icon: "ownership", items: ["ownership", "tyres"] },
+  { key: "tools", icon: "report", items: ["mycharts", "report", "quality", "data"] },
 ];
 const simpleNavGroups = [
   { key: null, items: simplePages },
 ];
 const simplePageTitle = (page, t) => t(({ overview: "v3Overview", journeys: "v3Journeys", myCar: "v3MyCar" })[page] || `nav_${page}`);
 const simplePageIcon = (page) => page === "myCar" ? "ownership" : page;
-const sections = navGroups.flatMap((group) => group.items);
 const iconPaths = {
   overview: "M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z",
   journeys: "M5 19c4-8 10-3 14-14M14 5h5v5", charging: "M13 2 5 14h6l-1 8 8-12h-6l1-8Z",
@@ -190,7 +191,7 @@ function Icon({ name }) { return <svg className="nav-icon" viewBox="0 0 24 24" a
 function inPeriod(date, period, maxDate, customRange) {
   return inDateRange(date, dashboardPeriod(period, maxDate, customRange));
 }
-function PeriodBar({ period, setPeriod, customRange, setCustomRange, minDate, maxDate, t }) { const update=(field)=>(event)=>{const value=event.currentTarget.value;setCustomRange((current)=>({...current,[field]:value}));}; return <div className="period-bar"><span>{t("period")}</span>{[["7",t("sevenDays")],["15",t("fifteenDays")],["30",t("thirtyDays")],["all",t("allData")],["custom",t("customPeriod")]].map(([value,label])=><button key={value} className={period===value?"is-active":""} onClick={()=>setPeriod(value)}>{label}</button>)}{period==="custom"?<div className="custom-period"><label>{t("startDate")}<input type="date" min={minDate} max={maxDate} value={customRange.start} onInput={update("start")} onChange={update("start")}/></label><span>—</span><label>{t("endDate")}<input type="date" min={minDate} max={maxDate} value={customRange.end} onInput={update("end")} onChange={update("end")}/></label></div>:null}</div>; }
+function PeriodBar({ period, setPeriod, customRange, setCustomRange, minDate, maxDate, t }) { const update=(field)=>(event)=>{const value=event.currentTarget.value;setCustomRange((current)=>({...current,[field]:value}));}; return <div className="period-bar"><span>{t("period")}</span>{[["7",t("sevenDays")],["15",t("fifteenDays")],["30",t("thirtyDays")],["all",t("allData")],["custom",t("customPeriod")]].map(([value,label])=><button key={value} className={period===value?"is-active":""} type="button" aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}{period==="custom"?<div className="custom-period"><label>{t("startDate")}<input type="date" min={minDate} max={maxDate} value={customRange.start} onInput={update("start")} onChange={update("start")}/></label><span>—</span><label>{t("endDate")}<input type="date" min={minDate} max={maxDate} value={customRange.end} onInput={update("end")} onChange={update("end")}/></label></div>:null}</div>; }
 function Tip({ locale, suffix = "" }) { const timeline=React.useContext(JourneyTimelineContext); return <Tooltip cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "4 4" }} contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)", fontSize: 12, boxShadow: "var(--shadow)" }} labelFormatter={timeline?.formatTime || undefined} formatter={(value, name) => [`${num(value, locale, 2)}${suffix}`, name]} />; }
 function ChargingTooltip({ active, label, series, locale, t, units }) {
   if (!active || label == null) return null;
@@ -231,7 +232,7 @@ function GlobalSearch({data,locale,t,units,onClose,onSelect}){
   const results=useMemo(()=>searchGlobalIndex(index,deferredQuery),[deferredQuery,index]);
   useEffect(()=>{inputRef.current?.focus();},[]);
   useEffect(()=>setActive(0),[deferredQuery]);
-  const choose=(result)=>{if(result){onSelect(result);onClose();}};
+  const choose=(result)=>{if(result){onSelect(result);onClose(false);}};
   const keyDown=(event)=>{if(event.key==="Escape")onClose();else if(event.key==="ArrowDown"){event.preventDefault();setActive((value)=>Math.min(results.length-1,value+1));}else if(event.key==="ArrowUp"){event.preventDefault();setActive((value)=>Math.max(0,value-1));}else if(event.key==="Enter"){event.preventDefault();choose(results[active]);}};
   return <div className="global-search-layer" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)onClose();}}><section className="global-search-dialog" role="dialog" aria-modal="true" aria-label={t("globalSearch")} onKeyDown={keyDown}><header><Icon name="search"/><input ref={inputRef} value={query} onChange={(event)=>setQuery(event.currentTarget.value)} placeholder={t("globalSearchPlaceholder")} aria-label={t("globalSearchPlaceholder")}/><kbd>Esc</kbd></header><div className="global-search-body">{!query.trim()?<div className="global-search-hint"><strong>{t("globalSearchTitle")}</strong><p>{t("globalSearchHelp")}</p><span><kbd>↑</kbd><kbd>↓</kbd> {t("navigateResults")} · <kbd>Enter</kbd> {t("openResult")}</span></div>:results.length?<div className="global-search-results">{results.map((result,index)=><button key={result.id} type="button" className={index===active?"is-active":""} onMouseEnter={()=>setActive(index)} onClick={()=>choose(result)}><Icon name={result.type==="journey"?"journeys":result.type==="charge"?"charging":result.type==="chart"?"mycharts":result.type==="settings"?"quality":result.type==="date"?"activity":result.section||"search"}/><span><strong>{result.title}</strong><small>{result.detail}</small></span><em>{t(`searchType_${result.type}`)}</em></button>)}</div>:<div className="global-search-empty"><strong>{t("noSearchResults")}</strong><p>{t("noSearchResultsHelp")}</p></div>}</div></section></div>;
 }
@@ -304,7 +305,7 @@ function percentageChange(current, previous) {
   return Number.isFinite(value) && Number.isFinite(baseline) && baseline !== 0 ? (value - baseline) / Math.abs(baseline) * 100 : null;
 }
 
-function Overview({ data, locale, t, period, maxDate, customRange, openSection, openRecord, units }) {
+function Overview({ data, locale, t, period, maxDate, customRange, openSection, openRecord, units, renderVehicle }) {
   const daily = safe(data.daily).filter((row) => inPeriod(row.date, period, maxDate, customRange));
   const trips = safe(data.trips).filter((row) => inPeriod(row.date, period, maxDate, customRange));
   const journeys = newestFirst(safe(data.journeys).filter((row) => inPeriod(row.date, period, maxDate, customRange)));
@@ -323,15 +324,15 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const ownership=ownershipMaps(data.ownership),costs=charges.map((charge)=>chargeCostBreakdown(charge,data.ownership).cost).filter(Number.isFinite),estimatedCost=costs.length?costs.reduce((total,value)=>total+value,0):null;
   const previousCharges=priorStart&&priorEnd?safe(data.charges).filter((row)=>String(row.date||row.startedAtUtc||"").slice(0,10)>=priorStart.toISOString().slice(0,10)&&String(row.date||row.startedAtUtc||"").slice(0,10)<=priorEnd.toISOString().slice(0,10)):[];
   const previousCosts=previousCharges.map((charge)=>chargeCostBreakdown(charge,data.ownership).cost).filter(Number.isFinite),previousCost=previousCosts.length?previousCosts.reduce((total,value)=>total+value,0):null;
-  const latestCharge=newestFirst(data.charges)[0],latestJourney=newestFirst(data.journeys)[0];
-  const latestSocCandidate=[latestCharge?{date:latestCharge.endedAtUtc||latestCharge.startedAtUtc,value:latestCharge.socEndPct}:null,latestJourney?{date:latestJourney.endedAtUtc||latestJourney.startedAtUtc,value:latestJourney.socEndPct}:null].filter((row)=>finiteValue(row?.value)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))[0];
   const tyreRows=safe(data.battery?.tyres).filter((row)=>inPeriod(row.date,period,maxDate,customRange)),latestTyres=tyreRows.at(-1),tyreValues=[latestTyres?.frontLeftKpa,latestTyres?.frontRightKpa,latestTyres?.rearLeftKpa,latestTyres?.rearRightKpa].filter(finiteValue).map((value)=>pressureValue(value,units.pressure));
   const parking=safe(data.battery?.parking).filter((row)=>inPeriod(row.startedAtUtc,period,maxDate,customRange)),parkedSeconds=sum(parking,"observedSeconds"),parkedEnergy=sum(parking,"energyKwh"),parkedPerDay=parkedSeconds?parkedEnergy/(parkedSeconds/86400):null;
   const events=[...journeys.slice(0,4).map((row)=>({kind:"journey",date:row.startedAtUtc,id:row.journeyId,row})),...charges.slice(0,4).map((row)=>({kind:"charge",date:row.startedAtUtc,id:row.chargeId,row}))].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,4);
   const comparison=(value,inverse=false)=>value==null?null:{value:Math.abs(value),positive:inverse?value<=0:value>=0};
   const distanceDelta=comparison(percentageChange(distance,previousDistance)),consumptionDelta=comparison(percentageChange(consumption,previousConsumption),true),costDelta=comparison(percentageChange(estimatedCost,previousCost),true);
   const tyreHealthy=tyreValues.length===4&&tyreValues.every((value)=>units.pressure==="psi"?value>=32&&value<=42:value>=2.2&&value<=2.9);
-  const observation=consumptionDelta?`${t(consumptionDelta.positive?"cockpitEfficiencyImproved":"cockpitEfficiencyChanged")} ${num(consumptionDelta.value,locale,0)}%` : t("cockpitObservationStable");
+  const observation=consumptionDelta
+    ? consumptionDelta.value < 1 ? t("cockpitObservationStable") : `${t(consumptionDelta.positive?"cockpitEfficiencyImproved":"cockpitEfficiencyChanged")} ${num(consumptionDelta.value,locale,0)}%`
+    : t("cockpitNoComparison");
   const energyBalance = [
     { label: t("tractionEnergy"), energyKwh: sum(trips, "energyUsedKwh"), fill: C.teal },
     { label: t("regeneratedEnergy"), energyKwh: sum(trips, "regeneratedKwh"), fill: C.amber },
@@ -345,17 +346,16 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
     <div className="cockpit-main-grid">
       <Panel title={t("cockpitPerformance")} subtitle={chartStart&&chartEnd?`${dateText(chartStart,locale)} — ${dateText(chartEnd,locale)}`:t("lastDaysInPeriod")} action={<span className="cockpit-coverage">✓ {chartSource.length} {t("observedDaysLower")}</span>}>
         {chart.length
-          ? <Chart height={330}><ComposedChart data={chart} margin={{top:22,right:18,left:-8,bottom:5}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="distance" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="consumption" orientation="right" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:10}}/><Bar yAxisId="distance" dataKey="distanceKm" name={`${t("dailyDistance")} (${displayDistanceUnit})`} fill={C.mint} radius={[3,3,0,0]} maxBarSize={22}/><Line yAxisId="consumption" type="monotone" dataKey="consumptionDisplay" name={displayConsumptionUnit} stroke="#a6f3cf" dot={false} strokeWidth={2.5}/></ComposedChart></Chart>
+          ? <Chart height={330}><ComposedChart data={chart} margin={{top:22,right:18,left:-8,bottom:5}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="distance" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="consumption" orientation="right" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:10}}/><Bar yAxisId="distance" dataKey="distanceKm" name={`${t("dailyDistance")} (${displayDistanceUnit})`} fill="var(--pd-series-primary)" radius={[3,3,0,0]} maxBarSize={22}/><Line yAxisId="consumption" type="monotone" dataKey="consumptionDisplay" name={displayConsumptionUnit} stroke="var(--pd-series-secondary)" strokeDasharray="5 3" dot={false} strokeWidth={2.5}/></ComposedChart></Chart>
           : <ChartEmpty t={t}/>
         }
       </Panel>
-      <aside className="vehicle-pulse">
+      <div className="product-overview-context">{renderVehicle()}<aside className="vehicle-pulse">
         <header><Icon name="activity"/><h2>{t("vehiclePulse")}</h2></header>
-        <button type="button" onClick={()=>openSection("battery")}><span><Icon name="battery"/><strong>{t("nav_battery")}</strong></span><b>{finiteValue(latestSocCandidate?.value)?`${num(latestSocCandidate.value,locale,0)}%`:"—"}</b><small>{t("cockpitLatestObserved")}</small></button>
         <button type="button" onClick={()=>openSection("tyres")}><span><Icon name="tyres"/><strong>{t("nav_tyres")}</strong></span><b className={tyreHealthy?"is-good":""}>{tyreHealthy?t("cockpitTyresGood"):tyreValues.length?t("cockpitReviewTyres"):"—"}</b>{tyreValues.length?<small>{tyreValues.map((value)=>num(value,locale,units.pressure==="bar"?2:1)).join(" · ")} {pressureUnitLabel(units.pressure)}</small>:null}</button>
         <button type="button" onClick={()=>openSection("battery")}><span><Icon name="charging"/><strong>{t("parkedUse")}</strong></span><b>{parkedPerDay==null?"—":`${num(parkedPerDay,locale,2)} kWh/${t("dayShort")}`}</b><small>{t("cockpitObservedPeriod")}</small></button>
         <button type="button" onClick={()=>openSection("insights")}><span><Icon name="insights"/><strong>{t("cockpitObservation")}</strong></span><b className={consumptionDelta?.positive?"is-good":""}>{observation}</b><small>{t("cockpitOpenInsights")}</small></button>
-      </aside>
+      </aside></div>
     </div>
     <Panel title={t("cockpitRecentActivity")} subtitle={t("cockpitRecentActivityHelp")}><div className="cockpit-timeline">{events.map((event)=><button type="button" key={`${event.kind}-${event.id}`} onClick={()=>openRecord(event.kind==="journey"?"journeys":"charging",event.id)}><i className={event.kind}/><span><strong>{dateText(event.date,locale)}</strong><small>{event.kind==="journey"?t("journey"):t("chargingSession")}</small></span><b>{event.kind==="journey"?`${num(distanceValue(event.row.distanceKm,units.system),locale)} ${displayDistanceUnit}`:`+${num(event.row.batteryEnergyKwh,locale)} kWh`}</b><small>{event.kind==="journey"?`${num(consumptionValue(event.row.consumptionKwh100,units.system),locale)} ${displayConsumptionUnit}`:`${num(event.row.socStartPct,locale,0)} → ${num(event.row.socEndPct,locale,0)}%`}</small></button>)}</div></Panel>
     <details className="cockpit-details"><summary>{t("cockpitExploreDetails")}</summary>
@@ -417,18 +417,23 @@ function SimpleCapacityHistory({ history, locale, t }) {
 function SimpleDistanceChart({ daily, locale, t, units }) {
   const rows = daily.slice(-30).filter((row) => finiteValue(row.distanceKm)).map((row) => ({
     date: row.date, distance: distanceValue(row.distanceKm, units.system),
+    netEnergy: finiteValue(row.netEnergyKwh) ? Number(row.netEnergyKwh) : null,
   }));
   if (!rows.length) return null;
   const unit = distanceUnit(units.system);
+  const hasEnergy = rows.some((row) => row.netEnergy !== null);
   return <div className="simple-mini-chart" role="group" aria-label={t("v3DistanceChart")}>
-    <h3>{t("v3DistanceChart")}</h3>
-    <Chart height={150}><BarChart data={rows} margin={{ top: 8, right: 4, left: 0 }}>
+    <h3>{t(hasEnergy ? "productDistanceEnergy" : "v3DistanceChart")}</h3>
+    <Chart height={190}><ComposedChart data={rows} margin={{ top: 8, right: 4, left: 0 }}>
       <CartesianGrid stroke="var(--grid)" vertical={false}/>
       <XAxis dataKey="date" tickFormatter={(value) => dateText(`${value}T12:00:00`, locale)} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
-      <YAxis width={46} unit={` ${unit}`} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
-      <Tip locale={locale} suffix={` ${unit}`}/>
-      <Bar dataKey="distance" name={t("distance")} fill="var(--mint-strong)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
-    </BarChart></Chart>
+      <YAxis yAxisId="distance" width={46} unit={` ${unit}`} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
+      {hasEnergy && <YAxis yAxisId="energy" orientation="right" width={55} unit=" kWh" tick={{ fontSize: 10, fill: "var(--muted)" }}/>}
+      <Tip locale={locale}/>
+      <Bar dataKey="distance" yAxisId="distance" name={`${t("distance")} (${unit})`} fill="var(--pd-series-primary)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
+      {hasEnergy && <Line dataKey="netEnergy" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" dot={rows.length===1}/>}
+      {hasEnergy && <Legend wrapperStyle={{ fontSize: 11 }}/>}
+    </ComposedChart></Chart>
   </div>;
 }
 
@@ -561,6 +566,7 @@ function JourneyDetail({ selected, trips, locale, t, units, mode="advanced", sho
   if (mode === "simple") {
     const mapReady = showMap && safe(selected.gps?.segments).some((segment) => safe(segment).length > 1);
     return <JourneyTimelineContext.Provider value={timeline}>
+      <div className="simple-soc-reading"><span>{t("batterySoc")}</span><strong>{socSummary}</strong></div>
       <div className={mapReady ? "simple-journey-chart has-map" : "simple-journey-chart"}>
         {mapReady && <div className="workspace-map"><RouteMap gps={selected.gps} timeline={timeline} telemetry={series} t={t} locale={locale}/></div>}
         <SimpleTwoLineChart series={series} xKey="elapsed" title={t("v3JourneyChart")} locale={locale} t={t}
@@ -571,7 +577,7 @@ function JourneyDetail({ selected, trips, locale, t, units, mode="advanced", sho
   }
   const overviewCharts=<div className="workspace-chart-stack"><Panel title={t("speedProfile")} subtitle={t("speedProfileHelp")}><Chart height={205}><LineChart data={series} margin={{top:12,right:16,left:-10,bottom:2}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed" tickFormatter={(value)=>journeyClockText(selected.startedAtUtc,value,locale)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><Tip locale={locale} suffix={` ${speedUnit(units.system)}`}/><Line type="monotone" dataKey="speedKmh" name={t("speed")} stroke={C.teal} dot={false} strokeWidth={2}/></LineChart></Chart></Panel><Panel title={t("powerProfile")} subtitle={t("powerProfileHelp")}><Chart height={205}><AreaChart data={series} margin={{top:12,right:16,left:-10,bottom:2}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed" tickFormatter={(value)=>journeyClockText(selected.startedAtUtc,value,locale)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><ReferenceLine y={0} stroke="var(--muted)"/><Tip locale={locale} suffix=" kW"/><Area type="monotone" dataKey="powerKw" name={t("power")} stroke={C.mint} fill="rgba(32,169,131,.17)"/></AreaChart></Chart></Panel></div>;
   return <JourneyTimelineContext.Provider value={timeline}><section className={`analytics-workspace journey-workspace is-${mode}`}>
-    <header className="workspace-heading"><div><span>{t("workspaceEyebrow")}</span><h2>{t("workspaceJourneyTitle")}</h2><p>{dateText(selected.startedAtUtc,locale)} · {timeText(selected.startedAtUtc,locale)} · {segments.length} {t("segmentsLower")}</p></div>{selected.gps?<i className="route-available">GPS</i>:null}</header>
+    <header className="workspace-heading"><div><h2>{dateText(selected.startedAtUtc,locale)} · {timeText(selected.startedAtUtc,locale)}</h2><p>{segments.length} {t("segmentsLower")}</p></div>{selected.gps?<i className="route-available">GPS</i>:null}</header>
     <div className="workspace-metrics"><Metric label={t("distance")} value={num(distanceValue(selected.distanceKm,units.system),locale)} unit={` ${distanceUnit(units.system)}`}/><Metric label={t("duration")} value={duration(selected.durationMinutes,t)}/><Metric label={t("averageConsumption")} value={num(consumptionValue(selected.consumptionKwh100,units.system),locale)} unit={` ${consumptionUnit(units.system)}`}/><Metric label={t("maximumSpeed")} value={num(speedValue(selected.maxSpeedKmh,units.system),locale)} unit={` ${speedUnit(units.system)}`}/></div>
     {mode!=="simple"?<nav className="workspace-tabs" role="tablist" aria-label={t("workspaceJourneyTitle")}>{tabs.map((tab)=><button key={tab} type="button" role="tab" aria-selected={activeTab===tab} className={activeTab===tab?"is-active":""} onClick={()=>setActiveTab(tab)}>{t(`workspaceTab_${tab}`)}</button>)}</nav>:null}
     <div className="workspace-content" role="tabpanel">
@@ -757,7 +763,7 @@ function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRang
   </div>;
 }
 
-function Driving({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
+function Driving({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails, panel, onPanelChange }) {
   const model = useMemo(() => {
     const filter = (row) => inPeriod(row.date,period,maxDate,customRange);
     const trips=safe(data.trips).filter(filter), speed=safe(data.driving?.speed).filter(filter), pedal=safe(data.driving?.pedal).filter(filter), gg=safe(data.driving?.gg).filter(filter), events=safe(data.driving?.events).filter(filter);
@@ -777,12 +783,15 @@ function Driving({ data, locale, t, period, maxDate, customRange, units, onReque
   const { trips, speedRows, pedalRows, gg, events, drivingMinutes, regenerated, used, fast, profileKey, personality } = model;
   const peak=(kind)=>maximum(events.filter((row)=>row.kind===kind),"valueG");
   if(!trips.length)return <Empty t={t}/>;
-  return <><div className="metric-grid activity-metrics"><Metric tone="mint" label={t("regeneratedEnergy")} value={num(regenerated,locale)} unit=" kWh" note={`${num(used+regenerated?regenerated/(used+regenerated)*100:null,locale)}% ${t("grossEnergy")}`}/><Metric tone="cyan" label={t("movingTime")} value={duration(drivingMinutes,t)} note={`${trips.length} ${t("segmentsLower")}`}/><Metric tone="violet" label={t("maximumAcceleration")} value={num(peak("acceleration"),locale,2)} unit=" g"/><Metric tone="amber" label={t("maximumBraking")} value={num(peak("braking"),locale,2)} unit=" g"/><Metric tone="coral" label={t("maximumCornering")} value={num(peak("cornering"),locale,2)} unit=" g"/><Metric tone="violet" label={t("timeAbove120")} value={duration(fast,t)} note={`${num(drivingMinutes?fast/drivingMinutes*100:null,locale)}%`}/><DrivingPersonalityMetric personality={personality} profileKey={profileKey} t={t}/></div>
+  const dynamics = <><div className="metric-grid activity-metrics"><Metric tone="mint" label={t("regeneratedEnergy")} value={num(regenerated,locale)} unit=" kWh" note={`${num(used+regenerated?regenerated/(used+regenerated)*100:null,locale)}% ${t("grossEnergy")}`}/><Metric tone="cyan" label={t("movingTime")} value={duration(drivingMinutes,t)} note={`${trips.length} ${t("segmentsLower")}`}/><Metric tone="violet" label={t("maximumAcceleration")} value={num(peak("acceleration"),locale,2)} unit=" g"/><Metric tone="amber" label={t("maximumBraking")} value={num(peak("braking"),locale,2)} unit=" g"/><Metric tone="coral" label={t("maximumCornering")} value={num(peak("cornering"),locale,2)} unit=" g"/><Metric tone="violet" label={t("timeAbove120")} value={duration(fast,t)} note={`${num(drivingMinutes?fast/drivingMinutes*100:null,locale)}%`}/><DrivingPersonalityMetric personality={personality} profileKey={profileKey} t={t}/></div>
     <div className="method-note"><strong>{t("observationalMetrics")}</strong><p>{t("drivingDisclaimer")}</p></div>
-    <Panel title={t("consumptionCurveTitle")} subtitle={t("consumptionCurveHelp")} collapsible defaultCollapsed t={t}>
-      <PersonalConsumptionCurve key={units.system} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
-    </Panel>
     <div className="dashboard-grid two"><Panel title={t("speedDistribution")} subtitle={t("speedDistributionHelp")}><Chart><BarChart data={speedRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.mint} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("acceleratorUse")} subtitle={t("acceleratorUseHelp")}><Chart><BarChart data={pedalRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("ggDiagram")} subtitle={t("ggDiagramHelp")}><Chart><ScatterChart margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="lateralG" name={t("lateralAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="longitudinalG" name={t("longitudinalAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={gg} fill={C.violet}/></ScatterChart></Chart></Panel><Panel title={t("dynamicEvents")} subtitle={t("dynamicEventsHelp")}><div className="compact-records">{events.slice(0,12).map((row,index)=><div key={`${row.timestampUtc}-${index}`}><span><strong>{t(`event_${row.kind}`)}</strong><small>{dateText(row.timestampUtc,locale)} · {timeText(row.timestampUtc,locale)}</small></span><span><strong>{num(row.valueG,locale,2)} g</strong><small>{num(row.speedKmh,locale)} km/h</small></span></div>)}</div></Panel></div></>;
+  return <Tabs label={t("nav_driving")} selected={panel} onSelect={onPanelChange} preserve items={[
+    { key: "dynamics", label: t("productDynamics"), content: <div className="product-workspace-stack">{dynamics}</div> },
+    { key: "consumption", label: t("consumptionCurveTitle"), content: <Panel title={t("consumptionCurveTitle")} subtitle={t("consumptionCurveHelp")}>
+      <PersonalConsumptionCurve key={units.system} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
+    </Panel> },
+  ]}/>;
 }
 
 function ChargingSimulationExports({ profile, t }) {
@@ -968,19 +977,21 @@ function ChargeTechnicalSummary({ selected, locale, t, units }) {
   return <Panel title={t("chargingTechnicalDetails")} subtitle={t("chargingTechnicalDetailsHelp")} collapsible defaultCollapsed t={t}><div className="metric-grid detail-metrics"><Metric label={t("voltageRange")} value={`${num(selected.voltageMinV,locale)}–${num(selected.voltageMaxV,locale)}`} unit=" V"/><Metric label={t("peakCurrent")} value={num(selected.peakCurrentA,locale)} unit=" A"/><Metric label={t("batteryTemperatureRange")} value={`${num(temperatureValue(selected.batteryTempStartC,units.system),locale)}–${num(temperatureValue(selected.batteryTempMaxC,units.system),locale)}`} unit={` ${temperatureUnit(units.system)}`}/><Metric label={t("displayedRangeAdded")} value={num(distanceValue(rangeAdded,units.system),locale)} unit={` ${distanceUnit(units.system)}`}/><Metric label={t("cellTemperaturePositions")} value={`${num(selected.coldestCellIndex,locale,0)} / ${num(selected.hottestCellIndex,locale,0)}`} note={t("coldestHottest")}/><Metric label={t("odometer")} value={num(distanceValue(selected.odometerKm,units.system),locale,0)} unit={` ${distanceUnit(units.system)}`}/></div></Panel>;
 }
 
-function Charging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveOwnership, onRequestRecordDetails, filters }) {
+function Charging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveOwnership, onRequestRecordDetails, filters, panel, onPanelChange }) {
   const { chargeFilter, setChargeFilter, chargeCategory: categoryFilter, setChargeCategory: setCategoryFilter } = filters;
   const ownership=useMemo(()=>ownershipMaps(data.ownership),[data.ownership]);
   const rows = useMemo(() => newestFirst(safe(data.charges).filter((row) => inPeriod(row.date, period, maxDate, customRange))), [data.charges, period, maxDate, customRange]);
-  const selected = rows.find((row) => row.chargeId === selectedId) ?? rows[0];
-  useEffect(()=>{if(selected&&!selected.detailLoaded)onRequestRecordDetails?.({chargeIds:[selected.chargeId]});},[onRequestRecordDetails,selected]);
-  const summary = rows.slice().reverse().map((row) => ({ ...row, label: row.date?.slice(5), acEnergyKwh: row.chargeType === "AC" ? row.batteryEnergyKwh : 0, dcEnergyKwh: row.chargeType === "DC" ? row.batteryEnergyKwh : 0 })), series = safe(selected?.series), temperatureSeries=series.map((row)=>({...row,batteryTemperatureDisplay:temperatureValue(row.batteryTempC,units.system)}));
+  const summary = rows.slice().reverse().map((row) => ({ ...row, label: row.date?.slice(5), acEnergyKwh: row.chargeType === "AC" ? row.batteryEnergyKwh : 0, dcEnergyKwh: row.chargeType === "DC" ? row.batteryEnergyKwh : 0 }));
   const hourCounts=rows.reduce((map,row)=>{const hour=localHour(row.startedAtUtc);if(Number.isFinite(hour))map.set(hour,(map.get(hour)||0)+1);return map;},new Map()), common=[...hourCounts].sort((a,b)=>b[1]-a[1])[0], hourShare=common?common[1]/rows.length:0;
   const chargeTypes=["AC","DC"].map((type)=>{const sessions=rows.filter((row)=>row.chargeType===type);return {type,sessions:sessions.length,batteryEnergyKwh:sum(sessions,"batteryEnergyKwh"),wallEnergyKwh:sum(sessions,"wallEnergyKwh"),durationMinutes:sum(sessions,"durationMinutes")};});
   const historyRows=rows.filter((row)=>{const category=ownership.charges.get(row.chargeId)?.category;return (chargeFilter==="all"||row.chargeType===chargeFilter)&&(categoryFilter==="all"||(categoryFilter==="unlabelled"?!category:category===categoryFilter));});
-  useEffect(()=>{if(historyRows.length&&!historyRows.some((row)=>row.chargeId===selectedId))setSelectedId(historyRows[0].chargeId);},[categoryFilter,chargeFilter,historyRows.length,selectedId,setSelectedId]);
-  if (!selected) return <Empty t={t} />;
-  const selectedCost=ownership.activeTariff?chargeCostBreakdown(selected,data.ownership).cost:null;
+  const selected = historyRows.find((row) => row.chargeId === selectedId) ?? historyRows[0];
+  const series = safe(selected?.series);
+  useEffect(() => {
+    if (panel === "history" && selected && !selected.detailLoaded) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
+  }, [onRequestRecordDetails, panel, selected]);
+  if (!rows.length) return <Empty t={t}/>;
+  const selectedCost=selected && ownership.activeTariff ? chargeCostBreakdown(selected,data.ownership).cost : null;
   const observedCapacity = data.battery?.capacityKwh;
   const vehicleCapacity = resolvedVehicleProfile(ownership.ownership.vehicleProfile)?.usableCapacityKwh;
   const capacity = observedCapacity > 0 ? observedCapacity : vehicleCapacity ?? null;
@@ -989,16 +1000,26 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
   const totalTypedEnergy=sum(chargeTypes,"batteryEnergyKwh");
   const limitCounts=rows.filter((row)=>(row.socEndPct??100)<99&&((row.socEndPct??0)-(row.socStartPct??0))>=5).reduce((map,row)=>{const value=Math.round(row.socEndPct);map.set(value,(map.get(value)||0)+1);return map;},new Map()), recurring=[...limitCounts].filter(([,count])=>count>=3).sort((a,b)=>b[1]-a[1])[0], typicalGain=median(rows.map((row)=>(row.socEndPct??0)-(row.socStartPct??0)));
   return <><div className="metric-grid charging-metrics"><Metric tone="mint" label={t("chargedEnergy")} value={num(sum(rows, "batteryEnergyKwh"), locale)} unit=" kWh" note={`${rows.length} ${t("chargesLower")}`} /><Metric tone="cyan" label={t("gridEnergy")} value={num(sum(rows, "wallEnergyKwh"), locale)} unit=" kWh" /><Metric tone="amber" label={t("chargeEfficiency")} value={num(efficiencyForCharges(rows), locale)} unit="%" /><Metric tone="violet" label={t("totalChargingTime")} value={duration(sum(rows,"durationMinutes"),t)} /><Metric tone="mint" label={t("maximumPower")} value={num(maximum(rows,"maxPowerKw"),locale)} unit=" kW" /><Metric tone="coral" label={t("losses")} value={num(sum(rows, "lossKwh"), locale)} unit=" kWh" note={t("totalEstimatedLosses")} /></div>
+    <Tabs label={t("nav_charging")} selected={panel} onSelect={onPanelChange} preserve items={[
+      { key: "history", label: t("chargeList"), content: <><div className="section-export-toolbar"><span>{historyRows.length} {t("sessionsLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!historyRows.length} onClick={()=>downloadChargingCsv(historyRows,data.ownership)}>{t("exportVisibleCsv")}</button></div>
+    <div className="master-detail"><Panel title={t("chargeList")} action={<div className="charge-filter-stack"><div className="charge-history-filters">{["all","AC","DC"].map((type)=><button key={type} type="button" className={chargeFilter===type?"is-active":""} onClick={()=>setChargeFilter(type)}>{type==="all"?t("allData"):type}</button>)}</div><div className="charge-history-filters">{["all","unlabelled",...CHARGE_CATEGORIES].map((category)=><button key={category} type="button" className={categoryFilter===category?"is-active":""} onClick={()=>setCategoryFilter(category)}>{category==="all"?t("allLocations"):category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${category}`)}</button>)}</div></div>}><div className="record-list">{historyRows.map((row) => <button key={row.chargeId} className={`record-button ${row.chargeId === selected?.chargeId ? "is-active" : ""}`} onClick={() => setSelectedId(row.chargeId)}><span><strong>{dateText(row.startedAtUtc, locale)}</strong><small>{timeText(row.startedAtUtc, locale)} <i className={`charge-type-badge type-${String(row.chargeType||"unknown").toLowerCase()}`}>{row.chargeType||"—"}</i>{ownership.charges.get(row.chargeId)?<i className="classification-badge">{ownership.charges.get(row.chargeId).category==="custom"?(ownership.charges.get(row.chargeId).label||t("chargeCategory_custom")):t(`chargeCategory_${ownership.charges.get(row.chargeId).category}`)}</i>:null}</small></span><span><strong>{num(row.batteryEnergyKwh, locale)} kWh</strong><small>{num(row.socStartPct, locale, 0)} → {num(row.socEndPct, locale, 0)}%</small></span></button>)}</div>{!historyRows.length?<div className="inline-success">{t("noChargingTypeResults")}</div>:null}</Panel>{selected ? <div className="detail-stack"><Panel title={`${dateText(selected.startedAtUtc, locale)} · ${timeText(selected.startedAtUtc, locale)}`} subtitle={`${selected.chargeType} · ${duration(selected.durationMinutes, t)}`}><div className="metric-grid detail-metrics"><Metric label={t("batteryEnergy")} value={num(selected.batteryEnergyKwh, locale)} unit=" kWh" /><Metric label={t("gridEnergy")} value={num(selected.wallEnergyKwh, locale)} unit=" kWh" /><Metric label={t("efficiency")} value={num(selected.efficiencyPct, locale)} unit="%" /><Metric label={t("maximumPower")} value={num(selected.maxPowerKw, locale)} unit=" kW" /><Metric label={t("losses")} value={num(selected.lossKwh, locale)} unit=" kWh" />{selectedCost!=null?<Metric label={t("reportEstimatedCost")} value={num(selectedCost,locale,2)} unit={` ${ownership.activeTariff.currency}`} note={ownership.activeTariff.name}/>:null}</div></Panel><ChargeTechnicalSummary selected={selected} locale={locale} t={t} units={units}/><div className="dashboard-grid two technical-grid"><Panel title={t("chargeCurve")} subtitle={t("powerAndSoc")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="powerKw" name={t("powerKw")} stroke={C.teal} dot={false} strokeWidth={2} /><Line yAxisId="b" dataKey="socPct" name={t("soc")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div><Panel title={t("productSessionTelemetry")} collapsible defaultCollapsed t={t}><div className="dashboard-grid two technical-grid"><Panel title={t("voltageCurrent")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" hide /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="voltageV" name={t("voltage")} stroke={C.violet} dot={false} /><Line yAxisId="b" dataKey="currentA" name={t("current")} stroke={C.cyan} dot={false} /></LineChart></Chart></Panel><Panel title={t("temperatureProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="batteryTempC" name={t("batteryTemperature")} stroke={C.coral} dot={false} strokeWidth={2} /></LineChart></Chart></Panel><Panel title={t("powerPeakProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="powerPeakKw" name={t("peakPower")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div></Panel></div> : <Empty t={t}/>}</div></> },
+      { key: "costs", label: t("chargeCostDetails"), content: selected ? <div className="product-workspace-stack"><ClassificationEditor kind="charge" recordId={selected.chargeId} ownership={data.ownership} onSave={onSaveOwnership} t={t}/></div> : <Empty t={t}/> },
+      { key: "period", label: t("productPeriodAnalysis"), content: <div className="product-workspace-stack">
     <Panel title={t("chargingHabits")} subtitle={t("chargingHabitsHelp")} collapsible t={t}><div className="metric-grid detail-metrics charging-habits-metrics"><Metric tone="mint" label={t("mostCommonHour")} value={common?`${String(common[0]).padStart(2,"0")}:00`:"—"} note={common?`${common[1]} ${t("ofLower")} ${rows.length} ${t("chargesLower")}`:null}/><Metric tone="cyan" label={t("possibleSchedule")} value={common&&common[1]>=3&&hourShare>=.35?`${String(common[0]).padStart(2,"0")}:00`:t("noStrongPattern")} note={`${num(hourShare*100,locale)}% ${t("ofSample")}`}/><Metric tone="amber" label={t("recurringLimit")} value={recurring?`${recurring[0]}%`:t("noStrongPattern")} note={recurring?`${recurring[1]} ${t("sessionsLower")}`:t("minimumThreeSessions")}/><Metric tone="violet" label={t("typicalSocGain")} value={num(typicalGain,locale)} unit=" pp" note={`${rows.length} ${t("sessionsLower")}`}/></div></Panel>
     <Panel title={t("chargingByType")} subtitle={t("chargingByTypeHelp")} collapsible t={t}><div className="charging-type-layout"><div className="metric-grid charge-type-metrics">{chargeTypes.map((row)=><Metric key={row.type} tone={row.type==="AC"?"cyan":"violet"} label={t(`chargeType_${row.type}`)} value={num(row.batteryEnergyKwh,locale)} unit=" kWh" note={`${row.sessions} ${t("sessionsLower")} · ${num(row.wallEnergyKwh,locale)} kWh ${t("fromGrid")}`}/>)}</div>{totalTypedEnergy>0?<Chart height={230}><PieChart><Pie data={chargeTypes} dataKey="batteryEnergyKwh" nameKey="type" innerRadius={52} outerRadius={82} paddingAngle={3}>{chargeTypes.map((row)=><Cell key={row.type} fill={row.type==="AC"?C.cyan:C.violet}/>)}</Pie><Tip locale={locale} suffix=" kWh"/><Legend wrapperStyle={{fontSize:11}}/></PieChart></Chart>:<ChartEmpty t={t}/>}</div></Panel>
+    <div className="dashboard-grid two"><Panel title={t("energyByCharge")} subtitle={t("energyByChargeHelp")}><Chart><BarChart data={summary} margin={{ top: 15, right: 10, left: -8 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix=" kWh" /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar stackId="energy" dataKey="acEnergyKwh" name="AC" fill={C.cyan} /><Bar stackId="energy" dataKey="dcEnergyKwh" name="DC" fill={C.violet} /><Bar stackId="energy" dataKey="lossKwh" name={t("losses")} fill={C.coral} radius={[4,4,0,0]} /></BarChart></Chart></Panel><Panel title={t("efficiencyTrend")}><Chart><LineChart data={summary} margin={{ top: 15, right: 10, left: -14 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix="%" /><Line dataKey="efficiencyPct" name={t("efficiency")} stroke={C.amber} dot={{ r: 3 }} strokeWidth={2} /></LineChart></Chart></Panel></div>
+      </div> },
+      { key: "lab", label: t("chargingLab"), content: <div className="product-workspace-stack">
     <ChargingLab charges={rows} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/>
     <Panel title={t("evStrategies")} collapsible defaultCollapsed t={t}><ChargingStrategiesPanel charges={rows} {...{ consumption, locale, t, units }}/></Panel>
-    <Panel title={t("personalCurveTitle")} subtitle={t("personalCurveHelp")} collapsible defaultCollapsed t={t}>
+      </div> },
+      { key: "curve", label: t("personalCurveTitle"), content: <div className="product-workspace-stack">
+    <Panel title={t("personalCurveTitle")} subtitle={t("personalCurveHelp")} >
       <PersonalChargeCurve key={units.system} charges={rows} tariff={ownership.activeTariff} range={dashboardPeriod(period, maxDate, customRange)} {...{ locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption }}/>
     </Panel>
-    <div className="dashboard-grid two"><Panel title={t("energyByCharge")} subtitle={t("energyByChargeHelp")}><Chart><BarChart data={summary} margin={{ top: 15, right: 10, left: -8 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix=" kWh" /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar stackId="energy" dataKey="acEnergyKwh" name="AC" fill={C.cyan} /><Bar stackId="energy" dataKey="dcEnergyKwh" name="DC" fill={C.violet} /><Bar stackId="energy" dataKey="lossKwh" name={t("losses")} fill={C.coral} radius={[4,4,0,0]} /></BarChart></Chart></Panel><Panel title={t("efficiencyTrend")}><Chart><LineChart data={summary} margin={{ top: 15, right: 10, left: -14 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix="%" /><Line dataKey="efficiencyPct" name={t("efficiency")} stroke={C.amber} dot={{ r: 3 }} strokeWidth={2} /></LineChart></Chart></Panel></div>
-    <div className="section-export-toolbar"><span>{historyRows.length} {t("sessionsLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!historyRows.length} onClick={()=>downloadChargingCsv(historyRows,data.ownership)}>{t("exportVisibleCsv")}</button></div>
-    <div className="master-detail"><Panel title={t("chargeList")} action={<div className="charge-filter-stack"><div className="charge-history-filters">{["all","AC","DC"].map((type)=><button key={type} type="button" className={chargeFilter===type?"is-active":""} onClick={()=>setChargeFilter(type)}>{type==="all"?t("allData"):type}</button>)}</div><div className="charge-history-filters">{["all","unlabelled",...CHARGE_CATEGORIES].map((category)=><button key={category} type="button" className={categoryFilter===category?"is-active":""} onClick={()=>setCategoryFilter(category)}>{category==="all"?t("allLocations"):category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${category}`)}</button>)}</div></div>}><div className="record-list">{historyRows.map((row) => <button key={row.chargeId} className={`record-button ${row.chargeId === selected.chargeId ? "is-active" : ""}`} onClick={() => setSelectedId(row.chargeId)}><span><strong>{dateText(row.startedAtUtc, locale)}</strong><small>{timeText(row.startedAtUtc, locale)} <i className={`charge-type-badge type-${String(row.chargeType||"unknown").toLowerCase()}`}>{row.chargeType||"—"}</i>{ownership.charges.get(row.chargeId)?<i className="classification-badge">{ownership.charges.get(row.chargeId).category==="custom"?(ownership.charges.get(row.chargeId).label||t("chargeCategory_custom")):t(`chargeCategory_${ownership.charges.get(row.chargeId).category}`)}</i>:null}</small></span><span><strong>{num(row.batteryEnergyKwh, locale)} kWh</strong><small>{num(row.socStartPct, locale, 0)} → {num(row.socEndPct, locale, 0)}%</small></span></button>)}</div>{!historyRows.length?<div className="inline-success">{t("noChargingTypeResults")}</div>:null}</Panel><div className="detail-stack"><ClassificationEditor kind="charge" recordId={selected.chargeId} ownership={data.ownership} onSave={onSaveOwnership} t={t}/><Panel title={`${dateText(selected.startedAtUtc, locale)} · ${timeText(selected.startedAtUtc, locale)}`} subtitle={`${selected.chargeType} · ${duration(selected.durationMinutes, t)}`}><div className="metric-grid detail-metrics"><Metric label={t("batteryEnergy")} value={num(selected.batteryEnergyKwh, locale)} unit=" kWh" /><Metric label={t("gridEnergy")} value={num(selected.wallEnergyKwh, locale)} unit=" kWh" /><Metric label={t("efficiency")} value={num(selected.efficiencyPct, locale)} unit="%" /><Metric label={t("maximumPower")} value={num(selected.maxPowerKw, locale)} unit=" kW" /><Metric label={t("losses")} value={num(selected.lossKwh, locale)} unit=" kWh" />{selectedCost!=null?<Metric label={t("reportEstimatedCost")} value={num(selectedCost,locale,2)} unit={` ${ownership.activeTariff.currency}`} note={ownership.activeTariff.name}/>:null}</div></Panel><ChargeTechnicalSummary selected={selected} locale={locale} t={t} units={units}/><div className="dashboard-grid two technical-grid"><Panel title={t("chargeCurve")} subtitle={t("powerAndSoc")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="powerKw" name={t("powerKw")} stroke={C.teal} dot={false} strokeWidth={2} /><Line yAxisId="b" dataKey="socPct" name={t("soc")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel><Panel title={t("voltageCurrent")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" hide /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="voltageV" name={t("voltage")} stroke={C.violet} dot={false} /><Line yAxisId="b" dataKey="currentA" name={t("current")} stroke={C.cyan} dot={false} /></LineChart></Chart></Panel><Panel title={t("temperatureProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="batteryTempC" name={t("batteryTemperature")} stroke={C.coral} dot={false} strokeWidth={2} /></LineChart></Chart></Panel><Panel title={t("powerPeakProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="powerPeakKw" name={t("peakPower")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div></div></div></>;
+      </div> },
+    ]}/>
+  </>;
 }
 
 function ParkingInvestigator({parking,locale,t}){
@@ -1070,7 +1091,7 @@ function RangeSimulator({ data, locale, t, period, maxDate, customRange, units, 
   </section>;
 }
 
-function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership, onRequestRecordDetails }) {
+function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership, onRequestRecordDetails, panel, onPanelChange }) {
   const battery = data.battery || {};
   const daily = safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
   const charges = safe(data.charges).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
@@ -1094,18 +1115,10 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
   const rangeSamples=safe(battery.rangeSamples).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
   const tripTemperatureConsumption=safe(data.trips).filter((row)=>inPeriod(row.date,period,maxDate,customRange)&&Number(row.distanceKm)>=5&&finiteValue(row.batteryTempMaxC)&&finiteValue(row.consumptionKwh100)).map((row)=>({temperature:temperatureValue(row.batteryTempMaxC,units.system),consumption:consumptionValue(row.consumptionKwh100,units.system),distance:distanceValue(row.distanceKm,units.system),date:row.date}));
   const xpengRange=median(rangeSamples.map((row)=>row.impliedFullRangeKm));
-  return <>
-    <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>
+  return <Tabs label={t("nav_battery")} selected={panel} onSelect={onPanelChange} preserve items={[
+    { key: "condition", label: t("productBatteryCondition"), content: <div className="product-workspace-stack">
     <div className="metric-grid battery-metrics"><Metric tone="mint" label={t("realRange100")} value={num(distanceValue(range100,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${num(consumptionValue(consumption,units.system),locale)} ${consumptionUnit(units.system)} ${t("inPeriodLower")}`} /><Metric tone="violet" label={t("range80to10")} value={num(distanceValue(range70,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={t("usableWindow70")} /><Metric tone="cyan" label={t("xpengPredictedRange100")} value={num(distanceValue(xpengRange,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${rangeSamples.length} ${t("eligibleSamples")}`}/><Metric tone="mint" label={t("estimatedCapacity")} value={num(capacity,locale)} unit=" kWh" note={`${history.length} ${t("qualifiedChargesLower")}`} /><Metric tone="amber" label={t("relativeSoh")} value={num(history.at(-1)?.relativeSohPct,locale)} unit="%" note={t("notBmsReading")} /><Metric tone="cyan" label={t("parkedObservedDraw")} value={num(parkedWatts,locale)} unit=" W" note={`${num(parkedEnergy,locale)} kWh ${t("measuredWhileParked")}`} /><Metric tone="coral" label={t("parkedLossPerDay")} value={num(parkedLoss,locale,2)} unit={`%/${t("dayShort")}`} note={`${num(parkedLossHour,locale,2)}%/h · ${num(distanceValue(parkedRangeLoss,units.system),locale)} ${distanceUnit(units.system)}/${t("dayShort")}`} /></div>
     <div className="method-note"><strong>{t("calculatedMetrics")}</strong><p>{t("calculatedMetricsHelp")}</p></div>
-    <Panel title={t("rangeSimulator")} subtitle={t("rangeSimulatorHelp")} collapsible defaultCollapsed t={t}>
-      <RangeSimulator key={units.system} observedCapacity={capacity} averageConsumption={consumption} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
-    </Panel>
-    <Panel title={t("evLifetime")} subtitle={t("evLifetimeHelp")} collapsible defaultCollapsed t={t}>
-      <BatteryLifetimePanel range={dashboardPeriod(period, maxDate, customRange)} capacity={capacity ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
-        {...{ data, locale, t, onRequestRecordDetails }}/>
-    </Panel>
-    <ParkingInvestigator parking={parking} locale={locale} t={t}/>
     <Panel title={t("batteryConfidenceTitle")} subtitle={t("batteryConfidenceHelp")}>
       <div className={`battery-confidence status-${healthConfidence.level}`}>
         <div className="battery-confidence-score"><span>{t("confidence")}</span><strong>{t(`batteryConfidence_${healthConfidence.level}`)}</strong><div><i style={{width:`${healthConfidence.score}%`}}/></div><small>{healthConfidence.level==="insufficient"?t("batteryConfidenceNeedsData"):`${healthConfidence.score}/100`}</small></div>
@@ -1113,6 +1126,24 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
         <div className="battery-confidence-reasons">{healthConfidence.reasons.map((reason)=><span key={reason}>{t(`batteryReason_${reason}`)}</span>)}</div>
       </div>
     </Panel>
+    </div> },
+    { key: "range", label: t("rangeSimulator"), content: <div className="product-workspace-stack">
+    <Panel title={t("rangeSimulator")} subtitle={t("rangeSimulatorHelp")} >
+      <RangeSimulator key={units.system} observedCapacity={capacity} averageConsumption={consumption} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
+    </Panel>
+    </div> },
+    { key: "usage", label: t("evLifetime"), content: <div className="product-workspace-stack">
+    <Panel title={t("evLifetime")} subtitle={t("evLifetimeHelp")} >
+      <BatteryLifetimePanel range={dashboardPeriod(period, maxDate, customRange)} capacity={capacity ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
+        {...{ data, locale, t, onRequestRecordDetails }}/>
+    </Panel>
+    </div> },
+    { key: "parking", label: t("parkedUse"), content: <div className="product-workspace-stack">
+    <ParkingInvestigator parking={parking} locale={locale} t={t}/>
+    <Panel title={t("parkedBatteryLoss")} subtitle={`${longParking.length} ${t("longIntervals")} · ${num(sum(longParking,"durationHours"),locale)} h ${t("analysedLower")}`} collapsible t={t}>{parkedLossChart.length?<Chart><BarChart data={parkedLossChart} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="startedAtUtc" tickFormatter={(v)=>v?.slice(5,10)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit="%" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix="%"/><ReferenceLine y={parkedLoss} stroke={C.amber} strokeDasharray="5 4" label={{value:t("median"),fill:"var(--muted)",fontSize:10}}/><Bar dataKey="socLossPerDay" name={t("socLossPerDay")} fill={C.amber} radius={[4,4,0,0]}/></BarChart></Chart>:<ChartEmpty t={t} message={t("noParkingChartData")}/>}</Panel>
+    <Panel title={t("parkingIntervals")} subtitle={t("parkingTableHelp")} collapsible defaultCollapsed scrollHeight={340} t={t}><div className="data-table parking-table detailed"><div className="table-head"><span>{t("date")}</span><span>{t("duration")}</span><span>{t("socChange")}</span><span>{t("socLoss")}</span><span>{t("socLossPerHour")}</span><span>{t("socLossPerDay")}</span><span>{t("energy")}</span><span>{t("averagePower")}</span><span>{t("coverage")}</span><span>{t("confidence")}</span></div>{parking.slice(0,40).map((row)=><div key={row.stopId}><span>{dateText(row.startedAtUtc,locale)}</span><span>{num(row.durationHours,locale)} h</span><span>{num(row.socStartPct,locale,0)} → {num(row.socEndPct,locale,0)}%</span><span>{num(row.socLossPct,locale,1)}%</span><span>{num(row.socLossPerHour,locale,2)}%</span><span>{num(row.socLossPerDay,locale,2)}%</span><span>{num(row.energyKwh,locale,2)} kWh</span><span>{num(row.averageWatts,locale,0)} W</span><span>{num(row.coveragePct,locale)}%</span><span className={`confidence confidence-${row.confidence}`}>{t(`confidence_${row.confidence}`)}</span></div>)}</div></Panel>
+    </div> },
+    { key: "measurements", label: t("productBatteryMeasurements"), content: <div className="product-workspace-stack">
     <div className="dashboard-grid two">
       <Panel title={t("socBand")} subtitle={t("socBandHelp")}>{batteryDaily.length?<Chart><AreaChart data={batteryDaily} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis domain={[0,100]} unit="%" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Area dataKey="socMaxPct" name={t("maximumSoc")} stroke={C.mint} fill="rgba(32,169,131,.20)"/><Area dataKey="socMinPct" name={t("minimumSoc")} stroke={C.amber} fill="var(--panel)"/></AreaChart></Chart>:<ChartEmpty t={t}/>}</Panel>
       <Panel title={t("thermalSpread")} subtitle={t("thermalSpreadHelp")}>{batteryDaily.length?<Chart><ComposedChart data={batteryDaily} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit=" °C" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Line dataKey="batteryTempMaxC" name={t("maximumTemperature")} stroke={C.coral} dot={false}/><Line dataKey="batteryTempMinC" name={t("minimumTemperature")} stroke={C.cyan} dot={false}/><Bar dataKey="temperatureSpreadMaxC" name={t("spread")} fill={C.amber}/></ComposedChart></Chart>:<ChartEmpty t={t}/>}</Panel>
@@ -1121,9 +1152,11 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
     </div>
     <div className="dashboard-grid two"><Panel title={t("capacityAndSoh")} subtitle={t("notBmsSoh")}>{history.length?<Chart height={320}><LineChart data={history} margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="date" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="a" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis yAxisId="b" orientation="right" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Line yAxisId="a" dataKey="capacityKwh" name={t("individualCapacityEstimate")} stroke={C.cyan} dot={{r:2}} strokeWidth={1} strokeOpacity={.55}/><Line yAxisId="a" dataKey="rollingCapacityKwh" name={t("rollingCapacity")} stroke={C.mint} dot={{r:3}} strokeWidth={2}/><Line yAxisId="b" dataKey="relativeSohPct" name={t("relativeSoh")} stroke={C.amber} dot={false} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("thermalEfficiency")} subtitle={t("thermalEfficiencyHelp")}>{temp.length?<Chart height={320}><ScatterChart margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="temperature" name={t("temperature")} unit="°C" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="efficiency" name={t("efficiency")} unit="%" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={temp} fill={C.cyan}>{temp.map((_,index)=><Cell key={index} fill={index%2?C.cyan:C.teal}/>)}</Scatter></ScatterChart></Chart>:<ChartEmpty t={t}/>}</Panel></div>
     <div className="dashboard-grid two"><Panel title={t("energyBalance")} subtitle={t("energyBalanceHelp")}>{charges.length?<Chart><BarChart data={charges.slice(-20)} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="date" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Bar stackId="e" dataKey="batteryEnergyKwh" name={t("batteryEnergy")} fill={C.mint}/><Bar stackId="e" dataKey="lossKwh" name={t("losses")} fill={C.coral}/></BarChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("parkedPower")} subtitle={t("parkedPowerHelp")}>{parkedPowerChart.length?<Chart><BarChart data={parkedPowerChart} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="startedAtUtc" tickFormatter={(v)=>v?.slice(5,10)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit=" W" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix=" W"/><Bar dataKey="averageWatts" name={t("parkedPower")} fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart>:<ChartEmpty t={t}/>}</Panel></div>
-    <Panel title={t("parkedBatteryLoss")} subtitle={`${longParking.length} ${t("longIntervals")} · ${num(sum(longParking,"durationHours"),locale)} h ${t("analysedLower")}`} collapsible t={t}>{parkedLossChart.length?<Chart><BarChart data={parkedLossChart} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="startedAtUtc" tickFormatter={(v)=>v?.slice(5,10)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit="%" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix="%"/><ReferenceLine y={parkedLoss} stroke={C.amber} strokeDasharray="5 4" label={{value:t("median"),fill:"var(--muted)",fontSize:10}}/><Bar dataKey="socLossPerDay" name={t("socLossPerDay")} fill={C.amber} radius={[4,4,0,0]}/></BarChart></Chart>:<ChartEmpty t={t} message={t("noParkingChartData")}/>}</Panel>
-    <Panel title={t("parkingIntervals")} subtitle={t("parkingTableHelp")} collapsible defaultCollapsed scrollHeight={340} t={t}><div className="data-table parking-table detailed"><div className="table-head"><span>{t("date")}</span><span>{t("duration")}</span><span>{t("socChange")}</span><span>{t("socLoss")}</span><span>{t("socLossPerHour")}</span><span>{t("socLossPerDay")}</span><span>{t("energy")}</span><span>{t("averagePower")}</span><span>{t("coverage")}</span><span>{t("confidence")}</span></div>{parking.slice(0,40).map((row)=><div key={row.stopId}><span>{dateText(row.startedAtUtc,locale)}</span><span>{num(row.durationHours,locale)} h</span><span>{num(row.socStartPct,locale,0)} → {num(row.socEndPct,locale,0)}%</span><span>{num(row.socLossPct,locale,1)}%</span><span>{num(row.socLossPerHour,locale,2)}%</span><span>{num(row.socLossPerDay,locale,2)}%</span><span>{num(row.energyKwh,locale,2)} kWh</span><span>{num(row.averageWatts,locale,0)} W</span><span>{num(row.coveragePct,locale)}%</span><span className={`confidence confidence-${row.confidence}`}>{t(`confidence_${row.confidence}`)}</span></div>)}</div></Panel>
-  </>;
+    </div> },
+    { key: "configuration", label: t("productVehicleConfiguration"), content: <div className="product-workspace-stack">
+    <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>
+    </div> },
+  ]}/>;
 }
 
 function Tyres({ data, locale, t, period, maxDate, customRange, units }) {
@@ -1163,7 +1196,7 @@ function contextRows(data) {
   });
 }
 
-function Trends({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership }) {
+function Trends({ data, locale, t, period, maxDate, customRange, units, onOpenUpdates }) {
   const battery=data.battery||{}, monthMap=new Map();
   const month=(date)=>{const key=String(date||"").slice(0,7);if(!key)return null;if(!monthMap.has(key))monthMap.set(key,{month:key,distanceKm:0,netEnergyKwh:0,regeneratedKwh:0,drivingHours:0,wallEnergyKwh:0,batteryEnergyKwh:0,charges:0,capacity:[],soh:[],range:[],parkedEnergyKwh:0,parkedSeconds:0,parkedLoss:[],pressure:[]});return monthMap.get(key);};
   safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange)).forEach((row)=>{const target=month(row.date);if(!target)return;target.distanceKm+=Number(row.distanceKm)||0;target.netEnergyKwh+=Number(row.netEnergyKwh)||0;target.regeneratedKwh+=Number(row.regeneratedKwh)||0;target.drivingHours+=Number(row.drivingHours)||0;target.wallEnergyKwh+=Number(row.wallEnergyKwh)||0;target.batteryEnergyKwh+=Number(row.batteryEnergyKwh)||0;target.charges+=Number(row.charges)||0;});
@@ -1182,10 +1215,7 @@ function Trends({ data, locale, t, period, maxDate, customRange, units, onSaveOw
   return <>
     <div className="metric-grid trends-metrics"><Metric tone="mint" label={t("monthsTracked")} value={num(totalMonths,locale,0)} note={monthly.length?(monthly.length>1?`${monthly[0].label} — ${latest.label}`:latest.label):null}/><Metric tone="cyan" label={t("distance")} value={num(distanceValue(sum(monthly,"distanceKm"),units.system),locale)} unit={` ${distanceUnit(units.system)}`}/><Metric tone="violet" label={t("averageConsumption")} value={num(consumptionValue(sum(monthly,"distanceKm")?sum(monthly,"netEnergyKwh")/sum(monthly,"distanceKm")*100:null,units.system),locale)} unit={` ${consumptionUnit(units.system)}`}/><Metric tone="amber" label={t("gridEnergy")} value={num(sum(monthly,"wallEnergyKwh"),locale)} unit=" kWh" note={`${num(sum(monthly,"charges"),locale,0)} ${t("sessionsLower")}`}/></div>
     <div className="method-note"><strong>{t("longTermTrends")}</strong><p>{t("longTermTrendsHelp")}</p></div>
-    <Panel title={t("evXosImpact")} collapsible defaultCollapsed t={t}>
-      <SoftwareImpactPanel capacity={data.battery?.capacityKwh ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
-        {...{ data, locale, t, units, onSaveOwnership }}/>
-    </Panel>
+    <button className="pd-button" type="button" onClick={onOpenUpdates}>{t("evXosImpact")} <span aria-hidden="true">→</span></button>
     <div className="dashboard-grid two trends-grid">
       <Panel title={t("monthlyDistanceConsumption")} subtitle={t("monthlyDistanceConsumptionHelp")}>{has("distanceDisplay")?<Chart><ComposedChart data={monthly} margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="a" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis yAxisId="b" orientation="right" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Bar yAxisId="a" dataKey="distanceDisplay" name={`${t("distance")} (${distanceUnit(units.system)})`} fill={C.mint}/><Line yAxisId="b" dataKey="consumptionDisplay" name={consumptionUnit(units.system)} stroke={C.coral} strokeWidth={2}/></ComposedChart></Chart>:<ChartEmpty t={t}/>}</Panel>
       <Panel title={t("monthlyRangeTrend")} subtitle={t("monthlyRangeTrendHelp")}>{has("rangeDisplay")?<Chart><LineChart data={monthly} margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${distanceUnit(units.system)}`}/><Line dataKey="rangeDisplay" name={t("xpengPredictedRange100")} stroke={C.violet} dot={{r:3}} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel>
@@ -1242,13 +1272,19 @@ function ReminderManager({ ownership, currentOdometer, onSave, locale, t }) {
   return <div className="reminder-manager"><div className="ownership-editor-heading"><span><strong>{t("reminders")}</strong><small>{t("remindersHelp")}</small></span><small>{t("currentOdometer")}: {currentOdometer==null?"—":`${num(currentOdometer,locale,0)} km`}</small></div><div className="reminder-form"><select value={type} onChange={(event)=>setType(event.currentTarget.value)}>{REMINDER_TYPES.map((item)=><option key={item} value={item}>{t(`reminderType_${item}`)}</option>)}</select><input value={title} maxLength={120} placeholder={t("reminderTitle")} onChange={(event)=>setTitle(event.currentTarget.value)}/><input type="date" value={dueDate} aria-label={t("reminderDate")} onChange={(event)=>setDueDate(event.currentTarget.value)}/><input inputMode="numeric" value={dueOdometer} placeholder={t("reminderOdometer")} onChange={(event)=>setDueOdometer(event.currentTarget.value)}/><input value={note} maxLength={300} placeholder={t("reminderNote")} onChange={(event)=>setNote(event.currentTarget.value)}/><button type="button" className="secondary-button" onClick={add}>{t("addReminder")}</button></div><div className="reminder-list">{value.reminders.length?value.reminders.slice().sort((a,b)=>a.completed-b.completed||String(a.dueDate).localeCompare(String(b.dueDate))).map((item)=>{const state=reminderState(item,{odometerKm:currentOdometer});return <article key={item.id} className={`reminder-${state}`}><span><i>{t(`reminderType_${item.type}`)}</i><strong>{item.title}</strong><small>{[item.dueDate?dateText(`${item.dueDate}T12:00:00Z`,locale):"",item.dueOdometerKm!=null?`${num(item.dueOdometerKm,locale,0)} km`:"",item.note].filter(Boolean).join(" · ")}</small></span><b>{t(`reminderState_${state}`)}</b><button type="button" onClick={()=>toggle(item)}>{t(item.completed?"reopen":"markComplete")}</button><button type="button" className="danger-link" onClick={()=>onSave?.(removeReminder(value,item.id))}>{t("remove")}</button></article>}):<p className="ownership-empty">{t("noReminders")}</p>}</div></div>;
 }
 
-function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwnership }) {
+function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwnership, panel, onPanelChange }) {
   const summary=useMemo(()=>ownershipCostSummary(data.charges,data.ownership),[data.charges,data.ownership]);
   const currentOdometer=useMemo(()=>{const values=safe(data.charges).map((row)=>Number(row.odometerKm)).filter(Number.isFinite);return values.length?Math.max(...values):null;},[data.charges]);
   const currency=summary.currencies.length===1?summary.currencies[0]:"";
-  return <div className="ownership-page"><div className="metric-grid"><Metric tone="mint" label={t("pricedSessions")} value={num(summary.priced,locale,0)} note={`${safe(data.charges).length} ${t("sessionsLower")}`}/><Metric tone="amber" label={t("totalEstimatedCost")} value={summary.priced?num(summary.cost,locale,2):"—"} unit={currency?` ${currency}`:""} note={summary.currencies.length>1?t("multipleCurrencies"):t("costEstimateNote")}/><Metric tone="cyan" label={t("classifiedJourneys")} value={num(validateOwnershipMetadata(data.ownership).journeyLabels.length,locale,0)}/><Metric tone="violet" label={t("reminders")} value={num(validateOwnershipMetadata(data.ownership).reminders.filter((item)=>!item.completed).length,locale,0)}/></div><Panel title={t("tariffProfiles")} subtitle={t("tariffProfilesHelp")}><TariffManager ownership={data.ownership} onSave={onSaveOwnership} t={t}/>{summary.categories.length?<div className="cost-category-list">{summary.categories.map((item)=><span key={item.category}><b>{item.category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${item.category}`)}</b><small>{item.sessions} {t("sessionsLower")} · {num(item.energyKwh,locale)} kWh</small><strong>{num(item.cost,locale,2)} {currency}</strong></span>)}</div>:null}</Panel>
-    <Panel title={t("evOwnershipLedger")} collapsible defaultCollapsed t={t}><OwnershipLedger {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }}/></Panel>
-    <Panel title={t("reminders")} subtitle={t("remindersHelp")}><ReminderManager ownership={data.ownership} currentOdometer={currentOdometer} onSave={onSaveOwnership} locale={locale} t={t}/></Panel></div>;
+  return <div className="ownership-page"><div className="metric-grid"><Metric tone="mint" label={t("pricedSessions")} value={num(summary.priced,locale,0)} note={`${safe(data.charges).length} ${t("sessionsLower")}`}/><Metric tone="amber" label={t("totalEstimatedCost")} value={summary.priced?num(summary.cost,locale,2):"—"} unit={currency?` ${currency}`:""} note={summary.currencies.length>1?t("multipleCurrencies"):t("costEstimateNote")}/><Metric tone="cyan" label={t("classifiedJourneys")} value={num(validateOwnershipMetadata(data.ownership).journeyLabels.length,locale,0)}/><Metric tone="violet" label={t("reminders")} value={num(validateOwnershipMetadata(data.ownership).reminders.filter((item)=>!item.completed).length,locale,0)}/></div><Tabs label={t("nav_ownership")} selected={panel} onSelect={onPanelChange} preserve items={[
+      { key: "tariffs", label: t("tariffProfiles"), content: <Panel title={t("tariffProfiles")} subtitle={t("tariffProfilesHelp")}><TariffManager ownership={data.ownership} onSave={onSaveOwnership} t={t}/>{summary.categories.length?<div className="cost-category-list">{summary.categories.map((item)=><span key={item.category}><b>{item.category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${item.category}`)}</b><small>{item.sessions} {t("sessionsLower")} · {num(item.energyKwh,locale)} kWh</small><strong>{num(item.cost,locale,2)} {currency}</strong></span>)}</div>:null}</Panel> },
+      { key: "ledger", label: t("evOwnershipLedger"), content: <Panel title={t("evOwnershipLedger")}><OwnershipLedger {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }}/></Panel> },
+      { key: "reminders", label: t("reminders"), content: <Panel title={t("reminders")} subtitle={t("remindersHelp")}><ReminderManager ownership={data.ownership} currentOdometer={currentOdometer} onSave={onSaveOwnership} locale={locale} t={t}/></Panel> },
+      { key: "xos", label: t("evXosImpact"), content: <Panel title={t("evXosImpact")}>
+        <SoftwareImpactPanel capacity={data.battery?.capacityKwh ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
+          {...{ data, locale, t, units, onSaveOwnership }}/>
+      </Panel> },
+    ]}/></div>;
 }
 
 function Report({ data, locale, t, minDate, maxDate, units, onSaveOwnership }) {
@@ -1390,15 +1426,15 @@ function Insights({data,locale,t,period,maxDate,customRange,units,onOpenDetails}
   const restore=()=>setDismissed(restoreObservations("insights"));
   return <>
     <div className="insights-intro"><div><span>{t("personalBaseline")}</span><strong>{t("anomalyTitle")}</strong><p>{t("anomalyIntro")}</p></div><i>{t("softwareObservation")}</i></div>
-    <MonthlySummary data={data} locale={locale} t={t} units={units}/>
-    <OwnershipInsights data={data} locale={locale} t={t} period={period} maxDate={maxDate} customRange={customRange} units={units}/>
-    <SeasonalComparison data={data} locale={locale} t={t} units={units}/>
     <div className="metric-grid insights-metrics"><Metric tone="coral" label={t("unusualObservations")} value={num(activeAnomalies.length,locale,0)} note={t("selectedPeriod")}/><Metric tone="amber" label={t("affectedCategories")} value={num(categoryCount,locale,0)} note={`${Object.keys(result.coverage).length} ${t("categoriesChecked")}`}/><Metric tone="mint" label={t("baselinesReady")} value={`${readyCount}/${Object.keys(result.coverage).length}`} note={t("personalHistoryOnly")}/><Metric tone="cyan" label={t("latestObservation")} value={activeAnomalies[0]?dateText(`${activeAnomalies[0].date}T12:00:00Z`,locale):"—"} note={activeAnomalies.length?t("outsidePersonalPattern"):t("noneInPeriod")}/></div>
     <Panel title={t("baselineCoverage")} subtitle={t("baselineCoverageHelp")}><div className="baseline-coverage">{Object.entries(result.coverage).map(([metric,row])=><span key={metric} className={row.ready?"is-ready":"is-building"}><i/><b>{t(`anomalyMetric_${metric}`)}</b><small>{row.ready?t("baselineReady"):t("baselineBuilding")} · {row.eligible}/{row.minimum+1} {t("observationsLower")}</small></span>)}</div></Panel>
     <Panel title={t("unusualObservations")} subtitle={t("anomalyListHelp")} action={dismissed.size?<button className="restore-observations" type="button" onClick={restore}>{t("showDismissed")}</button>:null}>
       {visible.length?<div className="anomaly-grid">{visible.map((event)=>{const measurement=anomalyMeasurement(event,locale,units),target=anomalyTargets[event.metric],shareCard={kind:t("personalBaseline"),title:t(`anomalyMetric_${event.metric}`),subtitle:t(`anomalyDirection_${event.direction}`),fileName:"personal-insight",metrics:[{label:t("observed"),value:`${measurement.value} ${measurement.unit}`},{label:t("usualForVehicle"),value:`${measurement.baseline} ${measurement.unit}`},{label:t("comparisonStrength"),value:t(`confidence_${event.comparisonStrength}`),note:`${event.comparisonSamples} ${t("previousObservations")}`}],note:t("shareCardAnomalyNote")};return <article key={event.id} className={`anomaly-card strength-${event.comparisonStrength}`}><header><span><i/>{t(`anomalyMetric_${event.metric}`)}{event.group!=="all"?` · ${event.group}`:""}</span><time>{dateText(`${event.date}T12:00:00Z`,locale)}</time></header><strong>{t(`anomalyDirection_${event.direction}`)}</strong><div className="anomaly-values"><span><small>{t("observed")}</small><b>{measurement.value} {measurement.unit}</b></span><span><small>{t("usualForVehicle")}</small><b>{measurement.baseline} {measurement.unit}</b></span></div><p>{t("anomalyComparison")} {event.comparisonSamples} {t("previousObservations")}</p><footer><span className={`confidence confidence-${event.comparisonStrength}`}>{t("comparisonStrength")}: {t(`confidence_${event.comparisonStrength}`)}</span><div className="anomaly-actions"><ShareInsightButton card={shareCard} t={t}/><button type="button" onClick={()=>onOpenDetails(target,event)}>{t("viewDetails")} →</button><button className="observation-ok" type="button" onClick={()=>dismiss(event)}>{t("observationOk")}</button></div></footer></article>;})}</div>:<div className="anomaly-empty"><strong>{readyCount?t("noAnomaliesTitle"):t("baselinesNotReadyTitle")}</strong><p>{dismissed.size?t("allObservationsDismissed"):readyCount?t("noAnomaliesHelp"):t("baselinesNotReadyHelp")}</p></div>}
     </Panel>
     <div className="method-note"><strong>{t("anomalyDisclaimerTitle")}</strong><p>{t("anomalyDisclaimer")}</p></div>
+    <MonthlySummary data={data} locale={locale} t={t} units={units}/>
+    <SeasonalComparison data={data} locale={locale} t={t} units={units}/>
+    <OwnershipInsights data={data} locale={locale} t={t} period={period} maxDate={maxDate} customRange={customRange} units={units}/>
   </>;
 }
 
@@ -1630,6 +1666,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const [pressureUnit, setPressureUnit] = useState(() => readPreference("pressure", ["bar", "psi"], "bar"));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [workspacePanel, setWorkspacePanel] = useState(null);
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1050px)").matches);
   const [journeyQuery, setJourneyQuery] = useState("");
   const [journeyFilter, setJourneyFilter] = useState("all");
@@ -1639,6 +1676,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     journeyQuery, setJourneyQuery, journeyFilter, setJourneyFilter, chargeFilter, setChargeFilter, chargeCategory, setChargeCategory,
   }), [journeyQuery, journeyFilter, chargeFilter, chargeCategory]);
   const lastPages = useRef({ simple: "overview", advanced: "overview" });
+  const advancedReturn = useRef(null);
   useEffect(() => {
     savePreference("view-mode", viewMode);
     onViewModeChanged?.(viewMode);
@@ -1646,8 +1684,8 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   useEffect(() => savePreference("units", measurementSystem), [measurementSystem]);
   useEffect(() => savePreference("pressure", pressureUnit), [pressureUnit]);
   const [expandedNavGroups,setExpandedNavGroups]=useState(()=>new Set());
-  const settingsRef=useRef(null);
-  const settingsPanelRef = useRef(null);
+  const mainRef = useRef(null);
+  const searchReturnFocus = useRef(null);
   const [minDate,maxDate] = useMemo(() => {
     let first = "", last = "";
     for (const rows of [data.daily, data.trips, data.journeys, data.charges, data.battery?.history, data.battery?.parking]) {
@@ -1666,36 +1704,69 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const shared={data,locale,t,period,maxDate,customRange,units};
   const activeNavGroups=viewMode==="simple"?simpleNavGroups:navGroups;
   useEffect(()=>{
-    if(!settingsOpen)return undefined;
-    settingsPanelRef.current?.querySelector("header button")?.focus({ preventScroll: true });
-    const dismiss=(event)=>{if(!settingsRef.current?.contains(event.target)&&!settingsPanelRef.current?.contains(event.target))setSettingsOpen(false);};
-    const escape=(event)=>{if(event.key==="Escape")setSettingsOpen(false);};
-    document.addEventListener("pointerdown",dismiss);
-    document.addEventListener("keydown",escape);
-    return()=>{document.removeEventListener("pointerdown",dismiss);document.removeEventListener("keydown",escape);};
-  },[settingsOpen]);
-  useEffect(()=>{
     const media=window.matchMedia("(max-width: 1050px)"),sync=()=>{setCompactNavigation(media.matches);setSettingsOpen(false);};
     sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);
   },[]);
-  useEffect(()=>{const shortcut=(event)=>{const editing=/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName);if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();setSearchOpen(true);}else if(event.key==="/"&&!editing&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();setSearchOpen(true);}};document.addEventListener("keydown",shortcut);return()=>document.removeEventListener("keydown",shortcut);},[]);
-  const openSection=useCallback((target)=>{setSection(target);setSettingsOpen(false);const group=navGroups.find((candidate)=>candidate.key&&candidate.items.includes(target));if(group)setExpandedNavGroups(new Set([group.key]));requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"auto"}));},[]);
+  const openSearch = useCallback(() => {
+    searchReturnFocus.current = document.activeElement;
+    setSearchOpen(true);
+  }, []);
+  const closeSearch = useCallback((restoreFocus = true) => {
+    setSearchOpen(false);
+    if (restoreFocus) requestAnimationFrame(() => searchReturnFocus.current?.focus({ preventScroll: true }));
+  }, []);
+  useEffect(() => {
+    const shortcut = (event) => {
+      if (settingsOpen || searchOpen || event.defaultPrevented) return;
+      const editing = event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])");
+      const command = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+      const slash = event.key === "/" && !editing && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (!command && !slash) return;
+      event.preventDefault();
+      openSearch();
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [openSearch, searchOpen, settingsOpen]);
+  const openSection = useCallback((target, panel = null) => {
+    setSection(target);
+    setWorkspacePanel(panel);
+    setSettingsOpen(false);
+    const group = navGroups.find((candidate) => candidate.key && candidate.items.includes(target));
+    if (group) setExpandedNavGroups((current) => current.has(group.key) ? current : new Set([...current, group.key]));
+    requestAnimationFrame(() => {
+      mainRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+  }, []);
   const toggleNavGroup=useCallback((key)=>setExpandedNavGroups((current)=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;}),[]);
   const openRecord=useCallback((target,id)=>{
     if(target==="journeys"){setSelectedJourneyId(id);setJourneyFilter("all");setJourneyQuery("");}
     if(target==="charging"){setSelectedChargeId(id);setChargeFilter("all");setChargeCategory("all");}
     openSection(target);
   },[openSection]);
-  const setViewMode = useCallback((mode, target) => {
+  const setViewMode = useCallback((mode, target, panel) => {
     if (mode === viewMode && !target) return;
     lastPages.current[viewMode] = section;
+    let destination = target || pageForMode(section, mode, lastPages.current[mode]);
+    let destinationPanel = panel;
+    if (mode === "simple" && viewMode === "advanced") {
+      advancedReturn.current = simplePages.includes(section) ? null : { page: section, panel: workspacePanel, fallback: destination };
+    } else if (mode === "advanced" && viewMode === "simple") {
+      const previous = advancedReturn.current;
+      if (!target && previous?.fallback === section) {
+        destination = previous.page;
+        destinationPanel = previous.panel;
+      }
+      advancedReturn.current = null;
+    }
     setViewModeState(mode);
-    openSection(target || pageForMode(section, mode, lastPages.current[mode]));
-  }, [openSection, section, viewMode]);
-  const openAdvanced = (target, id) => {
+    openSection(destination, destinationPanel);
+  }, [openSection, section, viewMode, workspacePanel]);
+  const openAdvanced = (target, id, panel) => {
     if (target === "journeys" && id) setSelectedJourneyId(id);
     if (target === "charging" && id) setSelectedChargeId(id);
-    setViewMode("advanced", target);
+    setViewMode("advanced", target, panel);
   };
   const openInsightDetails=useCallback((target,event)=>{
     const date=String(event?.date||"").slice(0,10);
@@ -1708,6 +1779,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     onExportConsolidatedCsv, onReset, persistence, onToggleRememberHistory, onToggleImportReminder,
     onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive,
     onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal }}/>;
+  const renderVehicle = () => <VehicleOverview {...{ data, locale, t }} system={units.system} onOpenBattery={() => openSection("battery")}/>;
   let content;
   if (viewMode === "simple") {
     const state = { ...filters, selectedJourneyId, setSelectedJourneyId, selectedChargeId, setSelectedChargeId };
@@ -1719,7 +1791,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     } : null;
     content = <React.Suspense fallback={<div className="section-empty">{t("loadingEngine")}</div>}>
       <SimpleDashboard {...shared} {...{ section, state, drive, persistence, openAdvanced, tools, onRequestRecordDetails }}
-        openPage={openSection} openSettings={() => setSettingsOpen(true)}
+        openPage={openSection} openRecord={openRecord} openSettings={() => setSettingsOpen(true)} renderVehicle={renderVehicle}
         renderDistance={(daily) => <SimpleDistanceChart {...{ daily, locale, t, units }}/>}
         renderJourney={(journey, showMap) => <JourneyDetailSection selected={journey} trips={data.trips} {...{ locale, t, units, showMap }} mode="simple"/>}
         renderCharge={(charge) => <SimpleTwoLineChart series={sampleTimeline(safe(charge.series), 220)} xKey="elapsedMinutes"
@@ -1730,16 +1802,16 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
         renderBatteryReport={(history, health) => <SimpleBatteryReport {...{ data, history, health, locale, t }} onConfigure={() => openSection("myCar")}/>}/>
     </React.Suspense>;
   }
-  else if(section==="overview")content=<OverviewSection {...shared} openSection={openSection} openRecord={openRecord}/>;
+  else if(section==="overview")content=<OverviewSection {...shared} openSection={openSection} openRecord={openRecord} renderVehicle={renderVehicle}/>;
   else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
-  else if(section==="driving")content=<DrivingSection {...shared} onRequestRecordDetails={onRequestRecordDetails}/>;
-  else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
-  else if(section==="battery")content=<BatterySection {...shared} {...{ onSaveOwnership, onRequestRecordDetails }}/>;
+  else if(section==="driving")content=<DrivingSection {...shared} onRequestRecordDetails={onRequestRecordDetails} panel={workspacePanel || "dynamics"} onPanelChange={setWorkspacePanel}/>;
+  else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters} panel={workspacePanel || "history"} onPanelChange={setWorkspacePanel}/>;
+  else if(section==="battery")content=<BatterySection {...shared} {...{ onSaveOwnership, onRequestRecordDetails }} panel={workspacePanel || "condition"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="tyres")content=<TyresSection {...shared}/>;
   else if(section==="activity")content=<ActivitySection {...shared}/>;
-  else if(section==="trends")content=<TrendsSection {...shared} onSaveOwnership={onSaveOwnership}/>;
+  else if(section==="trends")content=<TrendsSection {...shared} onOpenUpdates={() => openSection("ownership", "xos")}/>;
   else if(section==="insights")content=<InsightsSection {...shared} onOpenDetails={openInsightDetails}/>;
-  else if(section==="ownership")content=<OwnershipCentre {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }}/>;
+  else if(section==="ownership")content=<OwnershipCentre {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }} panel={workspacePanel || "tariffs"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="compare")content=<PeriodComparisonSection data={data} locale={locale} t={t} minDate={minDate} maxDate={maxDate} units={units}/>;
   else if(section==="highlights")content=<LifetimeHighlights data={data} locale={locale} t={t} units={units} onClose={()=>openSection("overview")}/>;
   else if(section==="replay")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("replayLoading")}</strong></div>}><Replay data={data} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/></React.Suspense>;
@@ -1749,28 +1821,27 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   else content=dataTools;
   const filteredSections=["overview","journeys","driving","charging","battery","tyres","activity","trends","insights"];
   const modeSwitch=<div className="view-mode-switch" role="group" aria-label={t("viewMode")}><button type="button" aria-pressed={viewMode==="simple"} className={viewMode==="simple"?"is-active":""} onClick={()=>setViewMode("simple")}><span>{t("simpleMode")}</span><small>{t("simpleModeHelp")}</small></button><button type="button" aria-pressed={viewMode==="advanced"} className={viewMode==="advanced"?"is-active":""} onClick={()=>setViewMode("advanced")}><span>{t("advancedMode")}</span><small>{t("advancedModeHelp")}</small></button></div>;
-  const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={()=>setSearchOpen(true)} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover" ref={settingsRef}><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button></div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
-  const settingsPanel = settingsOpen ? createPortal(
-    <div className="settings-panel" ref={settingsPanelRef} id="dashboard-settings" role="dialog" aria-label={t("settings")}><header><span><strong>{t("settings")}</strong><small>{t("settingsHelp")}</small></span><button type="button" onClick={()=>setSettingsOpen(false)}>{t("close")}</button></header>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>,
-    document.body,
-  ) : null;
-  return <div className={`dashboard-shell cockpit-shell view-${viewMode}`}>
+  const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={openSearch} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} data-tutorial="data" type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover"><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button></div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
+  const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("settings")} closeLabel={t("close")} presentation="sheet">
+    <div className="product-settings"><p>{t("settingsHelp")}</p>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>
+  </Modal>;
+  return <div className={`dashboard-shell cockpit-shell product-theme view-${viewMode}`}>
+    <a className="product-skip" href="#dashboard-workspace" onClick={() => mainRef.current?.focus()}>{t("productSkip")}</a>
     <aside className="dashboard-sidebar">
       <button className="dashboard-brand" type="button" onClick={()=>openSection("overview")} aria-label={`XPENG Analytics — ${t("nav_overview")}${dataCoverage?` — ${dataCoverage}`:""}`}><span className="brand-mark"><img src={`${import.meta.env.BASE_URL}assets/xpeng-analytics-mark-96.png`} alt="" /></span><span className="dashboard-brand-copy"><strong>XPENG</strong><small>Analytics</small>{dataCoverage?<span className="brand-data-range" title={`${t("dataCoverage")}: ${dataCoverage}`}>{dataCoverage}</span>:null}</span></button>
-      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>{if(expanded)toggleNavGroup(group.key);else if(active)setExpandedNavGroups(new Set([group.key]));else openSection(group.items[0]);}}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items">{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} onClick={()=>openSection(item)}><Icon name={simplePageIcon(item)}/><span>{viewMode==="simple"?simplePageTitle(item,t):t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
+      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>toggleNavGroup(group.key)}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items" hidden={!expanded}>{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} onClick={()=>openSection(item)}><Icon name={simplePageIcon(item)}/><span>{viewMode==="simple"?simplePageTitle(item,t):t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
       <div className="sidebar-bottom">{!compactNavigation?utilityActions:null}<a className="sidebar-kofi" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">{t("supportCta")}</a><div className="privacy-mini"><i/><span><strong>{t("localOnly")}</strong><small>{persistence.enabled ? t("savedOnThisDevice") : t("sessionOnly")}</small></span></div><small className="sidebar-version">XPENG Analytics · v{APP_VERSION}</small></div>
     </aside>
-    <main className="dashboard-main">
-      <header className="dashboard-topbar"><div><span className="dashboard-eyebrow">{t("dashboard")}</span><h1>{viewMode==="simple"?simplePageTitle(section,t):t(`section_${section}`)}</h1>{viewMode==="advanced"&&<p>{t(`section_${section}_help`)}</p>}</div><div className="dashboard-topbar-actions">{modeSwitch}<time>{new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</time></div>{compactNavigation?utilityActions:null}</header>
+    <main className="dashboard-main" id="dashboard-workspace" ref={mainRef} tabIndex={-1}>
+      <header className="dashboard-topbar"><div><span className="dashboard-eyebrow">{t("dashboard")}</span><h1>{viewMode==="simple"?simplePageTitle(section,t):t(`section_${section}`)}</h1>{viewMode==="advanced"&&<p>{t(`section_${section}_help`)}</p>}</div><div className="dashboard-topbar-actions">{modeSwitch}</div>{compactNavigation?utilityActions:null}</header>
       {viewMode === "simple" ? <nav className="simple-nav-mobile" aria-label={t("navigation")}>
         {simplePages.map((page) => <button key={page} type="button" aria-current={section === page ? "page" : undefined} onClick={() => openSection(page)}>
           <Icon name={simplePageIcon(page)}/><span>{simplePageTitle(page, t)}</span>
         </button>)}
       </nav> : <label className="mobile-nav"><span>{t("navigation")}</span><select name="dashboard-navigation" value={section} onChange={(event)=>openSection(event.currentTarget.value)}>{activeNavGroups.map((group)=>group.key?<optgroup key={group.key} label={t(`navGroup_${group.key}`)}>{group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>)}</optgroup>:group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>))}</select>{dataCoverage?<small className="mobile-data-range" title={t("dataCoverage")}>{dataCoverage}</small>:null}</label>}
-      {viewMode === "advanced" && compactNavigation && <div className="advanced-mobile-mode">{modeSwitch}</div>}
       {filteredSections.includes(section)?<PeriodBar period={period} setPeriod={setPeriod} customRange={customRange} setCustomRange={setCustomRange} minDate={minDate} maxDate={maxDate} t={t}/>:null}
-      {busy?<div className="dashboard-progress"><div className="dashboard-progress-heading"><strong>{Math.round(progress.percent||0)}%</strong><span>{t(phaseKeys[progress.phase]||"loadingEngine")}{progress.detail?` · ${progress.detail}`:""}</span>{canCancel?<button className="cancel-processing" type="button" onClick={onCancel}>{t("cancelProcessing")}</button>:null}</div>{["drive_backup_save","drive_original_archive","drive_history_refresh"].includes(progress.phase)?<small className="drive-progress-warning">{t("driveLongOperationWarning")}</small>:null}<div><i style={{width:`${Math.max(3,progress.percent||0)}%`}}/></div></div>:null}
-      {error?<div className="dashboard-error">{t(`error_${error}`)}</div>:null}<div className="dashboard-content">{content}</div><footer className="site-footer dashboard-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">Ko-fi</a></footer>
-    </main>{settingsPanel}{searchOpen?<GlobalSearch data={data} locale={locale} t={t} units={units} onClose={()=>setSearchOpen(false)} onSelect={openSearchResult}/>:null}
+      {busy?<div className="dashboard-progress" role="status"><div className="dashboard-progress-heading"><strong>{Math.round(progress.percent||0)}%</strong><span>{t(phaseKeys[progress.phase]||"loadingEngine")}{progress.detail?` · ${progress.detail}`:""}</span>{canCancel?<button className="cancel-processing" type="button" onClick={onCancel}>{t("cancelProcessing")}</button>:null}</div>{["drive_backup_save","drive_original_archive","drive_history_refresh"].includes(progress.phase)?<small className="drive-progress-warning">{t("driveLongOperationWarning")}</small>:null}<div><i style={{width:`${Math.max(3,progress.percent||0)}%`}}/></div></div>:null}
+      {error?<div className="dashboard-error" role="alert">{t(`error_${error}`)}</div>:null}<div className="dashboard-content">{content}</div><footer className="site-footer dashboard-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">Ko-fi</a></footer>
+    </main>{settingsPanel}{searchOpen?<GlobalSearch data={data} locale={locale} t={t} units={units} onClose={closeSearch} onSelect={openSearchResult}/>:null}
   </div>;
 }

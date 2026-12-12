@@ -9,6 +9,7 @@ import { nextReminderAt } from "./persistent-history.js";
 import { chargingCosts, periodRows, simplePeriodModel } from "./simple-dashboard-model.js";
 import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, temperatureUnit, temperatureValue } from "./units.js";
 import { vehicleProfileLabel } from "./vehicle-catalog.js";
+import { Button, StatusNotice } from "./product-design/Primitives.jsx";
 import "./simple-dashboard.css";
 
 const latestFirst = (left, right) => String(right.startedAtUtc || right.date || "").localeCompare(String(left.startedAtUtc || left.date || ""));
@@ -26,7 +27,7 @@ const currencyText = (amount, currency, locale) => currency
   : decimal(amount, locale, 2);
 
 function Action({ children, onClick }) {
-  return <button type="button" className="simple-action" onClick={onClick}>{children}<span aria-hidden="true"> →</span></button>;
+  return <Button variant="quiet" className="simple-action" onClick={onClick}>{children}<span aria-hidden="true"> →</span></Button>;
 }
 
 function Facts({ items }) {
@@ -35,7 +36,7 @@ function Facts({ items }) {
 }
 
 function EmptyState({ children }) {
-  return <p className="simple-empty" role="status">{children}</p>;
+  return <StatusNotice className="simple-empty" role="status">{children}</StatusNotice>;
 }
 
 function Trend({ label, current, previous, locale, t, inverse = false }) {
@@ -65,7 +66,7 @@ function DataStatus({ data, drive, persistence, locale, t, onOpen }) {
   </section>;
 }
 
-function Overview({ model, data, costs, locale, t, units, drive, persistence, openPage, openAdvanced, renderDistance }) {
+function Overview({ model, data, costs, locale, t, units, drive, persistence, openPage, openRecord, openAdvanced, renderDistance, renderVehicle }) {
   const system = units.system;
   const totals = [...costs.totals].map(([currency, value]) => currencyText(value, currency, locale));
   const costNote = costs.priced < model.charges.length && costs.priced
@@ -73,28 +74,44 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
   const observations = useMemo(() => detectPersonalAnomalies(data).anomalies, [data.daily, data.charges, data.battery]);
   const dismissed = readDismissed("insights");
   const observation = observations.find((row) => inDateRange(row.date, model.range) && !dismissed.has(insightObservationId(row)));
+  const canCompare = hasValue(model.consumption) && hasValue(model.previousConsumption) && model.previousConsumption > 0;
+  const delta = canCompare ? (model.consumption / model.previousConsumption - 1) * 100 : null;
+  const reading = delta === null ? t("productHistoryOverview") : Math.abs(delta) < 1
+    ? t("cockpitObservationStable") : `${t(delta > 0 ? "cockpitEfficiencyChanged" : "cockpitEfficiencyImproved")} ${decimal(Math.abs(delta), locale, 1)}%`;
+  const recentJourneys = useMemo(() => {
+    const groups = buildJourneyGroupView(data);
+    const base = records(data.journeys).filter((row) => !records(row.tripIds).some((id) => groups.membership.has(id)));
+    return periodRows([...base, ...groups.groups], model.range).sort(latestFirst).slice(0, 3);
+  }, [data.journeys, data.trips, data.charges, data.journeyGroups, model.range]);
+  const recent = [...recentJourneys.map((row) => ({ row, section: "journeys", id: row.journeyId })),
+    ...model.charges.slice().sort(latestFirst).slice(0, 3).map((row) => ({ row, section: "charging", id: row.chargeId }))]
+    .sort((left, right) => latestFirst(left.row, right.row)).slice(0, 4);
   return <>
-    <div className="simple-lead-grid">
-      <section className="simple-card simple-lead">
-        <h2>{t("v3DistanceQuestion")}</h2>
-        <strong className="simple-big">{measure(model.daily.length ? model.distance : null, distanceUnit(system), locale)}</strong>
-        <Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/>
-        <Action onClick={() => openPage("journeys")}>{t("v3SeeJourneys")}</Action>
+    <section className="simple-observation">
+      <p>{t("productPeriodReading")}</p>
+      <h2>{reading}</h2>
+      {canCompare && <Trend label={t("averageConsumption")} current={model.consumption} previous={model.previousConsumption} locale={locale} t={t}/>}
+      {!canCompare && <p>{t("productNoComparison")}</p>}
+      <Action onClick={() => openPage("journeys")}>{t("v3SeeJourneys")}</Action>
+    </section>
+    <section className="simple-period-summary">
+      <h2>{t("productPeriodSummary")}</h2>
+      <dl className="simple-summary-metrics">
+        <div><dt>{t("distance")}</dt><dd className="simple-big">{measure(model.daily.length ? model.distance : null, distanceUnit(system), locale)}</dd>
+          <dd><Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/></dd></div>
+        <div><dt>{t("averageConsumption")}</dt><dd>{measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale)}</dd></div>
+        <div><dt>{t("chargedEnergy")}</dt><dd>{measure(model.chargedEnergy, "kWh", locale)}</dd></div>
+        <div><dt>{t("estimatedChargingCost")}</dt><dd>{totals.length ? totals.join(" / ") : "—"}</dd>{costNote && <dd className="pd-context">{costNote}</dd>}</div>
+        <div><dt>{t("v3Range")}</dt><dd>{measure(model.estimatedRange == null ? null : distanceValue(model.estimatedRange, system), distanceUnit(system), locale)}</dd><dd className="pd-context">{t("v3FullCharge")}</dd></div>
+      </dl>
+    </section>
+    <div className="simple-insight-grid">
+      <div className="simple-context-stack">
         {renderDistance(model.daily)}
-      </section>
-      <section className="simple-card">
-        <h2>{t("v3EnergyQuestion")}</h2>
-        <Facts items={[
-          [t("averageConsumption"), measure(hasValue(model.consumption) ? consumptionValue(model.consumption, system) : null, consumptionUnit(system), locale)],
-          [t("chargedEnergy"), measure(model.chargedEnergy, "kWh", locale)],
-          [t("estimatedChargingCost"), totals.length ? totals.join(" / ") : "—", costNote],
-          [t("v3Range"), measure(hasValue(model.estimatedRange) ? distanceValue(model.estimatedRange, system) : null, distanceUnit(system), locale), t("v3FullCharge")],
-        ]}/>
-        <Trend label={t("averageConsumption")} current={model.consumption} previous={model.previousConsumption} locale={locale} t={t} inverse/>
-      </section>
-    </div>
-    <div className="simple-lead-grid">
-      <DataStatus {...{ data, drive, persistence, locale, t }} onOpen={() => openPage("myCar")}/>
+        <DataStatus {...{ data, drive, persistence, locale, t }} onOpen={() => openPage("myCar")}/>
+      </div>
+      <div className="simple-context-stack">
+      {renderVehicle?.()}
       <section className="simple-card">
         <h2>{t("v3WorthKnowing")}</h2>
         {model.parkedEnergy != null
@@ -107,7 +124,15 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
         <div className="simple-actions"><Action onClick={() => openPage("battery")}>{t("nav_battery")}</Action>
           <Action onClick={() => openAdvanced("insights")}>{t("nav_insights")}</Action></div>
       </section>
+      </div>
     </div>
+    {recent.length > 0 && <section className="simple-card simple-recent">
+      <h2>{t("cockpitRecentActivity")}</h2>
+      <ul>{recent.map(({ row, section, id }) => <li key={id}><button type="button" onClick={() => openRecord(section, id)}>
+        <span><strong>{row.name || t(section === "journeys" ? "journey" : "chargingSession")}</strong><small>{dateLabel(row.startedAtUtc, locale, true)}</small></span>
+        <b>{section === "journeys" ? measure(distanceValue(row.distanceKm, system), distanceUnit(system), locale) : measure(row.batteryEnergyKwh, "kWh", locale)}</b>
+      </button></li>)}</ul>
+    </section>}
   </>;
 }
 
@@ -232,7 +257,7 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
     <div className="simple-record-grid">
       <HistoryList {...{ rows, selected, t }} idKey="chargeId" title={t("chargingHistory")} empty={t("v3NoCharges")}
         onSelect={setSelectedChargeId} renderRow={(row) => <>
-          <span><strong>{dateLabel(row.startedAtUtc, locale, true)}</strong><small>{row.chargeType || t("dataUnavailable")}</small></span>
+          <span><strong>{dateLabel(row.startedAtUtc, locale, true)}</strong><small className={`charge-type-badge type-${String(row.chargeType || "unknown").toLowerCase()}`}>{row.chargeType || t("dataUnavailable")}</small></span>
           <b>{measure(row.batteryEnergyKwh, "kWh", locale)}</b>
         </>}/>
       {selected && <section className="simple-card simple-record">
@@ -244,10 +269,14 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
           [t("maximumPower"), measure(selected.maxPowerKw, "kW", locale)],
           [t("v3StaysInBattery"), measure(selected.efficiencyPct, "%", locale)],
           [t("v3EstimatedCost"), costLabel],
+          [t("batterySoc"), hasValue(selected.socStartPct) && hasValue(selected.socEndPct)
+            ? `${decimal(selected.socStartPct, locale, 0)}% → ${decimal(selected.socEndPct, locale, 0)}%` : "—"],
         ]}/>
         {typical && <p className="simple-trend">{interpolate(t("v3TypicalCharge"), { value: measure(typical.value, t("minuteShort"), locale, 0), count: typical.count })}</p>}
         {renderCharge(selected)}
         <Action onClick={() => openAdvanced("charging", selected.chargeId)}>{t("v3AdvancedDetails")}</Action>
+        <Action onClick={() => openAdvanced("charging", selected.chargeId, "lab")}>{t("chargingLab")}</Action>
+        <Action onClick={() => openAdvanced("charging", selected.chargeId, "curve")}>{t("personalCurveTitle")}</Action>
       </section>}
     </div>
   </>;
@@ -298,17 +327,18 @@ function Battery({ model, locale, t, units, openAdvanced, renderBatteryReport, r
           [interpolate(t("v3AboveTemp"), { temp: measure(temperatureValue(25, system), temperatureUnit(system), locale) }), measure(high, "%", locale)],
         ]}/>}
       </>}
-      <div className="simple-actions">{renderBatteryReport(battery, health)}<Action onClick={() => openAdvanced("battery")}>{t("v3AdvancedDetails")}</Action></div>
+      <div className="simple-actions">{renderBatteryReport(battery, health)}<Action onClick={() => openAdvanced("battery")}>{t("v3AdvancedDetails")}</Action><Action onClick={() => openAdvanced("battery", null, "range")}>{t("rangeSimulator")}</Action></div>
     </section>
   </>;
 }
 
-function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings, tools }) {
+function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings, tools, renderVehicle }) {
   const profile = vehicleProfileLabel(data.ownership?.vehicleProfile);
   return <>
     <div className="simple-lead-grid">
       <section className="simple-card simple-lead">
-        <h2>{profile || "XPENG"}</h2>
+        {renderVehicle?.()}
+        <h2>{t("productVehicleConfiguration")}</h2>
         {!profile && <p>{t("v3ChooseVehicle")}</p>}
         {tools.vehicle}
         <Action onClick={openSettings}>{t("settings")}</Action>
