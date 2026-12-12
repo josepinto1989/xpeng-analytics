@@ -15,7 +15,7 @@ O destino e o grupo ativo permanecem identificáveis. Uma mudança de modo mant�
 ## Percursos
 
 - **Acompanhar o mês.** Destacar apenas uma leitura sustentada no período, dar a unidade e a data de referência, encaminhar para o resultado ou registo. Sem dados comparáveis, explicar o que falta observar.
-- **Investigar uma viagem.** Manter o resumo e a telemetria do registo selecionado. Mostrar mapa apenas quando existe percurso. O gráfico sincroniza a hora e a posição no parecer de viagem e no mapa.
+- **Investigar uma viagem.** Manter o resumo e a telemetria do registo selecionado. Mostrar mapa apenas quando existe percurso. O gráfico sincroniza a hora da viagem com a posição no mapa.
 - **Investigar um carregamento.** Manter AC/DC, estado da bateria, energia, tempo, eficiência e custo próximos da sessão selecionada. Histórico, curva, comparação e simulador têm pontos de entrada distintos no mesmo espaço ou por ligação contextual.
 - **Interpretar a bateria.** Apresentar estimativa, unidade, cobertura e metodologia. Separar a indicação do carro da estimativa de software. Dar acesso a histórico, exposição, ciclos, simulador de alcance e energia em estacionamento.
 - **Proteger o histórico.** Cobertura, última importação, cópia local e Drive têm estados próprios. Importação incremental, RAW, restauro e exportação conservam o motor e as permissões existentes. As confirmações explicam a operação e o ficheiro afetado.

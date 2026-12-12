@@ -24,9 +24,8 @@ const dictionary = {
     extra: "Como esta leitura foi calculada", explanation: "Média ponderada pela distância das viagens no período selecionado.",
     overview: "A viagem de 10 de dezembro teve 48,6 km. O percurso e a análise técnica podem ser consultados no seu detalhe.",
     empty: "Ainda não há uma viagem selecionada.", error: "Data inválida", recovery: "Escolhe uma data no formato dia, mês e ano.",
-    loading: "A ler o histórico", task: "Importar dados", cancel: "Cancelar", close: "Fechar", sheet: "Abrir detalhe",
+    loading: "A ler o histórico", close: "Fechar", sheet: "Abrir detalhe",
     modal: "Termina a consulta para voltar ao controlo que a abriu.", filters: "Indicadores do período",
-    period: "Período", day: "Data", ac: "Energia AC", dc: "Energia DC", sum: "Energia no período",
     chart: "Curva de carregamento", measured: "Sessão observada", comparison: "Sessão de comparação",
     chartDescription: "Potência em kW por nível da bateria. A linha tracejada corresponde à sessão de comparação.",
     chartValues: "Valores da curva", invalid: "Mostrar estado de erro", working: "Mostrar estado de carregamento",
@@ -41,9 +40,8 @@ const dictionary = {
     extra: "How this figure was calculated", explanation: "Weighted average based on the distance of each journey in the selected period.",
     overview: "The journey on 10 December was 48.6 km. Its details include the route and technical analysis.",
     empty: "Select a journey to see its details.", error: "Invalid date", recovery: "Choose a date in day, month, year format.",
-    loading: "Reading history", task: "Import data", cancel: "Cancel", close: "Close", sheet: "Open details",
+    loading: "Reading history", close: "Close", sheet: "Open details",
     modal: "Close the details to return to the control that opened them.", filters: "Period metrics",
-    period: "Period", day: "Date", ac: "AC energy", dc: "DC energy", sum: "Energy in the period",
     chart: "Charging curve", measured: "Observed session", comparison: "Comparison session",
     chartDescription: "Power in kW by battery level. The dashed line marks the comparison session.",
     chartValues: "Curve values", invalid: "Show error state", working: "Show loading state",
@@ -84,7 +82,7 @@ function Gallery() {
         <Surface aria-labelledby="gallery-controls">
           <h2 id="gallery-controls">{t.controls}</h2>
           <label className="gallery-field" htmlFor="gallery-date">{t.search}</label>
-          <input id="gallery-date" className="pd-input" aria-invalid={invalid} aria-describedby={invalid ? "gallery-error" : "gallery-date-help"} placeholder={t.dateExample} />
+          <input id="gallery-date" className="pd-input" aria-invalid={invalid} aria-describedby={invalid ? "gallery-error" : "gallery-date-help"} />
           {invalid ? <StatusNotice id="gallery-error" tone="danger" title={t.error} role="alert">{t.recovery}</StatusNotice>
             : <p id="gallery-date-help" className="pd-context">{t.dateExample}</p>}
           <div className="gallery-actions">
@@ -108,7 +106,8 @@ function Gallery() {
                 <CartesianGrid vertical={false} stroke="var(--pd-border)" />
                 <XAxis dataKey="charge" stroke="var(--pd-muted)" />
                 <YAxis unit=" kW" stroke="var(--pd-muted)" />
-                <Tooltip contentStyle={{ background: "var(--pd-surface)", color: "var(--pd-ink)", borderColor: "var(--pd-border)" }} />
+                <Tooltip contentStyle={{ background: "var(--pd-surface)", color: "var(--pd-ink)", borderColor: "var(--pd-border-visible)", borderRadius: "var(--pd-radius-sm)" }}
+                  labelStyle={{ color: "var(--pd-ink)" }} itemStyle={{ color: "var(--pd-ink)" }} />
                 <Line type="linear" dataKey="measured" name={t.measured} stroke="var(--pd-series-primary)" strokeWidth={2} isAnimationActive={false} />
                 <Line type="linear" dataKey="comparison" name={t.comparison} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" isAnimationActive={false} />
               </LineChart>

@@ -79,3 +79,6 @@ body { margin: 0; }
 .gallery-actions + .pd-status { margin-block-end: var(--pd-space-4); }
 .gallery-series { grid-column: 1 / -1; }
 .gallery-chart { min-width: 0; height: clamp(12rem, 23vw, 17rem); }
+@media (max-width: 680px) {
+  .gallery-grid { grid-template-columns: minmax(0, 1fr); }
+}

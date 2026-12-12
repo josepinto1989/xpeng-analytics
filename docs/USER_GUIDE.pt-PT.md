@@ -7,6 +7,17 @@ dentro do teu browser. Não existe conta da aplicação nem servidor para os dad
 do veículo. Os ficheiros são processados no teu computador e permanecem apenas
 no separador atual.
 
+## Navegar na beta 3.0
+
+Abre o [site beta](https://josepinto1989.github.io/xpeng-analytics-staging/),
+importa o histórico e escolhe **Simples** ou **Avançado** no topo. Os dois
+modos usam o mesmo histórico e mantêm o período selecionado quando alternas.
+
+- **Simples** reúne Visão geral, Viagens, Carregamentos, Bateria e O meu carro. O cartão do veículo mostra a data de cada leitura disponível. Escolhe **Ver mapa** numa viagem com GPS associado.
+- **Avançado** agrupa as análises em Análises do período, Condução, Energia, Veículo e Ferramentas. Abre **Energia → Carregamentos** para o Laboratório, a curva pessoal e o simulador. Em **Energia → Bateria**, consulta a capacidade, a autonomia e o consumo em estacionamento.
+- Abre **Ferramentas → Dados** em Avançado ou **O meu carro → Importação e cópias de segurança** em Simples para adicionar ficheiros, gerir cópias ou exportar `.xpeng`. **Os meus gráficos**, **Relatório** e **Qualidade** estão em **Ferramentas** no modo Avançado.
+- Usa **Definições** para escolher tema, idioma e unidades. O [guia de validação](design/CANDIDATE_VALIDATION.md) inclui um percurso para experimentar as vistas.
+
 ## 1. Antes de começar
 
 Precisas de:

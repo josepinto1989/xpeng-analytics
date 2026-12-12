@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0-beta.21 — Staging validation candidate
+
+- The vehicle card uses the latest valid observation for each reading, using trip and battery samples alongside charging sessions.
+- Improved light-theme form control contrast and refined the local component gallery on small screens.
+- Expanded browser checks and documented how to find the main tools in both modes.
+
 ## 3.0.0-beta.20 — Product redesign candidate
 
 - Reworked Simple Overview, with a period observation, a combined distance and energy chart, and links to recent journeys and charges.

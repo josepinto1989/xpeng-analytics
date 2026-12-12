@@ -51,6 +51,17 @@ async function load(page, path, mode, files = sevenDays, returning = false) {
   await page.locator(".tutorial-layer").waitFor({ state: "hidden" });
 }
 
+async function checkLandingState(page) {
+  await page.addInitScript(() => localStorage.setItem("xpeng-analytics-tutorial-v1", "complete"));
+  await page.goto(url);
+  const fileInput = page.locator("#xpeng-files");
+  await page.waitForFunction(() => document.querySelector("#xpeng-files")?.disabled === false);
+  await page.getByText("Choose files", { exact: true }).waitFor();
+  await fileInput.setInputFiles({ name: "invalid-synthetic.zip", mimeType: "application/zip", buffer: Buffer.from("invalid archive") });
+  await page.getByRole("alert").filter({ hasText: "This file is not a valid ZIP archive." }).waitFor();
+  await page.waitForFunction(() => document.querySelector("#xpeng-files")?.disabled === false);
+}
+
 async function check(browser, name, mobile = false) {
   const context = await browser.newContext(mobile && name !== "firefox" ? devices["Pixel 7"] : {
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
@@ -65,8 +76,15 @@ async function check(browser, name, mobile = false) {
     external.add(new URL(requestUrl).origin);
     return route.abort();
   });
-  await load(page, "/", null);
+  const checkRecovery = name === "chrome" && !mobile;
+  if (checkRecovery) await checkLandingState(page);
+  await load(page, "/", checkRecovery ? "simple" : null, sevenDays, checkRecovery);
   await page.locator(".simple-experience").waitFor();
+  if (!mobile) {
+    await page.keyboard.press("Tab");
+    await page.getByRole("link", { name: "Skip to content", exact: true }).press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "dashboard-workspace");
+  }
   assert.match(await textOf(page, ".simple-big"), /km/);
   await page.getByRole("group", { name: "Distance by day" }).locator(".recharts-bar-rectangle").first().waitFor({ state: "attached" });
   assert.equal(await page.locator(mobile ? ".simple-nav-mobile button" : ".dashboard-sidebar nav button").count(), 5);
@@ -272,6 +290,9 @@ async function check(browser, name, mobile = false) {
   await settings.getByRole("combobox").nth(1).selectOption("imperial");
   await settings.getByRole("button", { name: /Tema escuro|Escuro/i }).click();
   await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "hidden" });
+  assert.ok(await page.locator(".simple-experience").getByRole("button", { name: "Definições", exact: true })
+    .evaluate((element) => document.activeElement === element));
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   assert.match(await textOf(page, ".dashboard-topbar h1"), /O meu carro/);
   if (name === "chrome" && mobile) await page.screenshot({ path: resolve(output, "simple-my-car-dark-mobile.png"), animations: "disabled" });
@@ -325,6 +346,24 @@ async function check(browser, name, mobile = false) {
     await page.getByRole("button", { name: "Ver mapa", exact: true }).click();
     await page.locator(".leaflet-container").waitFor();
     await page.locator(".route-elevation").waitFor();
+    const journeyChart = page.locator(".simple-mini-chart .recharts-wrapper");
+    const chart = await journeyChart.boundingBox();
+    assert.ok(chart, "Journey chart is visible");
+    const canvas = page.locator(".leaflet-overlay-pane canvas");
+    const elevationCursor = page.locator(".route-elevation .recharts-reference-line-line");
+    const mapSurface = () => canvas.evaluate((element) => element.toDataURL());
+    const initialMap = await mapSurface();
+    await journeyChart.hover({ position: { x: chart.width * .4, y: chart.height * .45 } });
+    await elevationCursor.waitFor({ state: "attached" });
+    const firstElevation = await elevationCursor.getAttribute("x1");
+    await page.waitForFunction((previous) => document.querySelector(".leaflet-overlay-pane canvas")?.toDataURL() !== previous, initialMap);
+    const firstMap = await mapSurface();
+    await journeyChart.hover({ position: { x: chart.width * .6, y: chart.height * .45 } });
+    await page.waitForFunction((previous) => {
+      const current = document.querySelector(".route-elevation .recharts-reference-line-line")?.getAttribute("x1");
+      return current && current !== previous;
+    }, firstElevation);
+    await page.waitForFunction((previous) => document.querySelector(".leaflet-overlay-pane canvas")?.toDataURL() !== previous, firstMap);
     assert.deepEqual([...external], ["https://tile.openstreetmap.org"]);
     assert.deepEqual(errors, []);
   }
@@ -382,6 +421,34 @@ async function compareAdvanced(browser) {
           assert.equal(await button.getAttribute("aria-current"), "page", destination);
           await page.locator(".dashboard-content > *").first().waitFor();
           if (destination === "Highlights") await page.locator(".highlights-close").click();
+          if (destination === "Replay") {
+            await page.getByRole("button", { name: /Start/ }).click();
+            await page.locator(".replay-experience").waitFor();
+            const pause = page.getByRole("button", { name: "Pause", exact: true });
+            if (await pause.isVisible()) await pause.click();
+            await page.getByRole("button", { name: "10×", exact: true }).click();
+            await page.getByRole("button", { name: "Play", exact: true }).click();
+            await pause.click();
+            await page.getByRole("slider", { name: "Replay timeline" }).press("ArrowRight");
+            await page.getByRole("button", { name: "Back to journeys", exact: true }).click();
+          }
+          if (destination === "My charts") {
+            await page.getByRole("button", { name: "Create the first chart", exact: true }).click();
+            await page.getByLabel("Data group").selectOption("daily");
+            await page.getByLabel("Title", { exact: true }).fill("Synthetic design validation");
+            await page.getByRole("button", { name: "Save chart", exact: true }).click();
+            const chart = page.locator(".my-chart-card").filter({ has: page.getByRole("heading", { name: "Synthetic design validation", exact: true }) });
+            await chart.getByRole("button", { name: "Edit", exact: true }).click();
+            await page.getByLabel("Title", { exact: true }).fill("Edited synthetic design validation");
+            await page.getByRole("button", { name: "Save changes", exact: true }).click();
+            await page.getByRole("heading", { name: "Edited synthetic design validation", exact: true }).waitFor();
+          }
+          if (destination === "Report") {
+            const event = page.waitForEvent("download");
+            await page.getByRole("button", { name: /Export report as PDF/ }).click();
+            const pdf = await event;
+            assert.equal((await readFile(await pdf.path())).subarray(0, 5).toString(), "%PDF-");
+          }
         }
       }
       await nav.getByRole("button", { name: "Report", exact: true }).click();

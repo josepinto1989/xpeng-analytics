@@ -27,11 +27,11 @@
 - Cenário sintético de 20% a 80%. Curva DC com limite de 150 kW, 25 min. Curva AC com limite de 11 kW, 292 min. Potência fixa AC de 11 kW, 281 min. À potência fixa de 11 kW, 51,6 kWh da rede correspondem a cerca de 281 min.
 - As capturas principais e mobile usam o mesmo período de 30 dias. Os temas alternativos e os três detalhes estão ligados no [índice](README.md).
 
-## Limites e próximos passos
+## Limites identificados no estudo
 
 - O percurso do estudo é um esquema sintético. O laboratório funciona em loopback, sem dependências de rede e sem importação, cópias Drive, autenticação ou exportações reais. A matriz cobre essas operações para a futura migração.
 - A verificação responsiva usou dimensões emuladas e um navegador integrado. A revisão de contraste, leitor de ecrã, Firefox/Safari e aparelhos reais, mais medições em histórico longo, permanece como critério de implementação.
-- Depois da escolha visual, confirmar a hierarquia dos dois modos, abrir a primeira fatia do plano e repetir os testes de equivalência do histórico antes de qualquer publicação.
+- Depois da escolha visual, ficaram definidos o plano de migração e a repetição dos testes de equivalência. A execução está registada abaixo.
 
 ## Implementação aprovada
 
@@ -46,10 +46,11 @@ O estudo foi fechado em `132a3c9`. O proprietário aprovou B para Simples, C par
 | 5 · Veículo | Componente de leituras datadas reutilizado nos dois modos. A imagem é o SUV ilustrativo já incluído. A autonomia indicada mantém o rótulo próprio. |
 | 6 · Paridade | 12 verificações iguais antes/depois com histórico sintético e pessoal. Suite web, fase A, Python, build e auditoria de dependências executados. |
 | 7 · Refinamento | Comparação renderizada com dados sintéticos. Ajustes ao destaque quando falta comparação e à hierarquia de telemetria/custos. A matriz mantém a cobertura restante por módulo. |
-| 8 · Candidato | Versão beta.20, changelog, roadmap, guia e matriz atualizados. A aprovação oficial continua separada desta fase. |
+| 8 · Candidato | Beta.20 no site de staging, commit `d72a2c1`. Quality e GitHub Pages concluídos com sucesso. A aplicação oficial depende de autorização expressa. |
+| 9 · Revisão final | Beta.21 corrige a origem temporal das leituras no cartão do veículo, melhora o contraste dos controlos claros e atualiza os guias EN/PT. |
 
-O Design System está no commit `287c042` e a migração de interface em `89ef588`. Os testes de browser passaram em Chrome, Edge e Firefox com desktop e largura móvel emulados. A ronda adicional de Chrome verificou 70 combinações, percorreu os grupos avançados e confirmou a reabertura do Relatório ao regressar a Avançado. As medições de heap e os limites de cobertura por funcionalidade constam do guia e da matriz.
+O Design System está no commit `287c042` e a migração de interface em `89ef588`. Os testes da beta.21 passaram em Chrome, Edge e Firefox com desktop e largura móvel emulados. A ronda adicional de Chrome verificou 70 combinações, recuperou de um ZIP inválido, validou a sincronização do gráfico com o mapa e a elevação, percorreu o Replay a 10×, editou um gráfico pessoal e descarregou o Relatório. As medições de heap e os limites de cobertura por funcionalidade constam do guia e da matriz.
 
 ### Continuidade
 
-Abrir `pnpm --dir web dev --port 4198` para a aplicação e `node design-lab/serve.mjs` para o estudo. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).
+Abrir `pnpm --dir web dev --port 4174` para a aplicação e galeria e `node design-lab/serve.mjs` para o estudo. A pré-visualização da build beta usa 4198. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. O próximo passo é a validação manual do candidato no staging, seguindo as lacunas assinaladas na matriz. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).

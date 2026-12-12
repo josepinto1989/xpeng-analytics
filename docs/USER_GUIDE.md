@@ -6,6 +6,17 @@ XPENG Analytics turns an XPENG Data Act export into a private dashboard inside
 your browser. There is no application account or vehicle-data server. Your
 files are processed on your computer and remain in the current browser tab.
 
+## Finding your way around the 3.0 Beta
+
+Open the [Beta site](https://josepinto1989.github.io/xpeng-analytics-staging/),
+import your history and use **Simple** or **Advanced** at the top. Both use
+the same history and keep the selected date range when you switch.
+
+- **Simple** gives you Overview, Journeys, Charging, Battery and My Car. The vehicle card dates each available reading. Select **View map** in a journey with a GPS match.
+- **Advanced** groups the full analysis into Period insights, Driving, Energy, Vehicle and Tools. Open **Energy → Charging** for Charging Lab, the personal curve and its simulator. Open **Energy → Battery** for capacity, range and parked-energy analysis.
+- Open **Tools → Data** in Advanced or **My Car → Imports and backups** in Simple to add files, manage backups or export a `.xpeng` history. Find **My charts**, **Report** and **Quality** under **Tools** in Advanced.
+- Use **Settings** for theme, language and units. See the [Beta checklist](design/CANDIDATE_VALIDATION.md) for a step-by-step tour.
+
 ## 1. Before you start
 
 You need:

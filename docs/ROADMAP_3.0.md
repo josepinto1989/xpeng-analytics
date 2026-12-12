@@ -13,6 +13,9 @@ progress](design/PROGRESS.md) and [preservation matrix](design/FEATURE_PRESERVAT
 The matrix records which workflows have browser evidence and where manual
 acceptance or additional coverage is needed.
 
+Beta 21 follows the design candidate with newer vehicle readings and higher
+light-theme control contrast. Start with the [staging acceptance checklist](design/CANDIDATE_VALIDATION.md).
+
 ## A. Simple and Advanced
 
 Beta 10 incorporated feedback on compact charts, parked battery use,

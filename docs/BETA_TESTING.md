@@ -3,6 +3,15 @@
 The Beta website is a public development channel for testing features before
 they reach the stable XPENG Analytics website.
 
+## Current candidate — 3.0.0-beta.21
+
+Open the [Beta website](https://josepinto1989.github.io/xpeng-analytics-staging/) and
+import your XPENG ZIP or `.xpeng` history. Use the **Simple** and **Advanced**
+switch to compare the two layouts with the same data. The [validation guide](design/CANDIDATE_VALIDATION.md)
+has test steps, browser coverage and links to screenshots made with synthetic data.
+
+The earlier Beta notes below record how the interface evolved.
+
 ## XPENG Analytics 3.0 Beta — Driver Cockpit
 
 This Beta tests a new Driver Cockpit visual system. It uses the same local

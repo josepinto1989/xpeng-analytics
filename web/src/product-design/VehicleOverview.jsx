@@ -1,31 +1,14 @@
 import React, { useMemo } from "react";
-import { hasValue } from "../dashboard-metrics.js";
 import { distanceUnit, distanceValue } from "../units.js";
 import { resolvedVehicleProfile } from "../vehicle-catalog.js";
 import { Button, Metric } from "./Primitives.jsx";
-
-function useLatestVehicleReadings(journeys, charges) {
-  return useMemo(() => {
-    const readings = { soc: null, range: null, odometer: null };
-    for (const [rows, fields] of [
-      [journeys, { soc: "socEndPct", range: "rangeEndKm" }],
-      [charges, { soc: "socEndPct", range: "rangeEndKm", odometer: "odometerKm" }],
-    ]) {
-      for (const row of rows ?? []) {
-        const date = row.endedAtUtc || row.startedAtUtc || row.date;
-        if (!date) continue;
-        for (const [kind, field] of Object.entries(fields)) {
-          if (hasValue(row[field]) && (!readings[kind] || date > readings[kind].date)) readings[kind] = { date, value: Number(row[field]) };
-        }
-      }
-    }
-    return readings;
-  }, [journeys, charges]);
-}
+import { latestVehicleReadings } from "./vehicle-readings.js";
 
 export default function VehicleOverview({ data, locale, system, t, onOpenBattery }) {
   const profile = resolvedVehicleProfile(data.ownership?.vehicleProfile);
-  const readings = useLatestVehicleReadings(data.journeys, data.charges);
+  const { trips, charges } = data;
+  const rangeSamples = data.battery?.rangeSamples;
+  const readings = useMemo(() => latestVehicleReadings(trips, charges, rangeSamples), [trips, charges, rangeSamples]);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
   const displayDate = (reading) => {

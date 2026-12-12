@@ -6,7 +6,7 @@
   --pd-ink: #172a25;
   --pd-muted: #52635d;
   --pd-border: #d6e0db;
-  --pd-border-visible: #81958c;
+  --pd-border-visible: #74867e;
   --pd-accent: #0c664e;
   --pd-accent-ink: #fff;
   --pd-accent-soft: #e2f0e9;
@@ -25,7 +25,6 @@
   --pd-vehicle-bg: #192b33;
   --pd-vehicle-ink: #f3f8fa;
   --pd-vehicle-muted: #b6cbd3;
-  --pd-serif: Georgia, Cambria, serif;
   --pd-font: system-ui, "Segoe UI", sans-serif;
   --pd-text-sm: .875rem;
   --pd-text-base: 1rem;
@@ -152,15 +151,6 @@
 .pd-tab-list { display: flex; flex-wrap: wrap; gap: var(--pd-space-1); }
 .pd-tab-panel { margin-block-start: var(--pd-space-3); }
 .pd-tab-panel:focus-visible { outline: 3px solid var(--pd-focus); outline-offset: 3px; }
-.pd-tooltip {
-  max-width: 24rem;
-  padding: var(--pd-space-2) var(--pd-space-3);
-  border: 1px solid var(--pd-border-visible);
-  border-radius: var(--pd-radius-sm);
-  background: var(--pd-surface);
-  color: var(--pd-ink);
-  font-size: var(--pd-text-sm);
-}
 
 .pd-metric {
   min-width: 0;
