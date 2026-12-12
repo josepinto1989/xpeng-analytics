@@ -27,9 +27,23 @@ export function StatusNotice({ tone = "neutral", title, children, className, ...
   </div>;
 }
 
-export function Disclosure({ label, className, children, ...props }) {
+export function DisclosureHeading({ as: Element = "button", label, subtitle, badge, heading: Heading, className, ...props }) {
+  const labelId = useId();
+  const subtitleId = useId();
+  const toggle = <Element {...props} className={classNames("pd-disclosure-heading", className)}
+    {...(Element === "button" && { type: "button", "aria-labelledby": labelId, "aria-describedby": subtitle ? subtitleId : undefined })}>
+    <span className="pd-disclosure-copy"><span id={labelId}>{label}</span>
+      {subtitle && <span id={subtitleId} className="pd-disclosure-subtitle">{subtitle}</span>}
+    </span>
+    {badge && <span className="pd-disclosure-badge">{badge}</span>}
+    <span className="pd-disclosure-chevron" aria-hidden="true"/>
+  </Element>;
+  return Heading ? <Heading className="pd-disclosure-title" aria-labelledby={labelId}>{toggle}</Heading> : toggle;
+}
+
+export function Disclosure({ label, subtitle, className, children, ...props }) {
   return <details {...props} className={classNames("pd-disclosure", className)}>
-    <summary>{label}</summary>
+    <DisclosureHeading as="summary" {...{ label, subtitle }}/>
     <div className="pd-disclosure-body">{children}</div>
   </details>;
 }
@@ -70,19 +84,36 @@ export function Tabs({ label, items, selected, onSelect, preserve = false }) {
   </>;
 }
 
-export function Modal({ open, onClose, title, closeLabel, presentation, children, id: dialogId }) {
+export function Modal({ open, onClose, title, subtitle, closeLabel, presentation, className, headerActions, children, id: dialogId, closeOnBackdrop = false }) {
   const ref = useRef(null);
+  const backdropPointer = useRef(null);
   const id = useId();
+  const subtitleId = useId();
   useEffect(() => {
     const dialog = ref.current;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
-  return <dialog ref={ref} id={dialogId} className="pd-dialog" data-presentation={presentation} aria-labelledby={id}
+  const hitsBackdrop = (event) => {
+    if (event.target !== event.currentTarget) return false;
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  };
+  return <dialog ref={ref} id={dialogId} className={classNames("pd-dialog", className)} data-presentation={presentation}
+    aria-labelledby={id} aria-describedby={subtitle ? subtitleId : undefined}
+    onPointerDown={(event) => {
+      backdropPointer.current = closeOnBackdrop && event.button === 0 && hitsBackdrop(event) ? event.pointerId : null;
+    }}
+    onPointerUp={(event) => {
+      const dismiss = backdropPointer.current === event.pointerId && hitsBackdrop(event);
+      backdropPointer.current = null;
+      if (dismiss) ref.current.close();
+    }}
+    onPointerCancel={() => { backdropPointer.current = null; }}
     onClose={() => { if (open) onClose(); }}>
     <header>
-      <h2 id={id}>{title}</h2>
-      <Button variant="quiet" onClick={onClose}>{closeLabel}</Button>
+      <div><h2 id={id}>{title}</h2>{subtitle && <p id={subtitleId}>{subtitle}</p>}</div>
+      <div className="pd-dialog-actions">{headerActions}<Button variant="quiet" className="pd-dialog-close" autoFocus onClick={() => ref.current.close()}>{closeLabel}</Button></div>
     </header>
     {children}
   </dialog>;

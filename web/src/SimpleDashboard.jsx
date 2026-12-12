@@ -9,7 +9,7 @@ import { nextReminderAt } from "./persistent-history.js";
 import { chargingCosts, periodRows, simplePeriodModel } from "./simple-dashboard-model.js";
 import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, temperatureUnit, temperatureValue } from "./units.js";
 import { vehicleProfileLabel } from "./vehicle-catalog.js";
-import { Button, StatusNotice } from "./product-design/Primitives.jsx";
+import { Button, Disclosure, StatusNotice } from "./product-design/Primitives.jsx";
 import { BatteryCapacityComparison } from "./product-design/VehicleBattery.jsx";
 import "./simple-dashboard.css";
 
@@ -350,15 +350,15 @@ function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings
       </section>
       <DataStatus {...{ data, drive, persistence, locale, t }}/>
     </div>
-    <details className="simple-card simple-fold" open><summary>{t("v3ImportAndBackup")}</summary>{tools.data}
+    <Disclosure className="simple-card simple-fold" label={t("v3ImportAndBackup")} open>{tools.data}
       <Action onClick={() => openAdvanced("data")}>{t("v3FullDataTools")}</Action>
-    </details>
-    <details className="simple-card simple-fold"><summary>{t("reminders")}</summary>{tools.reminders}</details>
-    <details className="simple-card simple-fold"><summary>{t("tariffProfiles")}</summary>{tools.tariffs}</details>
+    </Disclosure>
+    <Disclosure className="simple-card simple-fold" label={t("reminders")}>{tools.reminders}</Disclosure>
+    <Disclosure className="simple-card simple-fold" label={t("tariffProfiles")}>{tools.tariffs}</Disclosure>
     <section className="simple-card">
       <h2>{t("v3Explore")}</h2>
       <div className="simple-actions">{["highlights", "replay", "report", "mycharts"].map((page) =>
-        <Action key={page} onClick={() => openAdvanced(page)}>{t(`nav_${page}`)}</Action>)}</div>
+        <Action key={page} onClick={(event) => openAdvanced(page, null, null, event.currentTarget)}>{t(`nav_${page}`)}</Action>)}</div>
     </section>
   </>;
 }

@@ -40,7 +40,7 @@ import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRan
 import { pageForMode, readPreference, savePreference, simplePages } from "./dashboard-preferences.js";
 import VehicleOverview from "./product-design/VehicleOverview.jsx";
 import { BatteryCapacityComparison, VehicleProfileEditor } from "./product-design/VehicleBattery.jsx";
-import { Button, Modal, Tabs } from "./product-design/Primitives.jsx";
+import { Button, Disclosure, DisclosureHeading, Modal, Tabs } from "./product-design/Primitives.jsx";
 import { simpleDistanceSeries } from "./simple-dashboard-model.js";
 
 const Replay = React.lazy(() => import("./Replay.jsx"));
@@ -216,10 +216,23 @@ function Metric({ label, value, unit, note, tone = "", onActivate = null, ariaLa
   };
   return <article className={`dash-metric ${tone ? `tone-${tone}` : ""} ${onActivate ? "is-secret-trigger" : ""}`} onClick={onActivate || undefined} onKeyDown={activateFromKeyboard} role={onActivate ? "button" : undefined} tabIndex={onActivate ? 0 : undefined} aria-label={ariaLabel || undefined}><span>{label}</span><strong>{value}{unit ? <small>{unit}</small> : null}</strong>{note ? <em>{note}</em> : null}</article>;
 }
-function Panel({ title, subtitle, action, children, collapsible = false, defaultCollapsed = false, scrollHeight = null, t = null }) {
-  const [collapsed,setCollapsed]=useState(defaultCollapsed);
-  const content=scrollHeight?<div className="dash-panel-scroll" style={{"--panel-scroll-height":typeof scrollHeight==="number"?`${scrollHeight}px`:scrollHeight}}>{children}</div>:children;
-  return <section className={`dash-panel ${collapsible?"is-collapsible":""} ${collapsed?"is-collapsed":""}`}><header><div><h2>{title}</h2>{subtitle ? <p>{subtitle}</p> : null}</div>{action||collapsible?<div className="dash-panel-actions">{action}{collapsible?<button className="panel-collapse-button" type="button" aria-expanded={!collapsed} aria-label={t?.(collapsed?"expandSection":"collapseSection")||`${collapsed?"Expand":"Collapse"} ${title}`} onClick={()=>setCollapsed((value)=>!value)}><span>{t?.(collapsed?"expandSection":"collapseSection")|| (collapsed?"Expand":"Collapse")}</span><b aria-hidden="true">⌃</b></button>:null}</div>:null}</header>{collapsed?null:content}</section>;
+function Panel({ title, subtitle, action, badge, className = "", children, collapsible = false, defaultCollapsed = false, scrollHeight = null }) {
+  const [expanded, setExpanded] = useState(!defaultCollapsed);
+  const contentId = useId();
+  const classes = className ? `dash-panel ${className}` : "dash-panel";
+  const content = scrollHeight ? <div className="dash-panel-scroll" style={{ "--panel-scroll-height": typeof scrollHeight === "number" ? `${scrollHeight}px` : scrollHeight }}>{children}</div> : children;
+  if (!collapsible) return <section className={classes}><header>
+    <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+    {action && <div className="dash-panel-actions">{action}</div>}
+  </header>{content}</section>;
+  return <section className={`${classes} is-collapsible${expanded ? "" : " is-collapsed"}`}>
+    <header>
+      <DisclosureHeading heading="h2" label={title} subtitle={subtitle} badge={badge} aria-expanded={expanded} aria-controls={contentId}
+        onClick={() => setExpanded((current) => !current)}/>
+      {action && <div className="dash-panel-actions">{action}</div>}
+    </header>
+    <div id={contentId} hidden={!expanded}>{expanded && content}</div>
+  </section>;
 }
 
 function ShareInsightButton({card,t}){
@@ -431,10 +444,10 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
       </aside></div>
     </div>
     <Panel title={t("cockpitRecentActivity")} subtitle={t("cockpitRecentActivityHelp")}><div className="cockpit-timeline">{events.map((event)=><button type="button" key={`${event.kind}-${event.id}`} onClick={()=>openRecord(event.kind==="journey"?"journeys":"charging",event.id)}><i className={event.kind}/><span><strong>{dateText(event.date,locale)}</strong><small>{event.kind==="journey"?t("journey"):t("chargingSession")}</small></span><b>{event.kind==="journey"?`${num(distanceValue(event.row.distanceKm,units.system),locale)} ${displayDistanceUnit}`:`+${num(event.row.batteryEnergyKwh,locale)} kWh`}</b><small>{event.kind==="journey"?`${num(consumptionValue(event.row.consumptionKwh100,units.system),locale)} ${displayConsumptionUnit}`:`${num(event.row.socStartPct,locale,0)} → ${num(event.row.socEndPct,locale,0)}%`}</small></button>)}</div></Panel>
-    <details className="cockpit-details"><summary>{t("cockpitExploreDetails")}</summary>
+    <Disclosure className="cockpit-details" label={t("cockpitExploreDetails")}>
     <div className="metric-grid overview-metrics"><Metric tone="mint" label={t("distance")} value={num(distanceValue(distance,units.system), locale)} unit={` ${displayDistanceUnit}`} note={`${journeys.length} ${t("journeysLower")}`} /><Metric tone="cyan" label={t("averageConsumption")} value={num(consumptionValue(consumption,units.system), locale)} unit={` ${displayConsumptionUnit}`} note={`${num(sum(daily, "regeneratedKwh"), locale)} kWh ${t("regeneratedLower")}`} /><Metric tone="violet" label={t("drivingTime")} value={num(sum(daily, "drivingHours"), locale)} unit={` ${t("hourShort")}`} note={`${trips.length} ${t("tripsLower")}`} /><Metric tone="amber" label={t("chargedEnergy")} value={num(battery, locale)} unit=" kWh" note={`${charges.length} ${t("chargesLower")}`} /><Metric tone="coral" label={t("chargeEfficiency")} value={num(wall ? battery / wall * 100 : null, locale)} unit="%" note={`${num(wall, locale)} kWh ${t("fromGrid")}`} /></div>
     <Panel title={t("totalEnergyBalance")} subtitle={t("totalEnergyBalanceHelp")} collapsible defaultCollapsed t={t}><Chart height={245}><BarChart data={energyBalance} layout="vertical" margin={{ top: 10, right: 24, left: 24 }}><CartesianGrid stroke="var(--grid)" horizontal={false}/><XAxis type="number" unit=" kWh" tick={{ fill: "var(--muted)", fontSize: 10 }}/><YAxis type="category" dataKey="label" width={145} tick={{ fill: "var(--muted)", fontSize: 10 }}/><Tip locale={locale} suffix=" kWh"/><Bar dataKey="energyKwh" name={t("energy")} radius={[0,5,5,0]}>{energyBalance.map((row)=><Cell key={row.label} fill={row.fill}/>)}</Bar></BarChart></Chart></Panel>
-    </details>
+    </Disclosure>
   </div>;
 }
 
@@ -604,7 +617,7 @@ function MotorTelemetryPanel({ series, segments, locale, t, units }) {
   const front=series.some((row)=>finiteValue(row.frontMotorRpm)||finiteValue(row.frontMotorTorqueNm)),rear=series.some((row)=>finiteValue(row.rearMotorRpm)||finiteValue(row.rearMotorTorqueNm));
   if(!front&&!rear)return null;
   const type=front&&rear?"awd":front?"front":"rear",max=(field)=>maximum(segments,field);
-  return <Panel title={t("motorTelemetry")} subtitle={t(`motorTelemetry_${type}`)} action={<span className={`powertrain-badge is-${type}`}>{t(`powertrain_${type}`)}</span>} collapsible defaultCollapsed t={t}><div className="metric-grid detail-metrics motor-metrics">{front?<><Metric tone="cyan" label={t("frontMotorSpeed")} value={num(max("maxFrontMotorRpm"),locale,0)} unit=" rpm"/><Metric tone="cyan" label={t("frontMotorTorque")} value={num(max("maxFrontTorqueNm"),locale)} unit=" Nm"/><Metric label={t("frontRotorTemperature")} value={num(temperatureValue(max("maxFrontRotorTempC"),units.system),locale)} unit={` ${temperatureUnit(units.system)}`}/></>:null}{rear?<><Metric tone="amber" label={t("rearMotorSpeed")} value={num(max("maxRearMotorRpm"),locale,0)} unit=" rpm"/><Metric tone="amber" label={t("rearMotorTorque")} value={num(max("maxRearTorqueNm"),locale)} unit=" Nm"/><Metric label={t("rearRotorTemperature")} value={num(temperatureValue(max("maxRearRotorTempC"),units.system),locale)} unit={` ${temperatureUnit(units.system)}`}/></>:null}</div><Chart height={230}><LineChart data={series} margin={{top:12,right:12,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed" hide/><YAxis unit=" Nm" tick={{fill:"var(--muted)",fontSize:9}}/><Tip locale={locale} suffix=" Nm"/><Legend wrapperStyle={{fontSize:9}}/>{front?<Line dataKey="frontMotorTorqueNm" name={t("frontMotorTorque")} stroke={C.cyan} dot={false}/>:null}{rear?<Line dataKey="rearMotorTorqueNm" name={t("rearMotorTorque")} stroke={C.amber} dot={false}/>:null}</LineChart></Chart></Panel>;
+  return <Panel title={t("motorTelemetry")} subtitle={t(`motorTelemetry_${type}`)} badge={<span className={`powertrain-badge is-${type}`}>{t(`powertrain_${type}`)}</span>} collapsible defaultCollapsed t={t}><div className="metric-grid detail-metrics motor-metrics">{front?<><Metric tone="cyan" label={t("frontMotorSpeed")} value={num(max("maxFrontMotorRpm"),locale,0)} unit=" rpm"/><Metric tone="cyan" label={t("frontMotorTorque")} value={num(max("maxFrontTorqueNm"),locale)} unit=" Nm"/><Metric label={t("frontRotorTemperature")} value={num(temperatureValue(max("maxFrontRotorTempC"),units.system),locale)} unit={` ${temperatureUnit(units.system)}`}/></>:null}{rear?<><Metric tone="amber" label={t("rearMotorSpeed")} value={num(max("maxRearMotorRpm"),locale,0)} unit=" rpm"/><Metric tone="amber" label={t("rearMotorTorque")} value={num(max("maxRearTorqueNm"),locale)} unit=" Nm"/><Metric label={t("rearRotorTemperature")} value={num(temperatureValue(max("maxRearRotorTempC"),units.system),locale)} unit={` ${temperatureUnit(units.system)}`}/></>:null}</div><Chart height={230}><LineChart data={series} margin={{top:12,right:12,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="elapsed" hide/><YAxis unit=" Nm" tick={{fill:"var(--muted)",fontSize:9}}/><Tip locale={locale} suffix=" Nm"/><Legend wrapperStyle={{fontSize:9}}/>{front?<Line dataKey="frontMotorTorqueNm" name={t("frontMotorTorque")} stroke={C.cyan} dot={false}/>:null}{rear?<Line dataKey="rearMotorTorqueNm" name={t("rearMotorTorque")} stroke={C.amber} dot={false}/>:null}</LineChart></Chart></Panel>;
 }
 
 function JourneyDetail({ selected, trips, locale, t, units, mode="advanced", showMap = false }) {
@@ -678,10 +691,11 @@ function JourneyDetailsEditor({ journey, journeys, ownership, onSave, t }) {
   const maps=useMemo(()=>ownershipMaps(ownership),[ownership]), current=maps.journeys.get(journey?.journeyId)||{};
   const [form,setForm]=useState({origin:"",destination:"",purpose:"",comment:""});
   const [open,setOpen]=useState(false);
+  const contentId = useId();
   useEffect(()=>setForm({origin:current.origin||"",destination:current.destination||"",purpose:current.purpose||"",comment:current.comment||""}),[current.comment,current.destination,current.origin,current.purpose,journey?.journeyId]);
   const suggestions=useMemo(()=>journeySuggestions(journey,journeys,ownership),[journey,journeys,ownership]);
   const update=(key,value)=>setForm((valueBefore)=>({...valueBefore,[key]:value}));
-  return <div className={`ownership-editor journey-details-editor ${open?"is-open":"is-collapsed"}`}><div className="ownership-editor-heading"><span><strong>{t("journeyDetails")}</strong><small>{t("journeyDetailsHelp")}</small></span><div className="ownership-editor-actions">{open?<button type="button" className="secondary-button" onClick={()=>onSave?.(upsertJourneyDetails(ownership,journey.journeyId,form))}>{t("saveJourneyDetails")}</button>:null}<button type="button" className="secondary-button" aria-expanded={open} onClick={()=>setOpen((value)=>!value)}>{t(open?"collapseSection":"expandSection")}</button></div></div>{open?<><div className="ownership-editor-grid"><label><span>{t("journeyOrigin")}</span><input value={form.origin} maxLength={120} onChange={(event)=>update("origin",event.currentTarget.value)}/>{suggestions.origins.length?<small className="local-suggestions">{suggestions.origins.map((item)=><button type="button" key={item.value} onClick={()=>update("origin",item.value)}>{item.value}</button>)}</small>:null}</label><label><span>{t("journeyDestination")}</span><input value={form.destination} maxLength={120} onChange={(event)=>update("destination",event.currentTarget.value)}/>{suggestions.destinations.length?<small className="local-suggestions">{suggestions.destinations.map((item)=><button type="button" key={item.value} onClick={()=>update("destination",item.value)}>{item.value}</button>)}</small>:null}</label><label><span>{t("journeyPurpose")}</span><input value={form.purpose} maxLength={160} onChange={(event)=>update("purpose",event.currentTarget.value)}/></label><label className="is-wide"><span>{t("journeyComment")}</span><textarea value={form.comment} maxLength={500} rows={2} onChange={(event)=>update("comment",event.currentTarget.value)}/></label></div>{suggestions.origins.length||suggestions.destinations.length?<p className="ownership-editor-note">{t("localSuggestions")} · {t(`suggestionSource_${suggestions.source}`)}</p>:null}</>:null}</div>;
+  return <div className={`ownership-editor journey-details-editor ${open?"is-open":"is-collapsed"}`}><div className="ownership-editor-heading"><DisclosureHeading label={t("journeyDetails")} subtitle={t("journeyDetailsHelp")} aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((value) => !value)}/>{open && <button type="button" className="secondary-button" onClick={() => onSave?.(upsertJourneyDetails(ownership, journey.journeyId, form))}>{t("saveJourneyDetails")}</button>}</div><div id={contentId} hidden={!open}>{open?<><div className="ownership-editor-grid"><label><span>{t("journeyOrigin")}</span><input value={form.origin} maxLength={120} onChange={(event)=>update("origin",event.currentTarget.value)}/>{suggestions.origins.length?<small className="local-suggestions">{suggestions.origins.map((item)=><button type="button" key={item.value} onClick={()=>update("origin",item.value)}>{item.value}</button>)}</small>:null}</label><label><span>{t("journeyDestination")}</span><input value={form.destination} maxLength={120} onChange={(event)=>update("destination",event.currentTarget.value)}/>{suggestions.destinations.length?<small className="local-suggestions">{suggestions.destinations.map((item)=><button type="button" key={item.value} onClick={()=>update("destination",item.value)}>{item.value}</button>)}</small>:null}</label><label><span>{t("journeyPurpose")}</span><input value={form.purpose} maxLength={160} onChange={(event)=>update("purpose",event.currentTarget.value)}/></label><label className="is-wide"><span>{t("journeyComment")}</span><textarea value={form.comment} maxLength={500} rows={2} onChange={(event)=>update("comment",event.currentTarget.value)}/></label></div>{suggestions.origins.length||suggestions.destinations.length?<p className="ownership-editor-note">{t("localSuggestions")} · {t(`suggestionSource_${suggestions.source}`)}</p>:null}</>:null}</div></div>;
 }
 
 function ChargeCostEditor({ chargeId, ownership, onSave, t }) {
@@ -727,7 +741,7 @@ function Journeys({ data, locale, t, period, maxDate, customRange, selectedId, s
   const remove=(group)=>{if(!window.confirm(t("ungroupJourneysConfirm")))return;onSaveJourneyGroups?.(groupView.definitions.filter((row)=>row.groupId!==group.groupId));setSelectedId(group.sourceJourneys[0]?.journeyId||null);};
   if(!displayRows.length&&!selecting)return <Empty t={t}/>;
   const detailSelected=deferredSelected??selected,detailPending=Boolean(selected&&(detailSelected?.journeyId!==selected.journeyId||(!selected.isManualGroup&&!selected.detailLoaded)));
-  const metadata=(journey)=><details className="journey-metadata-drawer"><summary><span><strong>{t("journeyDetails")}</strong><small>{t("journeyClassificationHelp")}</small></span><b aria-hidden="true">⌄</b></summary><ClassificationEditor kind="journey" recordId={journey.journeyId} ownership={data.ownership} onSave={onSaveOwnership} t={t}/><JourneyDetailsEditor journey={journey} journeys={allBaseRows} ownership={data.ownership} onSave={onSaveOwnership} t={t}/></details>;
+  const metadata=(journey)=><Disclosure className="journey-metadata-drawer" label={t("journeyDetails")} subtitle={t("journeyClassificationHelp")}><ClassificationEditor kind="journey" recordId={journey.journeyId} ownership={data.ownership} onSave={onSaveOwnership} t={t}/><JourneyDetailsEditor journey={journey} journeys={allBaseRows} ownership={data.ownership} onSave={onSaveOwnership} t={t}/></Disclosure>;
   return <><div className="classification-filters" role="group" aria-label={t("journeyClassification")}>{["all","unlabelled",...JOURNEY_LABELS].map((option)=><button key={option} type="button" className={labelFilter===option?"is-active":""} onClick={()=>setLabelFilter(option)}>{option==="all"?t("allData"):option==="unlabelled"?t("unlabelled"):t(`journeyKind_${option}`)}</button>)}</div><div className={`list-toolbar journey-list-toolbar ${selecting?"is-selecting":""}`}><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder={t("searchJourneys")}/>{selecting?<div className="journey-group-builder"><input value={groupName} maxLength={80} onChange={(event)=>setGroupName(event.currentTarget.value)} placeholder={t("journeyGroupName")}/><span>{picked.size} {t("selectedLower")}</span><button type="button" className="secondary-button" onClick={cancel}>{t("chartCancel")}</button><button type="button" className="primary-action" disabled={picked.size<2} onClick={saveGroup}>{editing.groupId?t("saveGroup"):t("createJourneyGroup")}</button></div>:<div><span>{visible.length} {t("journeysLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!visible.length} onClick={()=>downloadJourneysCsv(visible,data.ownership)}>{t("exportVisibleCsv")}</button><button type="button" className="secondary-button" onClick={()=>begin()}>{t("combineJourneys")}</button></div>}</div><div className="master-detail"><Panel title={selecting?t("selectJourneysToCombine"):t("journeyList")}><div className="record-list">{(selecting?selectable:visible).map((row)=>selecting?<label key={row.journeyId} className={`record-button journey-select-row ${picked.has(row.journeyId)?"is-active":""}`}><input type="checkbox" checked={picked.has(row.journeyId)} onChange={()=>toggle(row.journeyId)}/><span><strong>{dateText(row.startedAtUtc,locale)}</strong><small>{timeText(row.startedAtUtc,locale)} · {duration(row.durationMinutes,t)}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{safe(row.tripIds).length} {t("segmentsLower")}</small></span></label>:<button key={row.journeyId} className={`record-button ${row.journeyId===selected?.journeyId?"is-active":""} ${row.isManualGroup?"is-journey-group":""}`} onClick={()=>setSelectedId(row.journeyId)}><span><strong>{row.isManualGroup?(row.name||t("unnamedJourneyGroup")):dateText(row.startedAtUtc,locale)} {row.isManualGroup?<i className="journey-group-badge">{t("groupBadge")}</i>:row.gps?<i className="route-available" title={t("routeAvailable")} aria-label={t("routeAvailable")}>GPS</i>:null}{ownership.journeys.get(row.journeyId)?<i className="classification-badge">{ownership.journeys.get(row.journeyId).kind==="custom"?(ownership.journeys.get(row.journeyId).label||t("journeyKind_custom")):t(`journeyKind_${ownership.journeys.get(row.journeyId).kind}`)}</i>:null}</strong><small>{row.isManualGroup?`${row.sourceJourneys.length} ${t("journeysLower")} · ${row.attachedCharges.length} ${t("chargesLower")}`:`${timeText(row.startedAtUtc,locale)} · ${safe(row.tripIds).length} ${t("segmentsLower")}`}</small></span><span><strong>{num(distanceValue(row.distanceKm,units.system),locale)} {distanceUnit(units.system)}</strong><small>{num(consumptionValue(row.consumptionKwh100,units.system),locale)} {consumptionUnit(units.system)}</small></span></button>)}</div></Panel><div className={`journey-detail-shell ${detailPending?"is-updating":""}`} aria-busy={detailPending}>{selecting?<div className="journey-group-empty"><strong>{t("combineJourneys")}</strong><p>{t("combineJourneysHelp")}</p></div>:detailSelected?.isManualGroup?<>{metadata(detailSelected)}<JourneyGroupDetail group={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units} onEdit={begin} onDelete={remove}/></>:detailSelected?<>{metadata(detailSelected)}<JourneyDetailSection selected={detailSelected} trips={safe(data.trips)} locale={locale} t={t} units={units}/></>:null}</div></div></>;
 }
 
@@ -1578,7 +1592,11 @@ function PeriodComparison({data,locale,t,minDate,maxDate,units}){
 function LifetimeHighlights({data,locale,t,units,onClose}){
   const highlights=useMemo(()=>buildLifetimeHighlights(data),[data]);
   const [exporting,setExporting]=useState(false);
-  useEffect(()=>{const previous=document.body.style.overflow;document.body.style.overflow="hidden";const close=(event)=>{if(event.key==="Escape")onClose();};document.addEventListener("keydown",close);return()=>{document.body.style.overflow=previous;document.removeEventListener("keydown",close);};},[onClose]);
+  const [exportFailed, setExportFailed] = useState(false);
+  useEffect(() => {
+    document.documentElement.classList.add("highlights-scroll-lock");
+    return () => document.documentElement.classList.remove("highlights-scroll-lock");
+  }, []);
   const distanceLabel=distanceUnit(units.system),speedLabel=speedUnit(units.system),dateNote=(row)=>row?.startedAtUtc?dateText(row.startedAtUtc,locale):row?.date?dateText(`${row.date}T12:00:00Z`,locale):null;
   const powerKw=Number(highlights.power?.peakDrivePowerKw),powerHp=Number.isFinite(powerKw)?powerKw*1.34102:null;
   const metrics=[
@@ -1593,13 +1611,36 @@ function LifetimeHighlights({data,locale,t,units,onClose}){
     {key:"charging",label:t("highlightChargingPower"),value:`${num(highlights.charge?.maxPowerKw,locale)} kW`,note:dateNote(highlights.charge)},
     {key:"regeneration",label:t("highlightRegenerated"),value:`${num(highlights.totalRegeneratedKwh,locale)} kWh`,note:`${num(distanceValue(highlights.totalDistanceKm,units.system),locale)} ${distanceLabel} ${t("analysedLower")}`},
   ];
-  const exportCard=async()=>{setExporting(true);try{await downloadLifetimeHighlightsCard({title:t("lifetimeHighlightsTitle"),subtitle:t("lifetimeHighlightsSubtitle"),metrics,note:t("lifetimeHighlightsDisclaimer")});}finally{setExporting(false);}};
-  return <div className="lifetime-highlights" role="dialog" aria-modal="true" aria-label={t("lifetimeHighlightsTitle")}><div className="highlights-glow"/><header><div><span>XPENG ANALYTICS</span><h2>{t("lifetimeHighlightsTitle")}</h2><p>{t("lifetimeHighlightsSubtitle")}</p></div><div><button type="button" onClick={exportCard} disabled={exporting}>{exporting?t("creatingCard"):t("downloadHighlights")}</button><button className="highlights-close" type="button" onClick={onClose} aria-label={t("close")}>×</button></div></header><main><section className="highlights-hero"><span>{t("highlightTopSpeed")}</span><strong>{num(speedValue(highlights.fastest?.maxSpeedKmh,units.system),locale)}<small>{speedLabel}</small></strong><p>{dateNote(highlights.fastest)||t("notObserved")}</p></section><section className="highlights-grid">{metrics.slice(1).map((metric,index)=><article key={metric.key} className={`highlight-card highlight-${index+1}`}><span>{metric.label}</span><strong>{metric.value}</strong>{metric.note?<small>{metric.note}</small>:null}</article>)}</section><p className="highlights-disclaimer">{t("lifetimeHighlightsDisclaimer")}</p></main></div>;
+  async function exportCard() {
+    setExporting(true);
+    setExportFailed(false);
+    try {
+      await downloadLifetimeHighlightsCard({title:t("lifetimeHighlightsTitle"),subtitle:t("lifetimeHighlightsSubtitle"),metrics,note:t("lifetimeHighlightsDisclaimer")});
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(false);
+    }
+  }
+  return <Modal id="lifetime-highlights-dialog" className="lifetime-highlights" open closeOnBackdrop onClose={onClose}
+    title={t("lifetimeHighlightsTitle")} subtitle={t("lifetimeHighlightsSubtitle")} presentation="sheet" closeLabel={t("close")}
+    headerActions={<Button onClick={exportCard} disabled={exporting}>{t(exporting ? "creatingCard" : exportFailed ? "cardExportFailed" : "downloadHighlights")}</Button>}>
+    <div className="highlights-content">
+      <section className="highlights-hero">
+        <span>{t("highlightTopSpeed")}</span>
+        <strong>{num(speedValue(highlights.fastest?.maxSpeedKmh,units.system),locale)}<small>{speedLabel}</small></strong>
+        <p>{dateNote(highlights.fastest)||t("notObserved")}</p>
+      </section>
+      <div className="highlights-grid">{metrics.slice(1).map((metric) => <article key={metric.key} className="highlight-card">
+        <span>{metric.label}</span><strong>{metric.value}</strong>{metric.note && <small>{metric.note}</small>}
+      </article>)}</div>
+      <p className="highlights-disclaimer">{t("lifetimeHighlightsDisclaimer")}</p>
+    </div>
+  </Modal>;
 }
 
 function Quality({ data, locale, t }) {
   const [dismissed,setDismissed]=useState(()=>readDismissed("quality"));
-  const [alertsOpen,setAlertsOpen]=useState(false);
   const coverage = safe(data.quality?.coverage), allEvents = safe(data.quality?.events).filter((row)=>row.severity!=="low");
   const events=allEvents.filter((row)=>!dismissed.has(qualityObservationId(row)));
   const odometerGaps=events.filter((row)=>row.rule==="odometer_coverage_gap"),legacyTripGaps=odometerGaps.length?0:sum(data.trips,"gapCount"),coverageGapCount=odometerGaps.length||legacyTripGaps,reviewEvents=events.filter((row)=>row.severity==="high"||row.severity==="medium"),possibleMissingDistance=sum(odometerGaps,"missingDistanceKm");
@@ -1609,11 +1650,11 @@ function Quality({ data, locale, t }) {
   return <>
     <div className="quality-summary"><div><span>{t("qualityStatus")}</span><strong>{reviewEvents.length ? t("reviewRecommended") : t("noCriticalIssues")}</strong><p>{t("qualityStatusHelp")}</p></div><div className="quality-count"><strong>{reviewEvents.length}</strong><span>{t("qualityEvents")}</span></div></div>
     <div className="data-gap-disclaimer"><strong>{t("journeyDataDisclaimerTitle")}</strong><p>{t("journeyDataDisclaimer")}</p></div>
-    <section className={`quality-alerts ${alertsOpen?"is-open":""}`}><header><button type="button" onClick={()=>setAlertsOpen((value)=>!value)} aria-expanded={alertsOpen}><span><strong>{t("qualityAlertsTitle")}</strong><small>{coverageGapCount?`${coverageGapCount} ${t("qualityAlertsPending")} · ${num(possibleMissingDistance,locale)} km`:t("noQualityEvents")}</small></span><b>{alertsOpen?"−":"+"}</b></button>{dismissed.size?<button className="restore-observations" type="button" onClick={restore}>{t("showDismissed")}</button>:null}</header>{alertsOpen?<div className="quality-alert-body">{odometerGaps.length?<div className="odometer-gap-list">{odometerGaps.map((row)=><article key={qualityObservationId(row)}><span><strong>{dateText(row.startedAtUtc,locale)} · {timeText(row.startedAtUtc,locale)} — {timeText(row.endedAtUtc,locale)}</strong><small>{num(row.missingDistanceKm,locale)} km · {duration(row.durationMinutes,t)}</small></span><button type="button" onClick={()=>dismiss(row)}>{t("dismiss")}</button></article>)}</div>:coverageGapCount?<div className="data-gap-notice"><strong>{t("qualityMissingDataTitle")}</strong><p>{t("qualityTelemetryGapHelp")} {coverageGapCount}.</p></div>:<div className="inline-success">{t("noQualityEvents")}</div>}<div className="quality-alert-actions">{events.length?<button type="button" onClick={dismissAll}>{t("dismissAll")}</button>:null}</div></div>:null}</section>
+    <Panel className="quality-alerts" title={t("qualityAlertsTitle")} subtitle={coverageGapCount ? `${coverageGapCount} ${t("qualityAlertsPending")} · ${num(possibleMissingDistance, locale)} km` : t("noQualityEvents")} action={dismissed.size ? <button className="restore-observations" type="button" onClick={restore}>{t("showDismissed")}</button> : null} collapsible defaultCollapsed><div className="quality-alert-body">{odometerGaps.length?<div className="odometer-gap-list">{odometerGaps.map((row)=><article key={qualityObservationId(row)}><span><strong>{dateText(row.startedAtUtc,locale)} · {timeText(row.startedAtUtc,locale)} — {timeText(row.endedAtUtc,locale)}</strong><small>{num(row.missingDistanceKm,locale)} km · {duration(row.durationMinutes,t)}</small></span><button type="button" onClick={()=>dismiss(row)}>{t("dismiss")}</button></article>)}</div>:coverageGapCount?<div className="data-gap-notice"><strong>{t("qualityMissingDataTitle")}</strong><p>{t("qualityTelemetryGapHelp")} {coverageGapCount}.</p></div>:<div className="inline-success">{t("noQualityEvents")}</div>}<div className="quality-alert-actions">{events.length?<button type="button" onClick={dismissAll}>{t("dismissAll")}</button>:null}</div></div></Panel>
     <CoverageCalendar data={data} locale={locale} t={t}/>
     <div className="metric-grid quality-metrics">{coverage.map((row) => <Metric key={row.family} label={t(`family_${row.family}`)} value={num(row.rows, locale,0)} note={`${dateText(row.firstUtc,locale)} — ${dateText(row.lastUtc,locale)}`} />)}</div>
     <Panel title={t("signalAvailability")} subtitle={t("signalAvailabilityHelp")}>
-      <div className="signal-availability">{coverage.map((row)=>{const available=safe(row.availableColumns),empty=safe(row.emptyColumns),unknown=safe(row.unknownColumns),total=Number(row.totalColumns)||available.length+empty.length,share=total?available.length/total*100:0;return <article key={row.family}><header><strong>{t(`family_${row.family}`)}</strong><span>{available.length}/{total} {t("signalsAvailable")}</span></header><div className="signal-bar" aria-label={`${num(share,locale,0)}%`}><i style={{width:`${share}%`}}/></div><div className="signal-group"><span>{t("availableMetrics")}</span><div>{available.map((field)=><small key={field} className="is-available">{signalText(field,t)}</small>)}</div></div>{empty.length?<div className="signal-group"><span>{t("noDataSignals")}</span><div>{empty.map((field)=><small key={field} className="is-empty">{signalText(field,t)}</small>)}</div></div>:null}{unknown.length?<details><summary>{unknown.length} {t("newFieldsFound")}</summary><p>{t("newFieldsHelp")}</p></details>:null}</article>;})}</div>
+      <div className="signal-availability">{coverage.map((row)=>{const available=safe(row.availableColumns),empty=safe(row.emptyColumns),unknown=safe(row.unknownColumns),total=Number(row.totalColumns)||available.length+empty.length,share=total?available.length/total*100:0;return <article key={row.family}><header><strong>{t(`family_${row.family}`)}</strong><span>{available.length}/{total} {t("signalsAvailable")}</span></header><div className="signal-bar" aria-label={`${num(share,locale,0)}%`}><i style={{width:`${share}%`}}/></div><div className="signal-group"><span>{t("availableMetrics")}</span><div>{available.map((field)=><small key={field} className="is-available">{signalText(field,t)}</small>)}</div></div>{empty.length?<div className="signal-group"><span>{t("noDataSignals")}</span><div>{empty.map((field)=><small key={field} className="is-empty">{signalText(field,t)}</small>)}</div></div>:null}{unknown.length?<Disclosure label={`${unknown.length} ${t("newFieldsFound")}`}><p>{t("newFieldsHelp")}</p></Disclosure>:null}</article>;})}</div>
     </Panel>
     <Panel title={t("qualityEvents")} subtitle={t("qualityEventsHelp")} action={dismissed.size?<button className="restore-observations" type="button" onClick={restore}>{t("showDismissed")}</button>:null}><div className="data-table quality-events-table"><div className="table-head"><span>{t("severity")}</span><span>{t("family")}</span><span>{t("rule")}</span><span>{t("affected")}</span><span>{t("field")}</span><span/></div>{events.map((row,index)=><div key={`${row.rule}-${index}`}><span><i className={`severity severity-${row.severity}`}>{t(`severity_${row.severity}`)}</i></span><span>{t(`family_${row.family}`)}</span><span>{t(`rule_${row.rule}`)}{row.rule==="odometer_coverage_gap"&&row.startedAtUtc?<small className="quality-event-detail">{dateText(row.startedAtUtc,locale)} · {num(row.missingDistanceKm,locale)} km</small>:null}</span><span>{num(row.affectedRows,locale,0)}</span><span>{row.field || "—"}</span><button type="button" onClick={()=>dismiss(row)}>{t("dismiss")}</button></div>)}</div>{!events.length?<div className="inline-success">{dismissed.size?t("qualityAreaCleared"):t("noQualityEvents")}</div>:null}</Panel>
     <div className="threshold-note"><strong>{t("interpretationRules")}</strong><p>{t("interpretationRulesHelp")}</p></div>
@@ -1751,6 +1792,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     setSettingsOpen(false);
   };
   const [searchOpen, setSearchOpen] = useState(false);
+  const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [workspacePanel, setWorkspacePanel] = useState(null);
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1050px)").matches);
   const [journeyQuery, setJourneyQuery] = useState("");
@@ -1770,7 +1812,9 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   useEffect(() => savePreference("pressure", pressureUnit), [pressureUnit]);
   const [expandedNavGroups,setExpandedNavGroups]=useState(()=>new Set());
   const mainRef = useRef(null);
+  const mobileNavigationRef = useRef(null);
   const searchReturnFocus = useRef(null);
+  const highlightsReturnFocus = useRef(null);
   const [minDate,maxDate] = useMemo(() => {
     let first = "", last = "";
     for (const rows of [data.daily, data.trips, data.journeys, data.charges, data.battery?.history, data.battery?.parking]) {
@@ -1800,9 +1844,18 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     setSearchOpen(false);
     if (restoreFocus) requestAnimationFrame(() => searchReturnFocus.current?.focus({ preventScroll: true }));
   }, []);
+  const openHighlights = useCallback((trigger) => {
+    highlightsReturnFocus.current = trigger || document.activeElement;
+    setHighlightsOpen(true);
+  }, []);
+  const closeHighlights = useCallback(() => {
+    setHighlightsOpen(false);
+    const trigger = highlightsReturnFocus.current;
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : mainRef.current)?.focus({ preventScroll: true }));
+  }, []);
   useEffect(() => {
     const shortcut = (event) => {
-      if (settingsOpen || searchOpen || event.defaultPrevented) return;
+      if (settingsOpen || searchOpen || highlightsOpen || event.defaultPrevented) return;
       const editing = event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])");
       const command = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
       const slash = event.key === "/" && !editing && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -1812,8 +1865,12 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     };
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, [openSearch, searchOpen, settingsOpen]);
-  const openSection = useCallback((target, panel = null) => {
+  }, [openSearch, searchOpen, settingsOpen, highlightsOpen]);
+  const openSection = useCallback((target, panel = null, trigger) => {
+    if (target === "highlights") {
+      openHighlights(trigger);
+      return;
+    }
     setSection(target);
     setWorkspacePanel(panel);
     setSettingsOpen(false);
@@ -1823,7 +1880,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
       mainRef.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "auto" });
     });
-  }, []);
+  }, [openHighlights]);
   const toggleNavGroup=useCallback((key)=>setExpandedNavGroups((current)=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;}),[]);
   const openRecord=useCallback((target,id)=>{
     if(target==="journeys"){setSelectedJourneyId(id);setJourneyFilter("all");setJourneyQuery("");}
@@ -1848,10 +1905,23 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     setViewModeState(mode);
     openSection(destination, destinationPanel);
   }, [openSection, section, viewMode, workspacePanel]);
-  const openAdvanced = (target, id, panel) => {
+  const openAdvanced = (target, id, panel, trigger) => {
+    if (target === "highlights") {
+      openHighlights(trigger);
+      return;
+    }
     if (target === "journeys" && id) setSelectedJourneyId(id);
     if (target === "charging" && id) setSelectedChargeId(id);
     setViewMode("advanced", target, panel);
+  };
+  const handleMobileNavigation = (event) => {
+    const target = event.currentTarget.value;
+    if (target === "highlights") {
+      event.currentTarget.value = section;
+      openHighlights(mobileNavigationRef.current);
+      return;
+    }
+    openSection(target);
   };
   const openInsightDetails=useCallback((target,event)=>{
     const date=String(event?.date||"").slice(0,10);
@@ -1898,7 +1968,6 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   else if(section==="insights")content=<InsightsSection {...shared} onOpenDetails={openInsightDetails}/>;
   else if(section==="ownership")content=<OwnershipCentre {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }} panel={workspacePanel || "tariffs"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="compare")content=<PeriodComparisonSection data={data} locale={locale} t={t} minDate={minDate} maxDate={maxDate} units={units}/>;
-  else if(section==="highlights")content=<LifetimeHighlights data={data} locale={locale} t={t} units={units} onClose={()=>openSection("overview")}/>;
   else if(section==="replay")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("replayLoading")}</strong></div>}><Replay data={data} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/></React.Suspense>;
   else if(section==="mycharts")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("loadingEngine")}</strong></div>}><MyCharts data={data} locale={locale} t={t} units={units} onSave={onSaveCustomCharts} focusId={selectedChartId}/></React.Suspense>;
   else if(section==="report")content=<ReportSection data={data} locale={locale} t={t} minDate={minDate} maxDate={maxDate} units={units} onSaveOwnership={onSaveOwnership}/>;
@@ -1907,7 +1976,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const filteredSections=["overview","journeys","driving","charging","battery","tyres","activity","trends","insights"];
   const modeSwitch=<div className="view-mode-switch" role="group" aria-label={t("viewMode")}><button type="button" aria-pressed={viewMode==="simple"} className={viewMode==="simple"?"is-active":""} onClick={()=>setViewMode("simple")}><span>{t("simpleMode")}</span><small>{t("simpleModeHelp")}</small></button><button type="button" aria-pressed={viewMode==="advanced"} className={viewMode==="advanced"?"is-active":""} onClick={()=>setViewMode("advanced")}><span>{t("advancedMode")}</span><small>{t("advancedModeHelp")}</small></button></div>;
   const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={openSearch} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} data-tutorial="data" type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover"><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button></div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
-  const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={closeSettings} title={t("settings")} closeLabel={t("close")} presentation="sheet">
+  const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={closeSettings} title={t("settings")} closeLabel={t("close")} presentation="sheet" closeOnBackdrop>
     <div className="product-settings"><p>{t("settingsHelp")}</p>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>
     {settingsOpen && <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} {...{ locale, t }} focusRequested={focusVehicleSettings}/>}
   </Modal>;
@@ -1919,7 +1988,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     }}>{t("productSkip")}</a>
     <aside className="dashboard-sidebar">
       <button className="dashboard-brand" type="button" onClick={()=>openSection("overview")} aria-label={`XPENG Analytics — ${t("nav_overview")}${dataCoverage?` — ${dataCoverage}`:""}`}><span className="brand-mark"><img src={`${import.meta.env.BASE_URL}assets/xpeng-analytics-mark-96.png`} alt="" /></span><span className="dashboard-brand-copy"><strong>XPENG</strong><small>Analytics</small>{dataCoverage?<span className="brand-data-range" title={`${t("dataCoverage")}: ${dataCoverage}`}>{dataCoverage}</span>:null}</span></button>
-      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>toggleNavGroup(group.key)}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items" hidden={!expanded}>{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} onClick={()=>openSection(item)}><Icon name={simplePageIcon(item)}/><span>{viewMode==="simple"?simplePageTitle(item,t):t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
+      <nav aria-label={t("navigation")}>{activeNavGroups.map((group)=>{const active=group.items.includes(section),expanded=!group.key||expandedNavGroups.has(group.key);return <div className={`nav-group ${group.key?"is-collapsible":"nav-group-primary"} ${active?"is-active":""} ${expanded?"is-expanded":""}`} data-tutorial={group.key||"overview"} key={group.key||"primary"}>{group.key?<button className="nav-group-toggle" type="button" aria-expanded={expanded} onClick={()=>toggleNavGroup(group.key)}><Icon name={group.icon}/><span>{t(`navGroup_${group.key}`)}</span><b aria-hidden="true">⌄</b></button>:null}<div className="nav-group-items" hidden={!expanded}>{group.items.map((item)=><button key={item} type="button" className={section===item?"is-active":""} aria-current={section===item?"page":undefined} aria-haspopup={item === "highlights" ? "dialog" : undefined} onClick={(event)=>openSection(item, null, event.currentTarget)}><Icon name={simplePageIcon(item)}/><span>{viewMode==="simple"?simplePageTitle(item,t):t(`nav_${item}`)}</span></button>)}</div></div>;})}</nav>
       <div className="sidebar-bottom">{!compactNavigation?utilityActions:null}<a className="sidebar-kofi" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">{t("supportCta")}</a><div className="privacy-mini"><i/><span><strong>{t("localOnly")}</strong><small>{persistence.enabled ? t("savedOnThisDevice") : t("sessionOnly")}</small></span></div><small className="sidebar-version">XPENG Analytics · v{APP_VERSION}</small></div>
     </aside>
     <main className="dashboard-main" id="dashboard-workspace" ref={mainRef} tabIndex={-1}>
@@ -1928,10 +1997,10 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
         {simplePages.map((page) => <button key={page} type="button" aria-current={section === page ? "page" : undefined} onClick={() => openSection(page)}>
           <Icon name={simplePageIcon(page)}/><span>{simplePageTitle(page, t)}</span>
         </button>)}
-      </nav> : <label className="mobile-nav"><span>{t("navigation")}</span><select name="dashboard-navigation" value={section} onChange={(event)=>openSection(event.currentTarget.value)}>{activeNavGroups.map((group)=>group.key?<optgroup key={group.key} label={t(`navGroup_${group.key}`)}>{group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>)}</optgroup>:group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>))}</select>{dataCoverage?<small className="mobile-data-range" title={t("dataCoverage")}>{dataCoverage}</small>:null}</label>}
+      </nav> : <label className="mobile-nav"><span>{t("navigation")}</span><select ref={mobileNavigationRef} name="dashboard-navigation" value={section} onChange={handleMobileNavigation}>{activeNavGroups.map((group)=>group.key?<optgroup key={group.key} label={t(`navGroup_${group.key}`)}>{group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>)}</optgroup>:group.items.map((item)=><option key={item} value={item}>{t(`nav_${item}`)}</option>))}</select>{dataCoverage?<small className="mobile-data-range" title={t("dataCoverage")}>{dataCoverage}</small>:null}</label>}
       {filteredSections.includes(section)?<PeriodBar period={period} setPeriod={setPeriod} customRange={customRange} setCustomRange={setCustomRange} minDate={minDate} maxDate={maxDate} t={t}/>:null}
       {busy?<div className="dashboard-progress" role="status"><div className="dashboard-progress-heading"><strong>{Math.round(progress.percent||0)}%</strong><span>{t(phaseKeys[progress.phase]||"loadingEngine")}{progress.detail?` · ${progress.detail}`:""}</span>{canCancel?<button className="cancel-processing" type="button" onClick={onCancel}>{t("cancelProcessing")}</button>:null}</div>{["drive_backup_save","drive_original_archive","drive_history_refresh"].includes(progress.phase)?<small className="drive-progress-warning">{t("driveLongOperationWarning")}</small>:null}<div><i style={{width:`${Math.max(3,progress.percent||0)}%`}}/></div></div>:null}
       {error?<div className="dashboard-error" role="alert">{t(`error_${error}`)}</div>:null}<div className="dashboard-content">{content}</div><footer className="site-footer dashboard-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">Ko-fi</a></footer>
-    </main>{settingsPanel}{searchOpen?<GlobalSearch data={data} locale={locale} t={t} units={units} onClose={closeSearch} onSelect={openSearchResult}/>:null}
+    </main>{settingsPanel}{highlightsOpen && <LifetimeHighlights {...{ data, locale, t, units }} onClose={closeHighlights}/>}{searchOpen?<GlobalSearch data={data} locale={locale} t={t} units={units} onClose={closeSearch} onSelect={openSearchResult}/>:null}
   </div>;
 }

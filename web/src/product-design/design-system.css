@@ -197,15 +197,49 @@
 .pd-status-copy p { margin: 0; }
 .pd-status > strong + .pd-status-copy { margin-block-start: var(--pd-space-1); }
 
-.pd-disclosure { border-block: 1px solid var(--pd-border); }
-.pd-disclosure > summary {
+.pd-disclosure { min-width: 0; border-block: 1px solid var(--pd-border); }
+.pd-disclosure-title { flex: 1; min-width: 0; }
+.pd-disclosure-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pd-space-3);
+  width: 100%;
+  min-width: 0;
   min-height: var(--pd-hit);
   padding: var(--pd-space-3);
+  border: 0;
+  border-radius: var(--pd-radius-sm);
+  background: transparent;
   color: var(--pd-ink);
+  font: inherit;
   font-weight: 620;
+  text-align: start;
   cursor: pointer;
+  list-style: none;
+  transition: background-color var(--pd-motion), color var(--pd-motion);
 }
+.pd-disclosure-heading::-webkit-details-marker { display: none; }
+.pd-disclosure-heading:hover { background: var(--pd-surface-soft); color: var(--pd-accent); }
+.product-theme .pd-disclosure-heading:focus-visible { outline: 2px solid var(--pd-focus); outline-offset: -2px; }
+.pd-disclosure-copy { display: grid; min-width: 0; gap: var(--pd-space-1); overflow-wrap: anywhere; }
+.pd-disclosure-subtitle { color: var(--pd-muted); font-weight: 400; font-size: var(--pd-text-sm); line-height: 1.4; }
+.pd-disclosure-chevron {
+  display: block;
+  flex: none;
+  width: .45rem;
+  height: .45rem;
+  margin-inline: .3rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--pd-accent);
+  transform: translateY(-20%) rotate(45deg);
+  transition: transform var(--pd-motion);
+}
+.pd-disclosure-heading[aria-expanded="true"] .pd-disclosure-chevron,
+.pd-disclosure[open] > .pd-disclosure-heading .pd-disclosure-chevron { transform: translateY(20%) rotate(225deg); }
 .pd-disclosure-body { padding: 0 var(--pd-space-3) var(--pd-space-4); }
+.pd-disclosure[open] > .pd-disclosure-heading { margin-block-end: var(--pd-space-2); }
 .pd-table-scroll { width: 100%; min-width: 0; overflow: auto; }
 .pd-table {
   width: 100%;
@@ -234,6 +268,8 @@
 .pd-dialog::backdrop { background: rgb(9 20 17 / .6); }
 .pd-dialog > header { display: flex; justify-content: space-between; align-items: center; gap: var(--pd-space-3); }
 .pd-dialog > header h2 { margin: 0; }
+.pd-dialog > header p { margin: var(--pd-space-2) 0 0; color: var(--pd-muted); font-size: var(--pd-text-sm); }
+.pd-dialog-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--pd-space-2); }
 
 @media (max-width: 680px) {
   .pd-dialog[data-presentation="sheet"] {

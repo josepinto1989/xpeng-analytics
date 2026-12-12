@@ -101,8 +101,8 @@
 .simple-history li button span { overflow-wrap: anywhere; }
 .simple-history li button b { white-space: nowrap; }
 .simple-history .charge-type-badge { display: inline-block; }
-.simple-fold > summary { cursor: pointer; font-weight: 750; color: var(--ink); padding-block: 8px; }
-.simple-fold[open] > summary { margin-bottom: 12px; }
+.simple-fold > .pd-disclosure-heading { padding-inline: var(--pd-space-1); }
+.simple-fold > .pd-disclosure-body { padding: 0; }
 .simple-experience .dashboard-grid.simple-data-layout {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
