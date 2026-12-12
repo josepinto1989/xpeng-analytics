@@ -4,6 +4,8 @@
 
 Abre a aplicação no [site beta](https://josepinto1989.github.io/xpeng-analytics-staging/) ou na [pré-visualização local](http://127.0.0.1:4198/) e importa um ZIP do XPENG ou um histórico `.xpeng`. O painel abre no último modo escolhido neste browser.
 
+Usa outro perfil de navegador para experimentar o armazenamento local. O site beta e o oficial partilham a origem GitHub Pages e podem aceder ao mesmo histórico local e às mesmas preferências nesse perfil. Para testar escritas no Drive, usa uma conta de teste dedicada.
+
 Consulta as [capturas comparativas](VISUAL_VALIDATION.md) para veres o resultado com a mesma amostra sintética.
 
 Na pasta `web`, `pnpm dev --port 4174` arranca a aplicação local e a [galeria de componentes](http://127.0.0.1:4174/design-system.html). O [comparador aprovado](http://127.0.0.1:4196/design-lab/) requer o servidor independente `node design-lab/serve.mjs`, executado na raiz. A [baseline visual](AUDIT_VISUAL.md) identifica os ecrãs de 3.0.0-beta.19.
@@ -14,7 +16,7 @@ Na pasta `web`, `pnpm dev --port 4174` arranca a aplicação local e a [galeria 
 |---|---|
 | Baseline | `9c73eab` confirmado no staging. Suite web, fase A, build, 4 testes Python e auditoria da árvore passaram na baseline. |
 | Equivalência analítica | `node web/scripts/check-design-parity.mjs <caminho absoluto>` passou com um histórico sintético e com o histórico pessoal fornecido, lido no computador. 12 comparações coincidiram, bem como a disponibilidade de curvas, detalhes, consumo por velocidade, exposição e relatório. |
-| Dados reais e desempenho | Abertura e snapshot em 240 ms na baseline e 220 ms no candidato. Pedido de um detalhe de viagem e sessões de carga AC/DC em 7,21 s e 6,84 s. Picos de RSS arredondados de 688 MiB e 656 MiB em processos Node separados. É uma execução local dos dois, sem informação pessoal e sem medição de framerate, tempos de importação ZIP ou RAM em telemóvel. |
+| Dados reais e desempenho | Na repetição final, abertura e snapshot em 230 ms na baseline e 210 ms no candidato. Pedido de um detalhe de viagem e sessões de carga AC/DC em 7,55 s e 8,25 s. Pico de RSS arredondado de 656 MiB em ambos. O ensaio anterior mediu 7,21 s e 6,84 s nos detalhes. Os dois ensaios mostram variação no tempo de detalhe. São medições locais em Node. |
 | Suite do candidato | Suite web completa, `test:phase-a`, 4 testes Python e build beta. Os scripts das fases 18 e 20 já fazem parte da suite principal. A simulação Drive executa 99 pedidos mock. |
 | Leituras do veículo | Teste de regressão com datas diferentes para SOC, autonomia indicada e odómetro, incluindo fusos horários, dados ausentes e zero válido. |
 | Browser | Chrome, Edge e Firefox com desktop e largura móvel emulados. Chrome verificou adicionalmente 70 combinações entre 360 e 1920 px, incluindo 844 × 390 em paisagem. Percorreu os grupos avançados e testou a recuperação de um ZIP inválido, a sincronização do gráfico com mapa e elevação, o Replay a 10×, a edição de um gráfico pessoal e a exportação de um PDF. |

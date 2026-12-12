@@ -51,6 +51,8 @@ O estudo foi fechado em `132a3c9`. O proprietário aprovou B para Simples, C par
 
 O Design System está no commit `287c042` e a migração de interface em `89ef588`. Os testes da beta.21 passaram em Chrome, Edge e Firefox com desktop e largura móvel emulados. A ronda adicional de Chrome verificou 70 combinações, recuperou de um ZIP inválido, validou a sincronização do gráfico com o mapa e a elevação, percorreu o Replay a 10×, editou um gráfico pessoal e descarregou o Relatório. As medições de heap e os limites de cobertura por funcionalidade constam do guia e da matriz.
 
+O commit `b40caee` reúne o candidato beta.21. Quality e Deploy GitHub Pages concluíram com sucesso em staging. A repetição da paridade no histórico pessoal confirmou as 12 verificações. O site beta e o oficial usam a mesma origem GitHub Pages. Para isolar um teste de armazenamento local, usar um perfil diferente de navegador. A separação da origem e uma eventual migração de históricos exigem uma decisão explícita sobre os dados já guardados.
+
 ### Continuidade
 
 Abrir `pnpm --dir web dev --port 4174` para a aplicação e galeria e `node design-lab/serve.mjs` para o estudo. A pré-visualização da build beta usa 4198. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. O próximo passo é a validação manual do candidato no staging, seguindo as lacunas assinaladas na matriz. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).

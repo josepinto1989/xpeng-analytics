@@ -100,9 +100,10 @@ The stable website remains available at:
 - Keep the original ZIP files supplied by XPENG.
 - Export a current `.xpeng` backup before testing a new data-storage or history
   feature.
-- The Beta and stable websites use separate browser storage because their URLs
-  are different. Importing a history into one does not automatically make it
-  available in the other.
+- The Beta and stable GitHub Pages sites share a browser origin. Use a separate
+  browser profile for Beta testing so changes to the local history and
+  preferences stay separate. Use a dedicated test Google account for Drive
+  backup, restore and archive tests.
 - Do not rely on a Beta calculation for safety, maintenance, warranty, tax, or
   accounting decisions without checking the source data.
 
