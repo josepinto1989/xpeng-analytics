@@ -894,7 +894,7 @@ body { color: var(--ink); background: var(--panel-soft); transition: background 
 .restore-observations { color: var(--mint-strong); white-space: nowrap; }
 .anomaly-card footer .observation-ok { padding: 4px 8px; color: var(--ink); text-decoration: none; }
 .quality-alerts { margin-bottom: 20px; border: 1px solid rgba(227,166,47,.35); border-radius: 11px; background: rgba(227,166,47,.055); overflow: hidden; }
-.quality-alert-body { padding: 0 16px 15px; border-top: 1px solid rgba(227,166,47,.25); }
+.quality-alert-body { padding: 0 16px 15px; }
 .odometer-gap-list { margin-top: 12px; display: grid; gap: 7px; }
 .odometer-gap-list article { min-height: 48px; padding: 8px 9px 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .odometer-gap-list article > span { display: grid; gap: 3px; }
@@ -935,7 +935,7 @@ h1{font-size:clamp(42px,5.4vw,68px);margin:15px 0 18px}
 .charging-habits-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.ownership-editor-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.journey-details-editor.is-collapsed{padding-bottom:14px}.journey-details-editor.is-collapsed .ownership-editor-heading{margin-bottom:0}
 @media(max-width:900px){.charging-habits-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.charging-habits-metrics{grid-template-columns:1fr}.ownership-editor-actions{width:100%;justify-content:stretch}.ownership-editor-actions button{flex:1}}
-.dash-panel-actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px}.dash-panel.is-collapsed .dash-panel.is-collapsed>header{border-bottom:0}.dash-panel.is-collapsed{box-shadow:0 4px 16px rgba(14,47,52,.04)}.dash-panel-scroll{max-height:var(--panel-scroll-height,360px);overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain}.dash-panel-scroll>.data-table{min-width:850px}.dash-panel-scroll>.compact-records{margin:0}.dash-panel-scroll-hint{color:var(--muted);font-size:10px}
+.dash-panel-actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px}.dash-panel.is-collapsed>header{border-bottom:0}.dash-panel.is-collapsed{box-shadow:0 4px 16px rgba(14,47,52,.04)}.dash-panel-scroll{max-height:var(--panel-scroll-height,360px);overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain}.dash-panel-scroll>.data-table{min-width:850px}.dash-panel-scroll>.compact-records{margin:0}.dash-panel-scroll-hint{color:var(--muted);font-size:10px}
 .dash-metric{min-height:96px;padding:15px 16px}.dash-metric>span{font-size:10px}.dash-metric strong{font-size:clamp(22px,1.8vw,28px)}.dash-metric strong small{font-size:11px}.dash-metric em{font-size:10px}
 .chart-wrap{padding:11px 13px 7px 5px}.recharts-cartesian-axis-tick-value{font-size:10px}.recharts-tooltip-wrapper{font-size:11px}
 .record-button,.compact-record-button{min-height:58px}.record-button small,.compact-record-button small,.route-map-meta,.route-map-toolbar small{font-size:10px}
@@ -1095,8 +1095,8 @@ body{background:var(--app-canvas)}
 .cockpit-shell .classification-filters button,.cockpit-shell .charge-history-filters button{border-color:var(--line);color:var(--muted);background:var(--panel)}
 .cockpit-shell .classification-filters button:hover,.cockpit-shell .charge-history-filters button:hover{color:var(--ink);background:var(--surface-hover)}
 .cockpit-shell .classification-filters button.is-active,.cockpit-shell .charge-history-filters button.is-active{border-color:color-mix(in srgb,var(--mint) 55%,var(--line));color:var(--mint-strong);background:var(--accent-soft)}
-.cockpit-shell .secondary-button
-.cockpit-shell .secondary-button:hover
+.cockpit-shell .secondary-button{border-color:var(--line);color:var(--ink);background:var(--panel);box-shadow:none}
+.cockpit-shell .secondary-button:hover{border-color:color-mix(in srgb,var(--mint) 55%,var(--line));color:var(--mint-strong);background:var(--accent-soft)}
 .cockpit-shell .record-button{border-color:var(--line);color:var(--ink)}
 .cockpit-shell .record-button:hover{background:var(--surface-hover)}
 .cockpit-shell .record-button.is-active{background:var(--accent-soft);border-left-color:var(--mint)}

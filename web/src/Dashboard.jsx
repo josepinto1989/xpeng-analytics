@@ -39,6 +39,7 @@ import { resolvedVehicleProfile, vehicleProfileLabel } from "./vehicle-catalog.j
 import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRangeFor, inDateRange } from "./dashboard-metrics.js";
 import { pageForMode, readPreference, savePreference, simplePages } from "./dashboard-preferences.js";
 import VehicleOverview from "./product-design/VehicleOverview.jsx";
+import ChargeChartState from "./product-design/ChargeChartState.jsx";
 import { BatteryCapacityComparison, VehicleProfileEditor } from "./product-design/VehicleBattery.jsx";
 import { Button, Disclosure, DisclosureHeading, Modal, Tabs } from "./product-design/Primitives.jsx";
 import { simpleDistanceSeries } from "./simple-dashboard-model.js";
@@ -446,7 +447,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
     <Panel title={t("cockpitRecentActivity")} subtitle={t("cockpitRecentActivityHelp")}><div className="cockpit-timeline">{events.map((event)=><button type="button" key={`${event.kind}-${event.id}`} onClick={()=>openRecord(event.kind==="journey"?"journeys":"charging",event.id)}><i className={event.kind}/><span><strong>{dateText(event.date,locale)}</strong><small>{event.kind==="journey"?t("journey"):t("chargingSession")}</small></span><b>{event.kind==="journey"?`${num(distanceValue(event.row.distanceKm,units.system),locale)} ${displayDistanceUnit}`:`+${num(event.row.batteryEnergyKwh,locale)} kWh`}</b><small>{event.kind==="journey"?`${num(consumptionValue(event.row.consumptionKwh100,units.system),locale)} ${displayConsumptionUnit}`:`${num(event.row.socStartPct,locale,0)} → ${num(event.row.socEndPct,locale,0)}%`}</small></button>)}</div></Panel>
     <Disclosure className="cockpit-details" label={t("cockpitExploreDetails")}>
     <div className="metric-grid overview-metrics"><Metric tone="mint" label={t("distance")} value={num(distanceValue(distance,units.system), locale)} unit={` ${displayDistanceUnit}`} note={`${journeys.length} ${t("journeysLower")}`} /><Metric tone="cyan" label={t("averageConsumption")} value={num(consumptionValue(consumption,units.system), locale)} unit={` ${displayConsumptionUnit}`} note={`${num(sum(daily, "regeneratedKwh"), locale)} kWh ${t("regeneratedLower")}`} /><Metric tone="violet" label={t("drivingTime")} value={num(sum(daily, "drivingHours"), locale)} unit={` ${t("hourShort")}`} note={`${trips.length} ${t("tripsLower")}`} /><Metric tone="amber" label={t("chargedEnergy")} value={num(battery, locale)} unit=" kWh" note={`${charges.length} ${t("chargesLower")}`} /><Metric tone="coral" label={t("chargeEfficiency")} value={num(wall ? battery / wall * 100 : null, locale)} unit="%" note={`${num(wall, locale)} kWh ${t("fromGrid")}`} /></div>
-    <Panel title={t("totalEnergyBalance")} subtitle={t("totalEnergyBalanceHelp")} collapsible defaultCollapsed t={t}><Chart height={245}><BarChart data={energyBalance} layout="vertical" margin={{ top: 10, right: 24, left: 24 }}><CartesianGrid stroke="var(--grid)" horizontal={false}/><XAxis type="number" unit=" kWh" tick={{ fill: "var(--muted)", fontSize: 10 }}/><YAxis type="category" dataKey="label" width={145} tick={{ fill: "var(--muted)", fontSize: 10 }}/><Tip locale={locale} suffix=" kWh"/><Bar dataKey="energyKwh" name={t("energy")} radius={[0,5,5,0]}>{energyBalance.map((row)=><Cell key={row.label} fill={row.fill}/>)}</Bar></BarChart></Chart></Panel>
+    <Panel title={t("totalEnergyBalance")} subtitle={t("totalEnergyBalanceHelp")}><Chart height={245}><BarChart data={energyBalance} layout="vertical" margin={{ top: 10, right: 24, left: 24 }}><CartesianGrid stroke="var(--grid)" horizontal={false}/><XAxis type="number" unit=" kWh" tick={{ fill: "var(--muted)", fontSize: 10 }}/><YAxis type="category" dataKey="label" width={145} tick={{ fill: "var(--muted)", fontSize: 10 }}/><Tip locale={locale} suffix=" kWh"/><Bar dataKey="energyKwh" name={t("energy")} radius={[0,5,5,0]}>{energyBalance.map((row)=><Cell key={row.label} fill={row.fill}/>)}</Bar></BarChart></Chart></Panel>
     </Disclosure>
   </div>;
 }
@@ -500,6 +501,7 @@ function SimpleDistanceChart({ daily, locale, t, units }) {
   const unit = distanceUnit(units.system);
   const hasEnergy = rows.some((row) => row.netEnergyKwh !== null);
   const label = (day) => dateText(`${day}T12:00:00`, locale);
+  const tickLabel = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
   const ranges = new Map(rows.map((row) => [row.date, row.end]));
   const coverage = `${start === end ? label(start) : `${label(start)} – ${label(end)}`} · ${t(recordedDays === 1 ? "productDistanceOneDay" : "productDistanceObservedDays").replace("{count}", num(recordedDays, locale, 0))}`;
   const bucketLabel = resolution === 1 ? "productDistanceEnergy" : "productDistanceEnergyGrouped";
@@ -511,33 +513,35 @@ function SimpleDistanceChart({ daily, locale, t, units }) {
     </header>
     <Chart height={190}><ComposedChart data={rows} margin={{ top: 8, right: 4, left: 0 }}>
       <CartesianGrid stroke="var(--grid)" vertical={false}/>
-      <XAxis dataKey="date" tickFormatter={label} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
-      <YAxis yAxisId="distance" width={46} unit={` ${unit}`} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
-      {hasEnergy && <YAxis yAxisId="energy" orientation="right" width={55} unit=" kWh" tick={{ fontSize: 10, fill: "var(--muted)" }}/>}
+      <XAxis dataKey="date" tickFormatter={(day) => tickLabel.format(new Date(`${day}T12:00:00`))} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
+      <YAxis yAxisId="distance" width={36} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
+      {hasEnergy && <YAxis yAxisId="energy" orientation="right" width={38} tick={{ fontSize: 10, fill: "var(--muted)" }}/>}
       <Tip locale={locale} labelFormatter={(day) => ranges.get(day) && ranges.get(day) !== day ? `${label(day)} – ${label(ranges.get(day))}` : label(day)}/>
       <Bar dataKey={(row) => row.distanceKm === null ? null : distanceValue(row.distanceKm, units.system)} yAxisId="distance" name={`${t("distance")} (${unit})`} fill="var(--pd-series-primary)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
       {hasEnergy && <Line dataKey="netEnergyKwh" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" dot={recordedDays === 1}/>}
-      {hasEnergy && <Legend wrapperStyle={{ fontSize: 11 }}/>}
+      <Legend wrapperStyle={{ fontSize: 11 }}/>
     </ComposedChart></Chart>
   </div>;
 }
 
-function SimpleTwoLineChart({ series, xKey, first, second, title, locale, t }) {
+function SimpleTwoLineChart({ series, xKey, first, second, title, locale, t, pending = false, failed = false }) {
   const timeline = React.useContext(JourneyTimelineContext);
   const fields = [first, second].filter(({ key }) => series.some((row) => finiteValue(row[key])));
-  if (!fields.length) return <p role="status">{t("v3NoChartReadings")}</p>;
-  return <div className="simple-mini-chart" role="group" aria-label={title}>
-    <h3>{title}</h3>
-    <Chart height={195}><LineChart data={series} margin={{ top: 8, right: 4, left: 0 }}>
+  if (timeline && !fields.length) return <p role="status">{t("v3NoChartReadings")}</p>;
+  const chart = fields.length ? <Chart height={195}><LineChart data={series} margin={{ top: 8, right: 4, left: 0 }}>
       <CartesianGrid stroke="var(--grid)" vertical={false}/>
-      <XAxis dataKey={xKey} minTickGap={32} tickFormatter={timeline?.formatTime} unit={timeline ? undefined : ` ${t("minuteShort")}`}/>
+      <XAxis dataKey={xKey} minTickGap={32} tickFormatter={timeline?.formatTime}/>
       {fields.map(({ key, unit, domain }) => <YAxis key={key} yAxisId={key} unit={` ${unit}`} domain={domain}
         width={58} orientation={key === second.key && fields.length > 1 ? "right" : "left"} tick={{ fill: "var(--muted)", fontSize: 10 }}/>)}
       <Tip locale={locale}/>
       <Legend wrapperStyle={{ fontSize: 11 }}/>
       {fields.map(({ key, label, unit, color }) => <Line key={key} yAxisId={key} dataKey={key}
         name={`${label} (${unit})`} stroke={color} strokeWidth={2} dot={series.length === 1}/>)}
-    </LineChart></Chart>
+    </LineChart></Chart> : null;
+  return <div className="simple-mini-chart" role="group" aria-label={title}>
+    <h3>{title}</h3>
+    {timeline ? chart : <ChargeChartState loading={pending} height={195}
+      message={t(pending ? "chargeChartLoading" : failed ? "chargeChartReadError" : "chargeChartNoSeries")}>{chart}</ChargeChartState>}
   </div>;
 }
 
@@ -884,8 +888,7 @@ function ChargingSimulationExports({ profile, t }) {
   const json = (value, filename) => downloadBlob(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), filename);
   const type = profile.selection.type;
   const prefix = `xpeng-${type.toLowerCase()}`;
-  return <details className="charging-simulation-export">
-    <summary>{t("chargingSimulationExport")} · {type}</summary>
+  return <Disclosure className="charging-simulation-export" label={`${t("chargingSimulationExport")} · ${type}`}>
     <p>{t("chargingSimulationHelp")}</p>
     <div className="curve-export">
       <button type="button" className="secondary-button" onClick={() => json(profile, `${prefix}-simulation.json`)}>{t("chargingSimulationJson")}</button>
@@ -894,7 +897,7 @@ function ChargingSimulationExports({ profile, t }) {
       {profile.here && <button type="button" className="secondary-button" onClick={() => json(profile.here, "xpeng-dc-here.json")}>HERE API JSON</button>}
     </div>
     {type === "DC" && <p>{t(profile.tomtom ? "dcSimulationProviderPower" : "dcSimulationProviderCoverage")}</p>}
-  </details>;
+  </Disclosure>;
 }
 
 function ChargingCalculator({ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, loading, invalidRange, onLowSocRequested, selection }) {
@@ -960,7 +963,7 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
   </section>;
 }
 
-function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption, tariff, range }) {
+function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption, tariff, range, active }) {
   const [type, setType] = useState(charges.some((charge) => charge.chargeType === "DC") ? "DC" : "AC");
   const [lowSocRequested, setLowSocRequested] = useState(false);
   const [peakBand, setPeakBand] = useState("all");
@@ -975,19 +978,20 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
   }), [charges, invalidRange, type, peakBand, lower, upper]);
   const missing = useMemo(() => matching.filter((charge) => charge.detailLoaded === false && !charge.personalCurveFailed && (!charge.personalCurve
     || (lowSocRequested && Number(charge.socStartPct) === 0 && charge.socStartPct != null && charge.socEndPct >= 10 && charge.lowSocMinutes === undefined))), [matching, lowSocRequested]);
+  const waitingForCurve = missing.some((charge) => !charge.personalCurve);
+  const missingMonth = missing[0]?.date?.slice(0, 7);
   useEffect(() => {
-    if (!missing.length) return;
-    const month = String(missing[0].date).slice(0, 7);
-    const chargeCurveIds = missing.filter((charge) => String(charge.date).startsWith(month)).map((charge) => charge.chargeId);
+    if (!active || !missing.length) return;
+    const chargeCurveIds = missing.filter((charge) => charge.date?.slice(0, 7) === missingMonth).map((charge) => charge.chargeId);
     onRequestRecordDetails?.({ chargeCurveIds });
-  }, [missing, onRequestRecordDetails]);
-  const { curve, coverage, contributingSessions } = useMemo(() => buildPersonalChargeCurve(matching), [matching]);
-  const visible = curve.filter((row) => row.source !== "none");
-  const chartSeries = curve.map((row, index) => ({
+  }, [active, missing, missingMonth, onRequestRecordDetails]);
+  const { curve, coverage, contributingSessions } = useMemo(() => buildPersonalChargeCurve(waitingForCurve ? [] : matching), [matching, waitingForCurve]);
+  const visible = useMemo(() => curve.filter((row) => row.source !== "none"), [curve]);
+  const chartSeries = useMemo(() => curve.map((row, index) => ({
     ...row,
     observedKw: row.source === "observed" ? row.medianKw : null,
     interpolatedKw: curve.slice(Math.max(0, index - 1), index + 2).some((band) => band.source === "interpolated") ? row.medianKw : null,
-  }));
+  })), [curve]);
   const peaks = CHARGE_PEAK_BANDS[type];
   const selection = { ...range, type, peakBand, minBatteryTempC: lower, maxBatteryTempC: upper, incomplete: matching.some((charge) => charge.personalCurveFailed) };
   return <div className="personal-charge-curve">
@@ -1006,19 +1010,21 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
     </div>
     <p>{t("personalCurvePeakHelp")}</p>
     {invalidRange ? <p role="status">{t("personalCurveInvalidTemp")}</p> : <>
-      <p role="status">{missing.length ? t("personalCurveLoading") : `${num(contributingSessions, locale, 0)} / ${num(matching.length, locale, 0)} ${t("personalCurveSessions")}`}</p>
-      {matching.some((charge) => charge.personalCurveFailed) && <p>{t("personalCurvePartial")}</p>}
-      {visible.length ? <>
-        <Chart height={255}><LineChart data={chartSeries} margin={{ top: 12, right: 12, left: 0 }}>
+      {!waitingForCurve && <p role="status">{`${num(contributingSessions, locale, 0)} / ${num(matching.length, locale, 0)} ${t("personalCurveSessions")}`}</p>}
+      {!!visible.length && selection.incomplete && <p role="status">{t("personalCurvePartial")}</p>}
+      <ChargeChartState loading={waitingForCurve} height={255}
+        message={t(waitingForCurve ? "personalCurveLoading" : selection.incomplete ? "personalCurvePartial" : "personalCurveEmpty")}>
+        {!!visible.length && <Chart height={255}><LineChart data={chartSeries} margin={{ top: 12, right: 12, left: 0 }}>
           <CartesianGrid stroke="var(--grid)" vertical={false}/>
           <XAxis dataKey="socPct" type="number" domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} unit="%"/>
           <YAxis width={55} unit=" kW"/>
           <Tip locale={locale} suffix=" kW"/><Legend wrapperStyle={{ fontSize: 11 }}/>
           <Line dataKey="observedKw" name={t("personalCurveMedian")} stroke={C.teal} strokeWidth={2} dot={{ r: 2 }}/>
           {visible.some((row) => row.source === "interpolated") && <Line dataKey="interpolatedKw" name={t("personalCurveInterpolated")} stroke={C.violet} strokeWidth={2} strokeDasharray="5 4" dot={false}/>}
-        </LineChart></Chart>
-        <details>
-          <summary>{t("personalCurveStats")}</summary>
+        </LineChart></Chart>}
+      </ChargeChartState>
+      {!!visible.length && <>
+        <Disclosure label={t("personalCurveStats")}>
           <div className="personal-curve-table" tabIndex={0} role="region" aria-label={t("personalCurveStats")}>
             <table><thead><tr>{["soc", "personalCurveMean", "personalCurveMedian", "personalCurveP10", "personalCurveP90", "personalCurveCount", "personalCurveConfidence", "personalCurveSource"].map((key) => <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
               <tbody>{visible.map((row) => <tr key={row.socStart}>
@@ -1029,31 +1035,71 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
               </tr>)}</tbody>
             </table>
           </div>
-        </details>
+        </Disclosure>
         <p>{t("personalCurveMethod")}</p>
         {!missing.length && <CurveExports kind="charging-curve" rows={visible} selection={selection} t={t}
           chart={{ title: `${t("personalCurveTitle")} · ${type}`, xLabel: t("soc"), yLabel: `${t("personalCurveMedian")} (kW)`,
             points: visible.map((row) => ({ x: row.socPct, y: row.medianKw, estimated: row.source === "interpolated" })), note: t("curveChartCharging"), number: (value) => num(value, locale) }}/>}
-      </> : !missing.length && <p>{t("personalCurveEmpty")}</p>}
+      </>}
     </>}
     <ChargingCalculator {...{ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, invalidRange, selection }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
   </div>;
 }
 
-function ChargingLab({charges,locale,t,units,onRequestRecordDetails}){
-  const availableTypes=useMemo(()=>["DC","AC"].filter((type)=>charges.filter((row)=>row.chargeType===type).length>=2),[charges]);
-  const [type,setType]=useState(()=>availableTypes[0]||"DC"),[firstId,setFirstId]=useState(""),[secondId,setSecondId]=useState("");
-  const candidates=useMemo(()=>newestFirst(charges.filter((row)=>row.chargeType===type)),[charges,type]);
-  useEffect(()=>{if(!availableTypes.includes(type)&&availableTypes[0])setType(availableTypes[0]);},[availableTypes,type]);
-  useEffect(()=>{setFirstId((current)=>candidates.some((row)=>row.chargeId===current)?current:(candidates[0]?.chargeId||""));setSecondId((current)=>candidates.some((row)=>row.chargeId===current)&&current!==firstId?current:(candidates.find((row)=>row.chargeId!==firstId)?.chargeId||""));},[candidates,firstId]);
-  const selected=useMemo(()=>[candidates.find((row)=>row.chargeId===firstId),candidates.find((row)=>row.chargeId===secondId)].filter(Boolean),[candidates,firstId,secondId]);
-  useEffect(()=>{const missing=selected.filter((row)=>!row.detailLoaded).map((row)=>row.chargeId);if(missing.length)onRequestRecordDetails?.({chargeIds:missing});},[onRequestRecordDetails,selected]);
-  const comparison=useMemo(()=>buildChargeComparison(selected),[selected]);
-  if(!availableTypes.length)return <Panel title={t("chargingLab")} subtitle={t("chargingLabHelp")} collapsible defaultCollapsed t={t}><ChartEmpty t={t} message={t("chargingLabNeedsSessions")}/></Panel>;
-  const colours=[C.teal,C.violet], temperatureDelta=(value)=>value==null?null:units.system==="imperial"?Number(value)*9/5:Number(value);
-  return <Panel title={t("chargingLab")} subtitle={t("chargingLabHelp")} action={<div className="charge-history-filters">{availableTypes.map((item)=><button type="button" key={item} className={type===item?"is-active":""} onClick={()=>setType(item)}>{item}</button>)}</div>} collapsible defaultCollapsed t={t}>
-    <div className="charging-lab-selectors"><label><span>{t("comparisonA")}</span><select value={firstId} onChange={(event)=>setFirstId(event.currentTarget.value)}>{candidates.map((row)=><option key={row.chargeId} value={row.chargeId}>{dateText(row.startedAtUtc,locale)} · {num(row.socStartPct,locale,0)}–{num(row.socEndPct,locale,0)}%</option>)}</select></label><label><span>{t("comparisonB")}</span><select value={secondId} onChange={(event)=>setSecondId(event.currentTarget.value)}>{candidates.filter((row)=>row.chargeId!==firstId).map((row)=><option key={row.chargeId} value={row.chargeId}>{dateText(row.startedAtUtc,locale)} · {num(row.socStartPct,locale,0)}–{num(row.socEndPct,locale,0)}%</option>)}</select></label></div>
-    <div className="charging-lab-layout"><div className="charging-lab-summaries">{comparison.analyses.map((row,index)=><article key={row.chargeId} style={{borderColor:colours[index]}}><strong>{index===0?t("comparisonA"):t("comparisonB")}</strong><span>{t("observed10to80")}<b>{row.tenToEightyMinutes==null?"—":duration(row.tenToEightyMinutes,t)}</b></span><span>{t("observed20to80")}<b>{row.twentyToEightyMinutes==null?"—":duration(row.twentyToEightyMinutes,t)}</b></span><span>{t("taperStarts")}<b>{row.taperSocPct==null?"—":`${num(row.taperSocPct,locale,0)}%`}</b></span><span>{t("peakPower")}<b>{num(row.peakPowerKw,locale)} kW</b></span><span>{t("batteryTemperatureRise")}<b>{num(temperatureDelta(row.temperatureRiseC),locale)} {temperatureUnit(units.system)}</b></span></article>)}</div>{comparison.curve.length?<Chart height={300}><LineChart data={comparison.curve} margin={{top:15,right:16,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="socPct" unit="%" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit=" kW" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix=" kW"/><Legend wrapperStyle={{fontSize:11}}/>{selected.map((row,index)=><Line key={row.chargeId} dataKey={`session${index+1}`} name={`${index===0?t("comparisonA"):t("comparisonB")} · ${dateText(row.startedAtUtc,locale)}`} stroke={colours[index]} dot={false} strokeWidth={2}/>)}</LineChart></Chart>:<ChartEmpty t={t} message={t("chargingLabLoading")}/>}</div>
+function ChargingLab({ charges, locale, t, units, onRequestRecordDetails, active }) {
+  const availableTypes = useMemo(() => ["DC", "AC"].filter((type) => charges.filter((row) => row.chargeType === type).length >= 2), [charges]);
+  const [preferredType, setType] = useState(() => availableTypes[0] || "");
+  const [firstId, setFirstId] = useState("");
+  const [secondId, setSecondId] = useState("");
+  const type = availableTypes.includes(preferredType) ? preferredType : availableTypes[0];
+  const candidates = useMemo(() => charges.filter((row) => row.chargeType === type), [charges, type]);
+  const first = candidates.find((row) => row.chargeId === firstId) ?? candidates[0];
+  const alternatives = candidates.filter((row) => row.chargeId !== first?.chargeId);
+  const second = alternatives.find((row) => row.chargeId === secondId) ?? alternatives[0];
+  const selected = useMemo(() => [first, second].filter(Boolean), [first, second]);
+  const pending = useMemo(() => selected.filter((row) => row.detailLoaded === false && !row.detailLoadFailed), [selected]);
+  useEffect(() => {
+    if (active && pending.length) onRequestRecordDetails?.({ chargeIds: pending.map((row) => row.chargeId) });
+  }, [active, onRequestRecordDetails, pending]);
+  const comparison = useMemo(() => buildChargeComparison(selected), [selected]);
+  const failed = selected.some((row) => row.detailLoadFailed);
+  const option = (row) => <option key={row.chargeId} value={row.chargeId}>
+    {dateText(row.startedAtUtc, locale)} · {num(row.socStartPct, locale, 0)}–{num(row.socEndPct, locale, 0)}%
+  </option>;
+  if (!type) return <Panel title={t("chargingLab")} subtitle={t("chargingLabHelp")}><ChartEmpty t={t} message={t("chargingLabNeedsSessions")}/></Panel>;
+  const colours = [C.teal, C.violet];
+  const temperatureDelta = (value) => value == null ? null : units.system === "imperial" ? Number(value) * 9 / 5 : Number(value);
+  return <Panel title={t("chargingLab")} subtitle={t("chargingLabHelp")} action={availableTypes.length > 1 && <label className="charge-lab-type">
+    {t("chargeType")}<select className="pd-input" value={type} onChange={(event) => setType(event.currentTarget.value)}>
+      {availableTypes.map((item) => <option key={item}>{item}</option>)}
+    </select>
+  </label>}>
+    <div className="charging-lab-selectors">
+      <label>{t("chargingLabSessionA")}<select value={first?.chargeId || ""} onChange={(event) => setFirstId(event.currentTarget.value)}>{candidates.map(option)}</select></label>
+      <label>{t("chargingLabSessionB")}<select value={second?.chargeId || ""} onChange={(event) => setSecondId(event.currentTarget.value)}>{alternatives.map(option)}</select></label>
+    </div>
+    <div className="charging-lab-layout">
+      <div className="charging-lab-summaries">{comparison.analyses.map((row, index) => <article key={row.chargeId} style={{ borderColor: colours[index] }}>
+        <strong>{t(index === 0 ? "chargingLabSessionA" : "chargingLabSessionB")}</strong>
+        <span>{t("observed10to80")}<b>{row.tenToEightyMinutes == null ? "—" : duration(row.tenToEightyMinutes, t)}</b></span>
+        <span>{t("observed20to80")}<b>{row.twentyToEightyMinutes == null ? "—" : duration(row.twentyToEightyMinutes, t)}</b></span>
+        <span>{t("taperStarts")}<b>{row.taperSocPct == null ? "—" : `${num(row.taperSocPct, locale, 0)}%`}</b></span>
+        <span>{t("peakPower")}<b>{num(row.peakPowerKw, locale)} kW</b></span>
+        <span>{t("batteryTemperatureRise")}<b>{num(temperatureDelta(row.temperatureRiseC), locale)} {temperatureUnit(units.system)}</b></span>
+      </article>)}</div>
+      <div>
+        {!pending.length && failed && comparison.curve.length > 0 && <p className="analysis-disclaimer" role="status">{t("personalCurvePartial")}</p>}
+        <ChargeChartState loading={pending.length > 0} height={300}
+          message={t(pending.length ? "chargingLabLoading" : failed ? "personalCurvePartial" : "chargingLabNoSeries")}>
+          {!!comparison.curve.length && <Chart height={300}><LineChart data={comparison.curve} margin={{ top: 15, right: 16, left: -8 }}>
+            <CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="socPct" unit="%" minTickGap={32} tick={{ fill: "var(--muted)", fontSize: 10 }}/>
+            <YAxis unit=" kW" tick={{ fill: "var(--muted)", fontSize: 10 }}/><Tip locale={locale} suffix=" kW"/><Legend wrapperStyle={{ fontSize: 11 }}/>
+            {selected.map((row, index) => <Line key={row.chargeId} dataKey={`session${index + 1}`}
+              name={`${t(index === 0 ? "chargingLabSessionA" : "chargingLabSessionB")} · ${dateText(row.startedAtUtc, locale)}`} stroke={colours[index]} strokeDasharray={index === 1 ? "5 4" : undefined} dot={false} strokeWidth={2}/>)}
+          </LineChart></Chart>}
+        </ChargeChartState>
+      </div>
+    </div>
     <p className="analysis-disclaimer">{t("chargingLabDisclaimer")}</p>
   </Panel>;
 }
@@ -1063,6 +1109,27 @@ function ChargeTechnicalSummary({ selected, locale, t, units }) {
   return <Panel title={t("chargingTechnicalDetails")} subtitle={t("chargingTechnicalDetailsHelp")} collapsible defaultCollapsed t={t}><div className="metric-grid detail-metrics"><Metric label={t("voltageRange")} value={`${num(selected.voltageMinV,locale)}–${num(selected.voltageMaxV,locale)}`} unit=" V"/><Metric label={t("peakCurrent")} value={num(selected.peakCurrentA,locale)} unit=" A"/><Metric label={t("batteryTemperatureRange")} value={`${num(temperatureValue(selected.batteryTempStartC,units.system),locale)}–${num(temperatureValue(selected.batteryTempMaxC,units.system),locale)}`} unit={` ${temperatureUnit(units.system)}`}/><Metric label={t("displayedRangeAdded")} value={num(distanceValue(rangeAdded,units.system),locale)} unit={` ${distanceUnit(units.system)}`}/><Metric label={t("cellTemperaturePositions")} value={`${num(selected.coldestCellIndex,locale,0)} / ${num(selected.hottestCellIndex,locale,0)}`} note={t("coldestHottest")}/><Metric label={t("odometer")} value={num(distanceValue(selected.odometerKm,units.system),locale,0)} unit={` ${distanceUnit(units.system)}`}/></div></Panel>;
 }
 
+function ChargeHistoryFilters({ chargeFilter, setChargeFilter, categoryFilter, setCategoryFilter, types, t }) {
+  const typeSelect = useRef(null);
+  return <div className="charge-workspace-filters">
+    <label>{t("chargeType")}<select ref={typeSelect} className="pd-input" value={chargeFilter} onChange={(event) => setChargeFilter(event.currentTarget.value)}>
+      <option value="all">{t("chargingAllTypes")}</option>
+      {types.map((type) => <option key={type}>{type}</option>)}
+    </select></label>
+    <label>{t("chargeLocation")}<select className="pd-input" value={categoryFilter} onChange={(event) => setCategoryFilter(event.currentTarget.value)}>
+      <option value="all">{t("allLocations")}</option>
+      {[...CHARGE_CATEGORIES, "unlabelled"].map((category) => <option key={category} value={category}>
+        {t(category === "unlabelled" ? category : `chargeCategory_${category}`)}
+      </option>)}
+    </select></label>
+    {(chargeFilter !== "all" || categoryFilter !== "all") && <Button variant="quiet" onClick={() => {
+      setChargeFilter("all");
+      setCategoryFilter("all");
+      typeSelect.current?.focus();
+    }}>{t("chargingClearFilters")}</Button>}
+  </div>;
+}
+
 function Charging({ data, locale, t, period, maxDate, customRange, selectedId, setSelectedId, units, onSaveOwnership, onRequestRecordDetails, filters, panel, onPanelChange }) {
   const { chargeFilter, setChargeFilter, chargeCategory: categoryFilter, setChargeCategory: setCategoryFilter } = filters;
   const ownership=useMemo(()=>ownershipMaps(data.ownership),[data.ownership]);
@@ -1070,12 +1137,18 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
   const summary = rows.slice().reverse().map((row) => ({ ...row, label: row.date?.slice(5), acEnergyKwh: row.chargeType === "AC" ? row.batteryEnergyKwh : 0, dcEnergyKwh: row.chargeType === "DC" ? row.batteryEnergyKwh : 0 }));
   const hourCounts=rows.reduce((map,row)=>{const hour=localHour(row.startedAtUtc);if(Number.isFinite(hour))map.set(hour,(map.get(hour)||0)+1);return map;},new Map()), common=[...hourCounts].sort((a,b)=>b[1]-a[1])[0], hourShare=common?common[1]/rows.length:0;
   const chargeTypes=["AC","DC"].map((type)=>{const sessions=rows.filter((row)=>row.chargeType===type);return {type,sessions:sessions.length,batteryEnergyKwh:sum(sessions,"batteryEnergyKwh"),wallEnergyKwh:sum(sessions,"wallEnergyKwh"),durationMinutes:sum(sessions,"durationMinutes")};});
-  const historyRows=rows.filter((row)=>{const category=ownership.charges.get(row.chargeId)?.category;return (chargeFilter==="all"||row.chargeType===chargeFilter)&&(categoryFilter==="all"||(categoryFilter==="unlabelled"?!category:category===categoryFilter));});
+  const historyRows = useMemo(() => rows.filter((row) => {
+    const category = ownership.charges.get(row.chargeId)?.category;
+    return (chargeFilter === "all" || row.chargeType === chargeFilter) &&
+      (categoryFilter === "all" || (categoryFilter === "unlabelled" ? !category : category === categoryFilter));
+  }), [rows, ownership, chargeFilter, categoryFilter]);
   const selected = historyRows.find((row) => row.chargeId === selectedId) ?? historyRows[0];
   const series = safe(selected?.series);
+  const pending = selected?.detailLoaded === false && !selected.detailLoadFailed;
+  const types = useMemo(() => [...new Set(["AC", "DC", ...safe(data.charges).map((row) => row.chargeType).filter(Boolean)])], [data.charges]);
   useEffect(() => {
-    if (panel === "history" && selected && !selected.detailLoaded) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
-  }, [onRequestRecordDetails, panel, selected]);
+    if (panel === "history" && pending) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
+  }, [onRequestRecordDetails, panel, pending, selected]);
   if (!rows.length) return <Empty t={t}/>;
   const selectedCost=selected && ownership.activeTariff ? chargeCostBreakdown(selected,data.ownership).cost : null;
   const observedCapacity = data.battery?.capacityKwh;
@@ -1088,7 +1161,7 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
   return <><div className="metric-grid charging-metrics"><Metric tone="mint" label={t("chargedEnergy")} value={num(sum(rows, "batteryEnergyKwh"), locale)} unit=" kWh" note={`${rows.length} ${t("chargesLower")}`} /><Metric tone="cyan" label={t("gridEnergy")} value={num(sum(rows, "wallEnergyKwh"), locale)} unit=" kWh" /><Metric tone="amber" label={t("chargeEfficiency")} value={num(efficiencyForCharges(rows), locale)} unit="%" /><Metric tone="violet" label={t("totalChargingTime")} value={duration(sum(rows,"durationMinutes"),t)} /><Metric tone="mint" label={t("maximumPower")} value={num(maximum(rows,"maxPowerKw"),locale)} unit=" kW" /><Metric tone="coral" label={t("losses")} value={num(sum(rows, "lossKwh"), locale)} unit=" kWh" note={t("totalEstimatedLosses")} /></div>
     <Tabs label={t("nav_charging")} selected={panel} onSelect={onPanelChange} preserve items={[
       { key: "history", label: t("chargeList"), content: <><div className="section-export-toolbar"><span>{historyRows.length} {t("sessionsLower")}</span><button type="button" className="secondary-button summary-export-button" disabled={!historyRows.length} onClick={()=>downloadChargingCsv(historyRows,data.ownership)}>{t("exportVisibleCsv")}</button></div>
-    <div className="master-detail"><Panel title={t("chargeList")} action={<div className="charge-filter-stack"><div className="charge-history-filters">{["all","AC","DC"].map((type)=><button key={type} type="button" className={chargeFilter===type?"is-active":""} onClick={()=>setChargeFilter(type)}>{type==="all"?t("allData"):type}</button>)}</div><div className="charge-history-filters">{["all","unlabelled",...CHARGE_CATEGORIES].map((category)=><button key={category} type="button" className={categoryFilter===category?"is-active":""} onClick={()=>setCategoryFilter(category)}>{category==="all"?t("allLocations"):category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${category}`)}</button>)}</div></div>}><div className="record-list">{historyRows.map((row) => <button key={row.chargeId} className={`record-button ${row.chargeId === selected?.chargeId ? "is-active" : ""}`} onClick={() => setSelectedId(row.chargeId)}><span><strong>{dateText(row.startedAtUtc, locale)}</strong><small>{timeText(row.startedAtUtc, locale)} <i className={`charge-type-badge type-${String(row.chargeType||"unknown").toLowerCase()}`}>{row.chargeType||"—"}</i>{ownership.charges.get(row.chargeId)?<i className="classification-badge">{ownership.charges.get(row.chargeId).category==="custom"?(ownership.charges.get(row.chargeId).label||t("chargeCategory_custom")):t(`chargeCategory_${ownership.charges.get(row.chargeId).category}`)}</i>:null}</small></span><span><strong>{num(row.batteryEnergyKwh, locale)} kWh</strong><small>{num(row.socStartPct, locale, 0)} → {num(row.socEndPct, locale, 0)}%</small></span></button>)}</div>{!historyRows.length?<div className="inline-success">{t("noChargingTypeResults")}</div>:null}</Panel>{selected ? <div className="detail-stack"><Panel title={`${dateText(selected.startedAtUtc, locale)} · ${timeText(selected.startedAtUtc, locale)}`} subtitle={`${selected.chargeType} · ${duration(selected.durationMinutes, t)}`}><div className="metric-grid detail-metrics"><Metric label={t("batteryEnergy")} value={num(selected.batteryEnergyKwh, locale)} unit=" kWh" /><Metric label={t("gridEnergy")} value={num(selected.wallEnergyKwh, locale)} unit=" kWh" /><Metric label={t("efficiency")} value={num(selected.efficiencyPct, locale)} unit="%" /><Metric label={t("maximumPower")} value={num(selected.maxPowerKw, locale)} unit=" kW" /><Metric label={t("losses")} value={num(selected.lossKwh, locale)} unit=" kWh" />{selectedCost!=null?<Metric label={t("reportEstimatedCost")} value={num(selectedCost,locale,2)} unit={` ${ownership.activeTariff.currency}`} note={ownership.activeTariff.name}/>:null}</div></Panel><ChargeTechnicalSummary selected={selected} locale={locale} t={t} units={units}/><div className="dashboard-grid two technical-grid"><Panel title={t("chargeCurve")} subtitle={t("powerAndSoc")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="powerKw" name={t("powerKw")} stroke={C.teal} dot={false} strokeWidth={2} /><Line yAxisId="b" dataKey="socPct" name={t("soc")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div><Panel title={t("productSessionTelemetry")} collapsible defaultCollapsed t={t}><div className="dashboard-grid two technical-grid"><Panel title={t("voltageCurrent")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" hide /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="voltageV" name={t("voltage")} stroke={C.violet} dot={false} /><Line yAxisId="b" dataKey="currentA" name={t("current")} stroke={C.cyan} dot={false} /></LineChart></Chart></Panel><Panel title={t("temperatureProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="batteryTempC" name={t("batteryTemperature")} stroke={C.coral} dot={false} strokeWidth={2} /></LineChart></Chart></Panel><Panel title={t("powerPeakProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="powerPeakKw" name={t("peakPower")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div></Panel></div> : <Empty t={t}/>}</div></> },
+    <div className="master-detail"><Panel title={t("chargeList")}><ChargeHistoryFilters {...{ chargeFilter, setChargeFilter, categoryFilter, setCategoryFilter, types, t }}/><div className="record-list">{historyRows.map((row) => <button key={row.chargeId} className={`record-button ${row.chargeId === selected?.chargeId ? "is-active" : ""}`} onClick={() => setSelectedId(row.chargeId)}><span><strong>{dateText(row.startedAtUtc, locale)}</strong><small>{timeText(row.startedAtUtc, locale)} <i className={`charge-type-badge type-${String(row.chargeType||"unknown").toLowerCase()}`}>{row.chargeType||"—"}</i>{ownership.charges.get(row.chargeId)?<i className="classification-badge">{ownership.charges.get(row.chargeId).category==="custom"?(ownership.charges.get(row.chargeId).label||t("chargeCategory_custom")):t(`chargeCategory_${ownership.charges.get(row.chargeId).category}`)}</i>:null}</small></span><span><strong>{num(row.batteryEnergyKwh, locale)} kWh</strong><small>{num(row.socStartPct, locale, 0)} → {num(row.socEndPct, locale, 0)}%</small></span></button>)}</div>{!historyRows.length?<div className="inline-success">{t("noChargingTypeResults")}</div>:null}</Panel>{selected ? <div className="detail-stack"><Panel title={`${dateText(selected.startedAtUtc, locale)} · ${timeText(selected.startedAtUtc, locale)}`} subtitle={`${selected.chargeType} · ${duration(selected.durationMinutes, t)}`}><div className="metric-grid detail-metrics"><Metric label={t("batteryEnergy")} value={num(selected.batteryEnergyKwh, locale)} unit=" kWh" /><Metric label={t("gridEnergy")} value={num(selected.wallEnergyKwh, locale)} unit=" kWh" /><Metric label={t("efficiency")} value={num(selected.efficiencyPct, locale)} unit="%" /><Metric label={t("maximumPower")} value={num(selected.maxPowerKw, locale)} unit=" kW" /><Metric label={t("losses")} value={num(selected.lossKwh, locale)} unit=" kWh" />{selectedCost!=null?<Metric label={t("reportEstimatedCost")} value={num(selectedCost,locale,2)} unit={` ${ownership.activeTariff.currency}`} note={ownership.activeTariff.name}/>:null}</div></Panel><ChargeTechnicalSummary selected={selected} locale={locale} t={t} units={units}/><div className="dashboard-grid two technical-grid"><Panel title={t("chargeCurve")} subtitle={t("powerAndSoc")}><ChargeChartState loading={pending} height={285} message={t(pending ? "chargeChartLoading" : selected.detailLoadFailed ? "chargeChartReadError" : "chargeChartNoSeries")}>{series.some((row) => finiteValue(row.powerKw) || finiteValue(row.socPct)) && <Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="powerKw" name={t("powerKw")} stroke={C.teal} dot={false} strokeWidth={2} /><Line yAxisId="b" dataKey="socPct" name={t("soc")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart>}</ChargeChartState></Panel></div><Panel title={t("productSessionTelemetry")} collapsible defaultCollapsed t={t}><div className="dashboard-grid two technical-grid"><Panel title={t("voltageCurrent")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" hide /><YAxis yAxisId="a" tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis yAxisId="b" orientation="right" tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Legend wrapperStyle={{ fontSize: 11 }} /><Line yAxisId="a" dataKey="voltageV" name={t("voltage")} stroke={C.violet} dot={false} /><Line yAxisId="b" dataKey="currentA" name={t("current")} stroke={C.cyan} dot={false} /></LineChart></Chart></Panel><Panel title={t("temperatureProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="batteryTempC" name={t("batteryTemperature")} stroke={C.coral} dot={false} strokeWidth={2} /></LineChart></Chart></Panel><Panel title={t("powerPeakProfile")}><Chart><LineChart data={series} margin={{ top: 12, right: 12, left: -12 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="elapsedMinutes" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><ChargingTip series={series} locale={locale} t={t} units={units}/><Line dataKey="powerPeakKw" name={t("peakPower")} stroke={C.amber} dot={false} strokeWidth={2} /></LineChart></Chart></Panel></div></Panel></div> : <Empty t={t}/>}</div></> },
       { key: "costs", label: t("chargeCostDetails"), content: selected ? <div className="product-workspace-stack"><ClassificationEditor kind="charge" recordId={selected.chargeId} ownership={data.ownership} onSave={onSaveOwnership} t={t}/></div> : <Empty t={t}/> },
       { key: "period", label: t("productPeriodAnalysis"), content: <div className="product-workspace-stack">
     <Panel title={t("chargingHabits")} subtitle={t("chargingHabitsHelp")} collapsible t={t}><div className="metric-grid detail-metrics charging-habits-metrics"><Metric tone="mint" label={t("mostCommonHour")} value={common?`${String(common[0]).padStart(2,"0")}:00`:"—"} note={common?`${common[1]} ${t("ofLower")} ${rows.length} ${t("chargesLower")}`:null}/><Metric tone="cyan" label={t("possibleSchedule")} value={common&&common[1]>=3&&hourShare>=.35?`${String(common[0]).padStart(2,"0")}:00`:t("noStrongPattern")} note={`${num(hourShare*100,locale)}% ${t("ofSample")}`}/><Metric tone="amber" label={t("recurringLimit")} value={recurring?`${recurring[0]}%`:t("noStrongPattern")} note={recurring?`${recurring[1]} ${t("sessionsLower")}`:t("minimumThreeSessions")}/><Metric tone="violet" label={t("typicalSocGain")} value={num(typicalGain,locale)} unit=" pp" note={`${rows.length} ${t("sessionsLower")}`}/></div></Panel>
@@ -1096,12 +1169,12 @@ function Charging({ data, locale, t, period, maxDate, customRange, selectedId, s
     <div className="dashboard-grid two"><Panel title={t("energyByCharge")} subtitle={t("energyByChargeHelp")}><Chart><BarChart data={summary} margin={{ top: 15, right: 10, left: -8 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix=" kWh" /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar stackId="energy" dataKey="acEnergyKwh" name="AC" fill={C.cyan} /><Bar stackId="energy" dataKey="dcEnergyKwh" name="DC" fill={C.violet} /><Bar stackId="energy" dataKey="lossKwh" name={t("losses")} fill={C.coral} radius={[4,4,0,0]} /></BarChart></Chart></Panel><Panel title={t("efficiencyTrend")}><Chart><LineChart data={summary} margin={{ top: 15, right: 10, left: -14 }}><CartesianGrid stroke="var(--grid)" vertical={false} /><XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 9 }} /><YAxis domain={[0,100]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><Tip locale={locale} suffix="%" /><Line dataKey="efficiencyPct" name={t("efficiency")} stroke={C.amber} dot={{ r: 3 }} strokeWidth={2} /></LineChart></Chart></Panel></div>
       </div> },
       { key: "lab", label: t("chargingLab"), content: <div className="product-workspace-stack">
-    <ChargingLab charges={rows} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/>
-    <Panel title={t("evStrategies")} collapsible defaultCollapsed t={t}><ChargingStrategiesPanel charges={rows} {...{ consumption, locale, t, units }}/></Panel>
+    <ChargingLab charges={rows} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails} active={panel === "lab"}/>
+    <Panel title={t("evStrategies")}><ChargingStrategiesPanel charges={rows} {...{ consumption, locale, t, units }}/></Panel>
       </div> },
       { key: "curve", label: t("personalCurveTitle"), content: <div className="product-workspace-stack">
     <Panel title={t("personalCurveTitle")} subtitle={t("personalCurveHelp")} >
-      <PersonalChargeCurve key={units.system} charges={rows} tariff={ownership.activeTariff} range={dashboardPeriod(period, maxDate, customRange)} {...{ locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption }}/>
+      <PersonalChargeCurve key={units.system} charges={rows} tariff={ownership.activeTariff} range={dashboardPeriod(period, maxDate, customRange)} active={panel === "curve"} {...{ locale, t, units, onRequestRecordDetails, capacity, capacitySource, consumption }}/>
     </Panel>
       </div> },
     ]}/>
@@ -1833,7 +1906,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const shared={data,locale,t,period,maxDate,customRange,units};
   const activeNavGroups=viewMode==="simple"?simpleNavGroups:navGroups;
   useEffect(()=>{
-    const media=window.matchMedia("(max-width: 1050px)"),sync=()=>{setCompactNavigation(media.matches);setSettingsOpen(false);};
+    const media=window.matchMedia("(max-width: 1050px)"),sync=()=>setCompactNavigation(media.matches);
     sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);
   },[]);
   const openSearch = useCallback(() => {
@@ -1949,7 +2022,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
         renderDistance={(daily) => <SimpleDistanceChart {...{ daily, locale, t, units }}/>}
         renderJourney={(journey, showMap) => <JourneyDetailSection selected={journey} trips={data.trips} {...{ locale, t, units, showMap }} mode="simple"/>}
         renderCharge={(charge) => <SimpleTwoLineChart series={sampleTimeline(safe(charge.series), 220)} xKey="elapsedMinutes"
-          title={t("v3ChargeChart")} locale={locale} t={t}
+          title={t("v3ChargeChart")} locale={locale} t={t} pending={charge.detailLoaded === false && !charge.detailLoadFailed} failed={charge.detailLoadFailed}
           first={{ key: "powerKw", label: t("chargingPower"), unit: "kW", color: "var(--mint-strong)" }}
           second={{ key: "socPct", label: t("v3BatteryLevel"), unit: "%", domain: [0, 100], color: "var(--violet)" }}/>}
         renderCapacityHistory={(history) => <SimpleCapacityHistory {...{ history, locale, t }}/>}
@@ -1978,7 +2051,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={openSearch} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} data-tutorial="data" type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover"><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button></div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
   const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={closeSettings} title={t("settings")} closeLabel={t("close")} presentation="sheet" closeOnBackdrop>
     <div className="product-settings"><p>{t("settingsHelp")}</p>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>
-    {settingsOpen && <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} {...{ locale, t }} focusRequested={focusVehicleSettings}/>}
+    <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} {...{ locale, t }} focusRequested={settingsOpen && focusVehicleSettings}/>
   </Modal>;
   return <div className={`dashboard-shell cockpit-shell product-theme view-${viewMode}`}>
     <a className="product-skip" href="#dashboard-workspace" onClick={(event) => {

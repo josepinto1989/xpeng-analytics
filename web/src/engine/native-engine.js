@@ -955,6 +955,10 @@ function monthKey(timestamp) {
   return finite(timestamp) ? new Date(timestamp * 1000).toISOString().slice(0, 7) : null;
 }
 
+function recordShardKey(record) {
+  return monthKey(Date.parse(record.startedAtUtc) / 1000) || String(record.date).slice(0, 7);
+}
+
 function monthRange(key) {
   const match = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
   if (!match) throw new Error("history_integrity");
@@ -1226,13 +1230,20 @@ export async function exportConsolidatedCsv(state, options = {}, report = () => 
   return { filename: `xpeng-consolidated-csv-${date}.zip`, payload, manifest };
 }
 
-async function loadShardSnapshot(shard, report = () => {}) {
+async function loadShardSnapshot(shard, report = () => {}, chargesOnly = false) {
   const cachedIndex = detailSnapshotCache.findIndex((entry) => entry.payload === shard.payload);
   if (cachedIndex >= 0) {
-    const [cached] = detailSnapshotCache.splice(cachedIndex, 1); detailSnapshotCache.push(cached); return cached.snapshot;
+    const [cached] = detailSnapshotCache.splice(cachedIndex, 1);
+    if (chargesOnly || !cached.chargesOnly) {
+      detailSnapshotCache.push(cached);
+      return cached.snapshot;
+    }
   }
-  const snapshot = buildSnapshot(await loadShard(shard, report));
-  detailSnapshotCache.push({ payload: shard.payload, snapshot });
+  const raw = await loadShard(shard, report);
+  const snapshot = chargesOnly
+    ? { charges: buildCharges(raw.streams.operation, raw.streams.energy, timeContext()) }
+    : buildSnapshot(raw);
+  detailSnapshotCache.push({ payload: shard.payload, snapshot, chargesOnly });
   while (detailSnapshotCache.length > 2) detailSnapshotCache.shift();
   return snapshot;
 }
@@ -1418,25 +1429,28 @@ export async function loadRecordDetails(state, request = {}, report = () => {}) 
   if (!state?.segmented) return { trips: state?.snapshot?.trips || [], journeys: state?.snapshot?.journeys || [], charges: state?.snapshot?.charges || [] };
   const journeyIds = new Set(request.journeyIds || []), tripIds = new Set(request.tripIds || []), chargeIds = new Set(request.chargeIds || []), keys = new Set();
   const curveIds = new Set(request.chargeCurveIds || []);
+  const chargesOnly = !journeyIds.size && !tripIds.size && (chargeIds.size > 0 || curveIds.size > 0);
   const curves = new Map();
   const requestedJourneyTripIds = new Set();
   for (const journey of state.snapshot.journeys || []) {
     if (!journeyIds.has(journey.journeyId)) continue;
-    keys.add(String(journey.date).slice(0, 7));
+    keys.add(recordShardKey(journey));
     for (const tripId of journey.tripIds || []) requestedJourneyTripIds.add(tripId);
   }
-  for (const trip of state.snapshot.trips || []) if (tripIds.has(trip.tripId) || requestedJourneyTripIds.has(trip.tripId)) keys.add(String(trip.date).slice(0, 7));
+  for (const trip of state.snapshot.trips || []) if (tripIds.has(trip.tripId) || requestedJourneyTripIds.has(trip.tripId)) keys.add(recordShardKey(trip));
   for (const charge of state.snapshot.charges || []) {
-    if (chargeIds.has(charge.chargeId) || curveIds.has(charge.chargeId)) keys.add(String(charge.date).slice(0, 7));
+    if (chargeIds.has(charge.chargeId) || curveIds.has(charge.chargeId)) keys.add(recordShardKey(charge));
     if (curveIds.has(charge.chargeId)) curves.set(charge.chargeId, { personalCurve: [], lowSocMinutes: null });
   }
   const details = { trips: [], journeys: [], charges: [] };
   for (const key of keys) {
     const shard = state.shards.find((candidate) => candidate.key === key); if (!shard) continue;
-    const full = await loadShardSnapshot(shard, report);
-    const shardJourneyTripIds = new Set(full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).flatMap((journey) => journey.tripIds || []));
-    details.trips.push(...full.trips.filter((trip) => tripIds.has(trip.tripId) || shardJourneyTripIds.has(trip.tripId)).map((trip) => ({ ...trip, detailLoaded: true })));
-    details.journeys.push(...full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).map((journey) => ({ ...journey, detailLoaded: true })));
+    const full = await loadShardSnapshot(shard, report, chargesOnly);
+    if (!chargesOnly) {
+      const shardJourneyTripIds = new Set(full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).flatMap((journey) => journey.tripIds || []));
+      details.trips.push(...full.trips.filter((trip) => tripIds.has(trip.tripId) || shardJourneyTripIds.has(trip.tripId)).map((trip) => ({ ...trip, detailLoaded: true })));
+      details.journeys.push(...full.journeys.filter((journey) => journeyIds.has(journey.journeyId)).map((journey) => ({ ...journey, detailLoaded: true })));
+    }
     details.charges.push(...full.charges.filter((charge) => chargeIds.has(charge.chargeId)).map((charge) => ({ ...charge, detailLoaded: true })));
     for (const charge of full.charges) {
       if (curves.has(charge.chargeId)) curves.set(charge.chargeId, chargeCurveSummary(charge.series));

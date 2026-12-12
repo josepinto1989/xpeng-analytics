@@ -76,12 +76,20 @@ async function handle(message) {
       return;
     }
     let details;
-    if (request.chargeCurveIds?.length) {
+    const chargeIds = request.chargeIds || [];
+    const curveIds = request.chargeCurveIds || [];
+    const chargesOnly = (chargeIds.length || curveIds.length) && !request.journeyIds?.length && !request.tripIds?.length;
+    if (chargesOnly) {
       try {
         details = await loadRecordDetails(state, request);
+        const found = new Map(details.charges.map((row) => [row.chargeId, row]));
+        details.charges = chargeIds.map((chargeId) => ({ ...found.get(chargeId), chargeId, detailLoaded: true, detailLoadFailed: false }));
       } catch (error) {
         console.error(error);
-        details = { chargeCurves: request.chargeCurveIds.map((chargeId) => ({ chargeId, lowSocMinutes: null, personalCurveFailed: true })) };
+        details = {
+          charges: chargeIds.map((chargeId) => ({ chargeId, detailLoadFailed: true })),
+          chargeCurves: curveIds.map((chargeId) => ({ chargeId, lowSocMinutes: null, personalCurveFailed: true })),
+        };
       }
     } else {
       details = await loadRecordDetails(state, request, guardedProgress);

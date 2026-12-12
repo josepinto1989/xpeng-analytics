@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildSnapshot, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "../src/engine/native-engine.js";
+import { buildSnapshot, clearDetailCache, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "../src/engine/native-engine.js";
 import { buildConsumptionCurve } from "../src/consumption-curve.js";
+import { chargeCurveSummary } from "../src/charging-lab.js";
 import { CURRENT_HISTORY_VERSION } from "../src/history-version.js";
 import { fixture } from "./synthetic-vehicle-fixture.mjs";
 
@@ -17,6 +18,21 @@ assert.equal(imported.skipped, false);
 const snapshot = await hydrateSnapshot(imported.state, buildSnapshot(imported.state));
 assert.ok(snapshot.trips.length >= 1, "expected at least one trip");
 assert.ok(snapshot.charges.length >= 1, "expected at least one charging session");
+const selectedCharge = snapshot.charges[0];
+const chargeRequest = { chargeIds: [selectedCharge.chargeId], chargeCurveIds: [selectedCharge.chargeId] };
+clearDetailCache();
+const firstChargeDetails = await loadRecordDetails(imported.state, chargeRequest);
+assert.deepEqual(firstChargeDetails.charges, [selectedCharge], "charge-only reads must match full monthly analysis exactly");
+assert.deepEqual(firstChargeDetails.chargeCurves, [{ chargeId: selectedCharge.chargeId, ...chargeCurveSummary(selectedCharge.series) }]);
+assert.equal(firstChargeDetails.trips.length + firstChargeDetails.journeys.length, 0);
+assert.deepEqual(await loadRecordDetails(imported.state, chargeRequest), firstChargeDetails);
+const promotedMonth = await loadRecordDetails(imported.state, { ...chargeRequest, journeyIds: [snapshot.journeys[0].journeyId] });
+assert.deepEqual(promotedMonth.charges, firstChargeDetails.charges, "a shared cache entry can be promoted to full monthly analysis");
+assert.deepEqual(promotedMonth.journeys, [snapshot.journeys[0]]);
+const correctedState = { ...imported.state, snapshot: { ...imported.state.snapshot, charges: imported.state.snapshot.charges.map((charge) =>
+  charge.chargeId === selectedCharge.chargeId ? { ...charge, date: "2026-01-01" } : charge) } };
+assert.deepEqual((await loadRecordDetails(correctedState, chargeRequest)).charges, firstChargeDetails.charges,
+  "the shard comes from UTC, even when the displayed date belongs to a different local month");
 assert.ok(snapshot.driving.speed.length >= 1, "expected driving distribution");
 assert.ok(snapshot.driving.contexts.length >= 1, "expected estimated driving-context segments");
 assert.equal(snapshot.driving.contexts[0].context, "road", "50 km/h fixture should be estimated as road-style driving");

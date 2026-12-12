@@ -476,7 +476,8 @@ export default function App() {
           return;
         }
         const replace = (existing, incoming, key) => {
-          const updates = new Map((incoming || []).map((row) => [row[key], row]));
+          if (!incoming?.length) return existing;
+          const updates = new Map(incoming.map((row) => [row[key], row]));
           return (existing || []).map((row) => updates.has(row[key]) ? { ...row, ...updates.get(row[key]) } : row);
         };
         const updated = {

@@ -241,7 +241,7 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
   }).sort(latestFirst), [model.charges, ownership, chargeFilter, chargeCategory]);
   const selected = rows.find((row) => row.chargeId === selectedChargeId) ?? rows[0];
   useEffect(() => {
-    if (selected && !selected.detailLoaded) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
+    if (selected?.detailLoaded === false && !selected.detailLoadFailed) onRequestRecordDetails?.({ chargeIds: [selected.chargeId] });
   }, [onRequestRecordDetails, selected]);
   const typical = selected && ["AC", "DC"].includes(selected.chargeType)
     ? comparedWithTypical(selected, data.charges, "durationMinutes", "chargeId", "chargeType") : null;

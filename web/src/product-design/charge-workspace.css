@@ -1,0 +1,61 @@
+.charge-chart-state {
+  display: grid;
+  min-inline-size: 0;
+  align-items: stretch;
+}
+
+.charge-chart-state > .chart-wrap { animation: charge-chart-appear 160ms ease-out; }
+@keyframes charge-chart-appear { from { opacity: .8; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .charge-chart-state > .chart-wrap { animation: none; } }
+
+.charge-chart-state .charge-chart-placeholder {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--pd-space-3);
+  margin: 0;
+  padding: var(--pd-space-4);
+  color: var(--pd-muted);
+  font-size: var(--pd-text-sm);
+  text-align: center;
+}
+
+.charge-chart-skeleton {
+  display: grid;
+  align-items: start;
+  gap: var(--pd-space-4);
+  width: min(100%, 38rem);
+  padding: var(--pd-space-2) 0 var(--pd-space-2) var(--pd-space-3);
+  border-inline-start: 1px solid var(--pd-border);
+  border-block-end: 1px solid var(--pd-border);
+}
+
+.charge-chart-skeleton i { block-size: 1px; background: var(--pd-border); }
+
+.charge-workspace-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  gap: var(--pd-space-2);
+  padding: var(--pd-space-3) var(--pd-space-4);
+  border-block-end: 1px solid var(--pd-border);
+}
+
+.charge-workspace-filters label,
+.charge-lab-type {
+  display: grid;
+  gap: var(--pd-space-1);
+  min-inline-size: 0;
+  color: var(--pd-muted);
+  font-size: var(--pd-text-sm);
+}
+
+.charge-workspace-filters .pd-button { grid-column: 1 / -1; justify-self: start; }
+
+.charging-lab-selectors { padding-block-start: var(--pd-space-4); }
+.charging-lab-selectors label { font-size: var(--pd-text-sm); }
+.charging-lab-selectors select,
+.personal-curve-controls :is(input, select) { min-block-size: var(--pd-hit); border-color: var(--pd-border-visible); }
+.charging-lab-summaries article { padding: var(--pd-space-3); }
+.charging-lab-summaries article > strong { font-size: var(--pd-text-base); }
+.charging-lab-summaries article span { font-size: var(--pd-text-sm); }
+.charging-lab-summaries article b { text-align: end; }
