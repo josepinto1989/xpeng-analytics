@@ -30,6 +30,11 @@ for (const trip of trips) {
   dailyByDate.set(trip.date, row);
 }
 const summaries = buildMonthlySummaries({ daily: [...dailyByDate.values()], journeys: trips, charges: sessions });
+const comparisonLabels = {
+  distance: "distância por dia com dados", journeys: "número de viagens por dia com dados",
+  consumption: "consumo médio", charging: "energia da rede por dia com dados",
+  efficiency: "eficiência de carregamento", parkedLoss: "perda de carga em estacionamento",
+};
 const picker = document.querySelector("#month");
 for (const { month } of summaries.slice().reverse()) picker.add(new Option(monthName(month), month));
 function showStory() {
@@ -38,8 +43,12 @@ function showStory() {
   const charging = sessions.filter(({ date }) => date.startsWith(summary.month));
   const longest = driving.reduce((best, trip) => !best || trip.distanceKm > best.distanceKm ? trip : best, null);
   const costs = charging.reduce((total, charge) => total + charge.cost, 0);
-  const change = summary.comparison?.changes.find(({ metric }) => metric === "distance");
-  const comparison = change ? `A distância por dia com dados variou ${number(change.value)}% face ao mês anterior.` : "A cobertura disponível não permite comparar com o mês anterior.";
+  const { comparable, changes } = summary.comparison;
+  const change = changes[0];
+  let comparison = "A cobertura disponível não permite comparar com o mês anterior.";
+  if (comparable) comparison = change
+    ? `A maior variação face ao mês anterior foi de ${number(Math.abs(change.value))}% (${comparisonLabels[change.metric]}, ${change.value > 0 ? "subida" : "descida"}).`
+    : "Os indicadores comparáveis variaram menos de 10% face ao mês anterior.";
   document.querySelector("#story").innerHTML = `
     <p>${summary.observedDays} dias com registos</p>
     <p class="story-lead">${number(summary.distanceKm)} km em ${summary.journeys} viagens</p>
