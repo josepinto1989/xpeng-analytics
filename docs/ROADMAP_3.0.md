@@ -71,8 +71,10 @@ does not transmit data to the planners or extrapolate missing reference values.
 
 ## F. Personal Range Simulator
 
-Estimate range for a chosen starting and ending battery level using usable
-capacity, speed, historical consumption, temperature and configuration.
+Beta 18 estimates range for a starting charge and arrival reserve using usable
+capacity, period-average consumption or steady-speed history, and an optional
+battery temperature window. Configuration effects can be entered as a manual
+consumption adjustment. Configuration-specific history remains in phase J.
 
 ## G. Battery Lifetime Analytics
 
@@ -111,4 +113,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). F through K remain roadmap items.
+[Privacy](../PRIVACY.md). G through K remain roadmap items.

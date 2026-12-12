@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-beta.18 — Phase F
+
+- Added a personal range simulator to Advanced Battery with a selectable starting charge and arrival reserve.
+- Uses period-average consumption or observed steady-speed bands with an optional battery temperature filter. Supports usable-capacity and consumption overrides for what-if scenarios.
+
 ## 3.0.0-beta.17 — AC charging simulation exports
 
 - Export AC charging scenarios and curve bands using the same calculator inputs as DC, including the station limit and energy price.

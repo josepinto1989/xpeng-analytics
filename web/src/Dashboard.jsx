@@ -27,6 +27,7 @@ import { downloadBlob, downloadChargingCsv, downloadJourneysCsv, downloadOwnersh
 import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, filterPersonalCharges, observedLowSocMinutes } from "./charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "./charging-calculator.js";
 import { buildConsumptionCurve } from "./consumption-curve.js";
+import { simulateRange } from "./range-simulator.js";
 import { curveDataFile, downloadCurveFile, routingParameters } from "./curve-export.js";
 import { buildChargingSimulationProfile } from "./charging-simulation-export.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
@@ -687,23 +688,28 @@ function RoutingProfile({ segments, t, locale }) {
   </section>;
 }
 
-function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
-  const [context, setContext] = useState("all"), [grade, setGrade] = useState("all");
-  const [minTemp, setMinTemp] = useState(""), [maxTemp, setMaxTemp] = useState("");
-  const [verySteady, setVerySteady] = useState(false);
+function useConsumptionSegments(data, period, maxDate, customRange, onRequestRecordDetails, enabled = true) {
   const range = dashboardPeriod(period, maxDate, customRange);
   const inRangeMonth = (month) => (!range.start || month >= range.start.slice(0, 7)) && (!range.end || month <= range.end.slice(0, 7));
-  const month = safe(data.driving?.pendingConsumptionMonths).find(inRangeMonth);
+  const month = enabled ? safe(data.driving?.pendingConsumptionMonths).find(inRangeMonth) : undefined;
   useEffect(() => {
     if (month) onRequestRecordDetails?.({ consumptionMonth: month });
   }, [month, onRequestRecordDetails, data.driving?.pendingConsumptionMonths]);
   const recovered = data.driving?.recoveredConsumption;
   const incomplete = Object.entries(recovered || {}).some(([key, rows]) => !rows && inRangeMonth(key));
+  const segments = useMemo(() => enabled ? [...safe(data.driving?.contexts), ...Object.values(recovered || {}).flatMap((monthRows) => monthRows || [])]
+    .filter((row) => row.stableConsumption && inPeriod(row.date, period, maxDate, customRange)) : [], [data.driving?.contexts, recovered, period, maxDate, customRange, enabled]);
+  return { range, month, incomplete, segments };
+}
+
+function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }) {
+  const [context, setContext] = useState("all"), [grade, setGrade] = useState("all");
+  const [minTemp, setMinTemp] = useState(""), [maxTemp, setMaxTemp] = useState("");
+  const [verySteady, setVerySteady] = useState(false);
+  const { range, month, incomplete, segments } = useConsumptionSegments(data, period, maxDate, customRange, onRequestRecordDetails);
   const toCelsius = (value) => value === "" ? null : units.system === "imperial" ? (Number(value) - 32) * 5 / 9 : Number(value);
   const min = toCelsius(minTemp), max = toCelsius(maxTemp);
   const invalid = min !== null && max !== null && min > max;
-  const segments = useMemo(() => [...safe(data.driving?.contexts), ...Object.values(recovered || {}).flatMap((monthRows) => monthRows || [])]
-    .filter((row) => row.stableConsumption && inPeriod(row.date, period, maxDate, customRange)), [data.driving?.contexts, recovered, period, maxDate, customRange]);
   const rows = useMemo(() => invalid ? [] : buildConsumptionCurve(segments, { context, grade, minTemp: min, maxTemp: max, verySteady }), [segments, invalid, context, grade, min, max, verySteady]);
   const display = rows.map((row) => ({
     ...row, value: consumptionValue(row.consumptionKwh100, units.system),
@@ -1008,7 +1014,60 @@ function ParkingInvestigator({parking,locale,t}){
   </Panel>;
 }
 
-function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership }) {
+function RangeSimulator({ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails, observedCapacity, averageConsumption }) {
+  const [start, setStart] = useState("80"), [reserve, setReserve] = useState("10");
+  const [speed, setSpeed] = useState("average");
+  const [temperature, setTemperature] = useState("");
+  const [adjustment, setAdjustment] = useState("0");
+  const [capacityInput, setCapacity] = useState(null);
+  const vehicle = resolvedVehicleProfile(data.ownership?.vehicleProfile);
+  const defaultCapacity = observedCapacity > 0 ? observedCapacity : vehicle?.usableCapacityKwh ?? "";
+  const capacity = capacityInput ?? defaultCapacity;
+  const speedMode = speed !== "average";
+  const { month, incomplete, segments } = useConsumptionSegments(data, period, maxDate, customRange, onRequestRecordDetails, speedMode);
+  const tempC = temperature === "" ? null : units.system === "imperial" ? (Number(temperature) - 32) * 5 / 9 : Number(temperature);
+  const bands = useMemo(() => buildConsumptionCurve(segments, tempC == null ? {} : { minTemp: tempC - 5, maxTemp: tempC + 5 }), [segments, tempC]);
+  const band = speedMode ? bands.find((row) => row.lower === Number(speed)) : null;
+  const simulation = simulateRange({ start, reserve, capacity, consumption: speedMode ? band?.consumptionKwh100 : averageConsumption, adjustment });
+  const distanceUnitLabel = distanceUnit(units.system);
+  const speedUnitLabel = speedUnit(units.system);
+  const tempUnit = temperatureUnit(units.system);
+  const readout = (value, unit, decimals = 1) => value == null ? "—" : `${num(value, locale, decimals)} ${unit}`;
+  const capacitySource = capacityInput !== null ? "rangeCapacityManual" : observedCapacity > 0 ? "calculatorObservedCapacity" : "calculatorProfileCapacity";
+  return <section className="personal-charge-curve" aria-label={t("rangeSimulator")}>
+    <div className="personal-curve-controls">
+      <label>{t("calculatorStart")} (%)<input type="number" min="0" max="100" step="any" value={start} onChange={(event) => setStart(event.target.value)}/></label>
+      <label>{t("rangeReserve")} (%)<input type="number" min="0" max="100" step="any" value={reserve} onChange={(event) => setReserve(event.target.value)}/></label>
+      <label>{t("rangeSpeed")}<select value={speed} onChange={(event) => setSpeed(event.target.value)}>
+        <option value="average">{t("rangePeriodAverage")}</option>
+        {Array.from({ length: 14 }, (_, index) => 20 + index * 10).map((lower) => <option key={lower} value={lower}>
+          {num(speedValue(lower, units.system), locale, 0)}–{num(speedValue(lower + 10, units.system), locale, 0)} {speedUnitLabel}
+        </option>)}
+      </select></label>
+      {speedMode && <label>{t("rangeBatteryTemp")} ({tempUnit})<input type="number" step="any" value={temperature} onChange={(event) => setTemperature(event.target.value)}/></label>}
+      <label>{t("rangeUsableCapacity")} (kWh)<input type="number" min="0.01" max="200" step="any" value={capacity} onChange={(event) => setCapacity(event.target.value)}/></label>
+      <label>{t("rangeConsumptionAdjustment")} (%)<input type="number" min="-50" max="200" step="any" value={adjustment} onChange={(event) => setAdjustment(event.target.value)}/></label>
+    </div>
+    {capacityInput !== null && <div><button type="button" className="secondary-button" onClick={() => setCapacity(null)}>{t("rangeResetCapacity")}</button></div>}
+    {!simulation ? <p role="status">{t("rangeInvalid")}</p> : <>
+      <dl className="calculator-results">
+        <div><dt>{t("rangeSimulatedDistance")}</dt><dd>{readout(month || simulation.distanceKm == null ? null : distanceValue(simulation.distanceKm, units.system), distanceUnitLabel, 0)}</dd></div>
+        <div><dt>{t("rangeAvailableEnergy")}</dt><dd>{readout(simulation.availableKwh, "kWh")}</dd></div>
+        <div><dt>{t("averageConsumption")}</dt><dd>{readout(month || simulation.consumption == null ? null : consumptionValue(simulation.consumption, units.system), consumptionUnit(units.system))}</dd></div>
+      </dl>
+      {simulation.availableKwh == null ? <p role="status">{t("rangeCapacityNeeded")}</p> : <p>{t(capacitySource)} {readout(Number(capacity), "kWh")}{vehicle && ` · ${[vehicle.model, vehicle.generation, vehicle.variant].filter(Boolean).join(" ")}`}</p>}
+      {month ? <p role="status">{t("consumptionLoading")}</p> : <>
+        {simulation.consumption == null && <p role="status">{t(speedMode ? "rangeNoSpeedData" : "rangeNoPeriodData")}</p>}
+        {band && <p>{num(band.tripCount, locale, 0)} {t("consumptionTrips").toLowerCase()} · {readout(distanceValue(band.distanceKm, units.system), distanceUnitLabel)} · {t("confidence")} {t(`confidence_${band.confidence}`)}</p>}
+      </>}
+      {speedMode && incomplete && <p role="status">{t("consumptionIncomplete")}</p>}
+    </>}
+    {speedMode && <p>{t("rangeTempMethod").replace("{window}", units.system === "imperial" ? "9 °F" : "5 °C")}</p>}
+    <p>{t("rangeScenarioMethod")}</p>
+  </section>;
+}
+
+function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership, onRequestRecordDetails }) {
   const battery = data.battery || {};
   const daily = safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
   const charges = safe(data.charges).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
@@ -1036,6 +1095,9 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
     <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>
     <div className="metric-grid battery-metrics"><Metric tone="mint" label={t("realRange100")} value={num(distanceValue(range100,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${num(consumptionValue(consumption,units.system),locale)} ${consumptionUnit(units.system)} ${t("inPeriodLower")}`} /><Metric tone="violet" label={t("range80to10")} value={num(distanceValue(range70,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={t("usableWindow70")} /><Metric tone="cyan" label={t("xpengPredictedRange100")} value={num(distanceValue(xpengRange,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${rangeSamples.length} ${t("eligibleSamples")}`}/><Metric tone="mint" label={t("estimatedCapacity")} value={num(capacity,locale)} unit=" kWh" note={`${history.length} ${t("qualifiedChargesLower")}`} /><Metric tone="amber" label={t("relativeSoh")} value={num(history.at(-1)?.relativeSohPct,locale)} unit="%" note={t("notBmsReading")} /><Metric tone="cyan" label={t("parkedObservedDraw")} value={num(parkedWatts,locale)} unit=" W" note={`${num(parkedEnergy,locale)} kWh ${t("measuredWhileParked")}`} /><Metric tone="coral" label={t("parkedLossPerDay")} value={num(parkedLoss,locale,2)} unit={`%/${t("dayShort")}`} note={`${num(parkedLossHour,locale,2)}%/h · ${num(distanceValue(parkedRangeLoss,units.system),locale)} ${distanceUnit(units.system)}/${t("dayShort")}`} /></div>
     <div className="method-note"><strong>{t("calculatedMetrics")}</strong><p>{t("calculatedMetricsHelp")}</p></div>
+    <Panel title={t("rangeSimulator")} subtitle={t("rangeSimulatorHelp")} collapsible defaultCollapsed t={t}>
+      <RangeSimulator key={units.system} observedCapacity={capacity} averageConsumption={consumption} {...{ data, locale, t, period, maxDate, customRange, units, onRequestRecordDetails }}/>
+    </Panel>
     <ParkingInvestigator parking={parking} locale={locale} t={t}/>
     <Panel title={t("batteryConfidenceTitle")} subtitle={t("batteryConfidenceHelp")}>
       <div className={`battery-confidence status-${healthConfidence.level}`}>
@@ -1659,7 +1721,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
   else if(section==="driving")content=<DrivingSection {...shared} onRequestRecordDetails={onRequestRecordDetails}/>;
   else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
-  else if(section==="battery")content=<BatterySection {...shared} onSaveOwnership={onSaveOwnership}/>;
+  else if(section==="battery")content=<BatterySection {...shared} {...{ onSaveOwnership, onRequestRecordDetails }}/>;
   else if(section==="tyres")content=<TyresSection {...shared}/>;
   else if(section==="activity")content=<ActivitySection {...shared}/>;
   else if(section==="trends")content=<TrendsSection {...shared}/>;

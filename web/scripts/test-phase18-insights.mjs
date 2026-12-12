@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { simulateRange } from "../src/range-simulator.js";
 import { curveDataFile, curveSvg, routingParameters } from "../src/curve-export.js";
 import { buildChargingSimulationProfile } from "../src/charging-simulation-export.js";
 import { analyseChargeSession, buildChargeComparison, buildPersonalChargeCurve, filterPersonalCharges, observedLowSocMinutes, summariseChargeCurve } from "../src/charging-lab.js";
@@ -6,6 +7,14 @@ import { estimateCharging, observedChargingEfficiency } from "../src/charging-ca
 import { buildParkingInvestigation } from "../src/parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "../src/period-comparison.js";
 import { assessDataProtection } from "../src/data-protection.js";
+
+const rangeScenario = { start: "80", reserve: "10", capacity: 80, consumption: 20, adjustment: "0" };
+assert.deepEqual(simulateRange(rangeScenario), { availableKwh: 56, consumption: 20, distanceKm: 280 });
+assert.ok(Math.abs(simulateRange({ ...rangeScenario, adjustment: "25" }).distanceKm - 224) < 1e-8);
+assert.equal(simulateRange({ ...rangeScenario, reserve: "0" }).distanceKm, 320);
+assert.equal(simulateRange({ ...rangeScenario, capacity: "" }).distanceKm, null);
+assert.equal(simulateRange({ ...rangeScenario, consumption: null }).distanceKm, null);
+assert.equal(simulateRange({ ...rangeScenario, reserve: "80" }), null);
 
 const charge = { chargeId:"c1", chargeType:"DC", maxPowerKw:100, avgPowerKw:70, batteryTempStartC:20, batteryTempEndC:30, series:[
   {elapsedMinutes:0,socPct:10,powerKw:95},{elapsedMinutes:10,socPct:40,powerKw:100},{elapsedMinutes:20,socPct:70,powerKw:90},{elapsedMinutes:25,socPct:80,powerKw:70},{elapsedMinutes:30,socPct:90,powerKw:55},{elapsedMinutes:35,socPct:95,powerKw:45},

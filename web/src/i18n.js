@@ -2,6 +2,12 @@ import { simpleCopy } from "./simple-copy.js";
 
 export const translations = {
   "pt-PT": {
+    rangeSimulator: "Simulador de autonomia", rangeSimulatorHelp: "Estima a distância que podes percorrer até à reserva que escolheres.",
+    rangeReserve: "Reserva à chegada", rangeSpeed: "Condição de condução", rangePeriodAverage: "Consumo médio do período", rangeBatteryTemp: "Temperatura da bateria",
+    rangeUsableCapacity: "Capacidade útil", rangeConsumptionAdjustment: "Ajuste de consumo", rangeResetCapacity: "Repor capacidade sugerida", rangeCapacityManual: "Capacidade introduzida:",
+    rangeSimulatedDistance: "Autonomia estimada", rangeAvailableEnergy: "Energia até à reserva", rangeInvalid: "Define uma reserva abaixo da bateria inicial, entre 0 e 100%, e um ajuste entre −50% e +200%.",
+    rangeCapacityNeeded: "Introduz uma capacidade útil superior a 0 e até 200 kWh.", rangeNoSpeedData: "Sem consumo utilizável para esta velocidade e temperatura no período selecionado.", rangeNoPeriodData: "Sem consumo médio utilizável no período selecionado.",
+    rangeTempMethod: "Quando indicada, a temperatura seleciona troços com temperatura da bateria dentro de ±{window}.", rangeScenarioMethod: "O ajuste de consumo permite simular o efeito de pneus, carga ou acessórios. Por exemplo, +10% aumenta o consumo usado na estimativa em 10%.",
     dcSimulationProviderPower: "Os parâmetros usam a potência mediana observada como aproximação do limite do carro. Cada API aplica o seu modelo de carregamento.",
     chargingSimulationExport: "Exportar para simuladores", chargingSimulationHelp: "O JSON inclui a curva, o cenário atual e as estimativas de tempo e custo disponíveis. O CSV inclui os troços da curva, em percentagem, kWh e kW.",
     chargingSimulationJson: "Cenário JSON", chargingSimulationCsv: "Curva CSV", dcSimulationProviderCoverage: "Os parâmetros HERE e TomTom precisam de capacidade útil e cobertura observada contínua de 0 a 100%.",
@@ -240,6 +246,12 @@ export const translations = {
     dataProtectionKicker: "Proteção do histórico", dataProtectionTitle: "Estado dos teus dados", dataProtectionHelp: "Confirma rapidamente se o histórico recente e os backups estão protegidos.", dataProtection_good: "Protegido", dataProtection_attention: "Requer atenção", dataProtection_risk: "Em risco", latestTelemetry: "Última telemetria", daysAgo: "dias atrás", recoverableWindow: "Janela ainda recuperável", recoverableWindowHelp: "estimativa baseada na janela móvel de 30 dias", portableProtection: "Histórico portátil", protectedStatus: "Protegido", notProtectedStatus: "Sem backup", protectedByDrive: "cópia atual no Google Drive", protectedOnDevice: "cópia guardada neste browser", protectionNeeded: "exporta um .xpeng ou ativa um backup", upToDate: "Atualizado", updateNeeded: "Precisa de atualização", rawSourcesProtected: "fontes RAW protegidas", noRawSourcesProtected: "nenhuma fonte RAW protegida", coverageWarnings: "Avisos de cobertura", possibleExportGaps: "intervalos possíveis entre exports", odometerGaps: "avanços do odómetro sem telemetria", noCoverageWarnings: "nenhum aviso conhecido", dataProtectionDisclaimer: "A janela recuperável é uma estimativa. A XPENG pode fornecer dados incompletos mesmo dentro do período selecionado.", dataUnavailable: "Sem dados",
   },
   en: {
+    rangeSimulator: "Range simulator", rangeSimulatorHelp: "Estimate how far you can drive before reaching your chosen reserve.",
+    rangeReserve: "Arrival reserve", rangeSpeed: "Driving condition", rangePeriodAverage: "Period average consumption", rangeBatteryTemp: "Battery temperature",
+    rangeUsableCapacity: "Usable capacity", rangeConsumptionAdjustment: "Consumption adjustment", rangeResetCapacity: "Reset suggested capacity", rangeCapacityManual: "Entered capacity:",
+    rangeSimulatedDistance: "Estimated range", rangeAvailableEnergy: "Energy above reserve", rangeInvalid: "Set a reserve below the starting level, both from 0 to 100%, and an adjustment from −50% to +200%.",
+    rangeCapacityNeeded: "Enter a usable capacity above 0 and up to 200 kWh.", rangeNoSpeedData: "No usable consumption for this speed and temperature in the selected period.", rangeNoPeriodData: "No usable average consumption in the selected period.",
+    rangeTempMethod: "When entered, temperature selects sections with battery readings within ±{window}.", rangeScenarioMethod: "Use the consumption adjustment to model tyres, load or accessories. For example, +10% increases the consumption used in the estimate by 10%.",
     dcSimulationProviderPower: "The parameters use observed median power as a proxy for the car’s limit. Each API applies its own charging model.",
     chargingSimulationExport: "Export for simulators", chargingSimulationHelp: "JSON includes the curve, current scenario, and any available time and cost estimates. CSV lists the curve sections in percent, kWh and kW.",
     chargingSimulationJson: "Scenario JSON", chargingSimulationCsv: "Curve CSV", dcSimulationProviderCoverage: "HERE and TomTom parameters require usable capacity and continuous observed coverage from 0 to 100%.",
