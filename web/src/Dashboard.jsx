@@ -673,19 +673,27 @@ function Driving({ data, locale, t, period, maxDate, customRange }) {
     <div className="dashboard-grid two"><Panel title={t("speedDistribution")} subtitle={t("speedDistributionHelp")}><Chart><BarChart data={speedRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.mint} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("acceleratorUse")} subtitle={t("acceleratorUseHelp")}><Chart><BarChart data={pedalRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("ggDiagram")} subtitle={t("ggDiagramHelp")}><Chart><ScatterChart margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="lateralG" name={t("lateralAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="longitudinalG" name={t("longitudinalAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={gg} fill={C.violet}/></ScatterChart></Chart></Panel><Panel title={t("dynamicEvents")} subtitle={t("dynamicEventsHelp")}><div className="compact-records">{events.slice(0,12).map((row,index)=><div key={`${row.timestampUtc}-${index}`}><span><strong>{t(`event_${row.kind}`)}</strong><small>{dateText(row.timestampUtc,locale)} · {timeText(row.timestampUtc,locale)}</small></span><span><strong>{num(row.valueG,locale,2)} g</strong><small>{num(row.speedKmh,locale)} km/h</small></span></div>)}</div></Panel></div></>;
 }
 
-function ChargingCalculator({ type, matching, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, loading, onLowSocRequested }) {
+function ChargingCalculator({ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, loading, invalidRange, onLowSocRequested }) {
   const [start, setStart] = useState("20"), [target, setTarget] = useState("80");
+  const [mode, setMode] = useState("history");
   const [power, setPower] = useState({});
+  const [manualEfficiency, setManualEfficiency] = useState(null);
+  const manual = mode === "manual";
+  const pending = !manual && loading;
   const flatTariff = tariff?.model === "flat" && tariff.category === "all" ? tariff : null;
   const [priceInput, setPrice] = useState(null);
   const [currencyInput, setCurrency] = useState(null);
-  const chargerKw = power[type] ?? (type === "AC" ? "11" : "150");
+  const powerKey = `${mode}-${type}`;
+  const chargerKw = power[powerKey] ?? (type === "AC" ? "11" : "150");
   const price = priceInput ?? flatTariff?.pricePerKwh ?? "";
   const currency = currencyInput ?? flatTariff?.currency ?? tariff?.currency ?? "EUR";
-  const lowSoc = start !== "" && Number(start) === 0 && Number(target) === 10;
+  const lowSoc = !manual && start !== "" && Number(start) === 0 && Number(target) === 10;
   useEffect(() => onLowSocRequested(lowSoc), [lowSoc, onLowSocRequested]);
-  const efficiencyPct = useMemo(() => observedChargingEfficiency(matching), [matching]);
-  const result = estimateCharging({ start, target, chargerKw, capacityKwh: capacity, efficiencyPct, price, consumption, curve, coverage });
+  const historicalEfficiency = useMemo(() => observedChargingEfficiency(matching), [matching]);
+  const typeEfficiency = useMemo(() => observedChargingEfficiency(charges.filter((charge) => charge.chargeType === type)), [charges, type]);
+  const efficiencyPct = manual ? (manualEfficiency ?? (typeEfficiency == null ? "90" : String(Math.round(typeEfficiency * 10) / 10))) : historicalEfficiency;
+  const invalidEfficiency = manual && (!finiteValue(efficiencyPct) || efficiencyPct <= 0 || efficiencyPct > 100);
+  const result = estimateCharging({ start, target, chargerKw, capacityKwh: capacity, efficiencyPct, price, consumption, curve, coverage, mode });
   const observed = lowSoc ? matching.filter((charge) => finiteValue(charge.maxPowerKw) && charge.maxPowerKw <= Number(chargerKw))
     .map((charge) => charge.lowSocMinutes === undefined ? observedLowSocMinutes(charge.series) : charge.lowSocMinutes)
     .filter((minutes) => minutes > 0) : [];
@@ -694,29 +702,32 @@ function ChargingCalculator({ type, matching, curve, coverage, capacity, capacit
   const measure = (value, unit) => value == null ? "—" : `${num(value, locale, 1)} ${unit}`;
   const coverageText = result?.ranges.map(({ from, to }) => `${percent(from)}–${percent(to)}`).join(", ");
   const results = result ? [
-    [result.complete ? t("calculatorDuration") : t("calculatorPartialDuration"), loading ? "—" : time(result.coveredMinutes)],
-    [t("calculatorTimeRange"), !loading && result.fastMinutes != null ? `${time(result.fastMinutes)} – ${time(result.slowMinutes)}` : "—"],
+    [result.complete ? t("calculatorDuration") : t("calculatorPartialDuration"), pending ? "—" : time(result.coveredMinutes)],
+    ...(!manual ? [[t("calculatorTimeRange"), !pending && result.fastMinutes != null ? `${time(result.fastMinutes)} – ${time(result.slowMinutes)}` : "—"]] : []),
     [t("batteryEnergy"), measure(result.batteryKwh, "kWh")], [t("gridEnergy"), measure(result.gridKwh, "kWh")],
-    [t("losses"), measure(result.lossKwh, "kWh")], [t("averagePower"), loading ? "—" : measure(result.averageKw, "kW")],
+    [t("losses"), measure(result.lossKwh, "kWh")], [t("averagePower"), pending ? "—" : measure(result.averageKw, "kW")],
     [t("estimatedChargingCost"), result.cost == null ? "—" : new Intl.NumberFormat(locale, { style: "currency", currency }).format(result.cost)],
     [t("calculatorRange"), measure(result.rangeKm == null ? null : distanceValue(result.rangeKm, units.system), distanceUnit(units.system))],
   ] : [];
   return <section className="charging-calculator" aria-label={t("calculatorTitle")}>
     <h3>{t("calculatorTitle")}</h3>
-    <p>{t("calculatorHelp")}</p>
+    <p>{t(manual ? "calculatorManualHelp" : "calculatorHelp")}</p>
     <div className="personal-curve-controls">
+      <label>{t("calculatorMode")}<select value={mode} onChange={(event) => setMode(event.target.value)}><option value="history">{t("calculatorHistoryMode")}</option><option value="manual">{t("calculatorManualMode")}</option></select></label>
       <label>{t("calculatorStart")} (%)<input type="number" min="0" max="100" step="any" value={start} onChange={(event) => setStart(event.target.value)}/></label>
       <label>{t("calculatorTarget")} (%)<input type="number" min="0" max="100" step="any" value={target} onChange={(event) => setTarget(event.target.value)}/></label>
-      <label>{t("calculatorCharger")} (kW)<input type="number" min="0.01" step="any" value={chargerKw} onChange={(event) => setPower({ ...power, [type]: event.target.value })}/></label>
+      <label>{t(manual ? "calculatorEffectivePower" : "calculatorCharger")} (kW)<input type="number" min="0.01" step="any" value={chargerKw} onChange={(event) => setPower({ ...power, [powerKey]: event.target.value })}/></label>
+      {manual && <label>{t("efficiency")} (%)<input type="number" min="0.01" max="100" step="any" value={efficiencyPct} onChange={(event) => setManualEfficiency(event.target.value)}/></label>}
       <label>{t("calculatorPrice")} ({currency}/kWh)<input type="number" min="0" step="any" value={price} onChange={(event) => setPrice(event.target.value)}/></label>
       <label>{t("calculatorCurrency")}<select value={currency} onChange={(event) => setCurrency(event.target.value)}>{TARIFF_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</select></label>
     </div>
-    {!result ? <p role="status">{t("calculatorInvalid")}</p> : <>
-      {loading ? <p role="status">{t("personalCurveLoading")}</p> : !result.complete && <p role="status">{coverageText ? `${t("calculatorCovered")} ${coverageText}` : t("calculatorNoCoverage")}</p>}
+    {!result || invalidEfficiency || (!manual && invalidRange) ? <p role="status">{t(invalidEfficiency ? "calculatorInvalidEfficiency" : !manual && invalidRange ? "personalCurveInvalidTemp" : "calculatorInvalid")}</p> : <>
+      {pending ? <p role="status">{t("personalCurveLoading")}</p> : !result.complete && <p role="status">{coverageText ? `${t("calculatorCovered")} ${coverageText}` : t("calculatorNoCoverage")}</p>}
       <dl className="calculator-results">{results.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {lowSoc && <p>{t("calculatorObservedLow")} {observed.length ? `${time(median(observed))} · ${observed.length} ${t("sessionsLower")}` : !loading && t("calculatorObservedLowNone")}</p>}
       <p>{capacity == null ? t("calculatorNoCapacity") : `${t(capacitySource)} ${measure(capacity, "kWh")}`}{efficiencyPct == null ? ` · ${t("calculatorNoEfficiency")}` : ` · ${t("efficiency")} ${percent(efficiencyPct)}`}</p>
-      <p>{t("calculatorMethod")}{result.interpolated ? ` ${t("calculatorInterpolation")}` : ""}</p>
+      <p>{t(manual ? "calculatorManualMethod" : "calculatorMethod")}{result.interpolated ? ` ${t("calculatorInterpolation")}` : ""}</p>
+      {manual && manualEfficiency === null && typeEfficiency == null && <p>{t("calculatorAssumedEfficiency")}</p>}
     </>}
   </section>;
 }
@@ -792,8 +803,8 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
         </details>
         <p>{t("personalCurveMethod")}</p>
       </> : !missing.length && <p>{t("personalCurveEmpty")}</p>}
-      <ChargingCalculator {...{ type, matching, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
     </>}
+    <ChargingCalculator {...{ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, invalidRange }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
   </div>;
 }
 

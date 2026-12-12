@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.0-beta.13 — Manual charging power
+
+- Added a constant-power charging calculation alongside the historical curve, with editable efficiency.
+
 ## 3.0.0-beta.12 — Phase C
 
 - Added a charging calculator using personal curves, available charger power and the selected charging filters.

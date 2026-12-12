@@ -113,6 +113,14 @@ async function check(browser, name, mobile = false) {
   await targetLevel.fill("10");
   await calculator.getByText("The curve does not cover this battery interval.").waitFor();
   await calculator.getByText(/Observed time from 0 to 10%: no complete sessions/).waitFor();
+  await calculator.getByLabel("Calculation method").selectOption("manual");
+  await calculator.getByLabel("Effective charging power").fill("4.5");
+  const slowManual = await calculator.locator(".calculator-results dd").first().innerText();
+  await calculator.getByLabel("Effective charging power").fill("11");
+  const fastManual = await calculator.locator(".calculator-results dd").first().innerText();
+  assert.match(fastManual, /\d+ min/);
+  assert.notEqual(fastManual, slowManual);
+  await calculator.getByLabel("Calculation method").selectOption("history");
   await personalCurve.locator("summary").click();
   assert.ok(await personalCurve.getByRole("rowheader").count() > 0);
   await personalCurve.getByLabel("Min. starting temperature").fill("28");

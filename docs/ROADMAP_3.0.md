@@ -35,6 +35,7 @@ Observed peaks alone cannot identify a charger's nominal power.
 Beta 12 adds the calculator to the personal charging curve. A partial interval
 shows its covered sections. The 0–10% result includes the observed median and
 session count when complete readings exist in the selection.
+Beta 13 adds a manual constant-power scenario with adjustable efficiency.
 
 Use the personal curves with start and target battery percentages, charger
 power, charge type and temperature. Estimate duration and its likely interval,

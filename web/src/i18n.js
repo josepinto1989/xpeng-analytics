@@ -2,6 +2,10 @@ import { simpleCopy } from "./simple-copy.js";
 
 export const translations = {
   "pt-PT": {
+    calculatorMode: "Método de cálculo", calculatorHistoryMode: "Curva do histórico", calculatorManualMode: "Potência manual",
+    calculatorEffectivePower: "Potência efetiva de carga", calculatorManualHelp: "Indica a potência média que esperas que o carro receba do posto.",
+    calculatorManualMethod: "O cálculo assume potência constante e aplica a eficiência indicada. Em DC, a potência pode baixar à medida que a bateria enche.",
+    calculatorAssumedEfficiency: "A eficiência inicial de 90% é uma hipótese que podes ajustar.", calculatorInvalidEfficiency: "Introduz uma eficiência superior a 0 e até 100%.",
     calculatorTitle: "Calculadora de carregamento", calculatorHelp: "Usa o tipo de carga e os filtros de pico e temperatura selecionados acima.",
     calculatorStart: "Bateria inicial", calculatorTarget: "Bateria pretendida", calculatorCharger: "Potência disponível no posto", calculatorPrice: "Preço da energia", calculatorCurrency: "Moeda",
     calculatorDuration: "Tempo estimado", calculatorPartialDuration: "Tempo dos troços cobertos", calculatorTimeRange: "Intervalo pelo histórico", calculatorRange: "Autonomia recuperada",
@@ -220,6 +224,10 @@ export const translations = {
     dataProtectionKicker: "Proteção do histórico", dataProtectionTitle: "Estado dos teus dados", dataProtectionHelp: "Confirma rapidamente se o histórico recente e os backups estão protegidos.", dataProtection_good: "Protegido", dataProtection_attention: "Requer atenção", dataProtection_risk: "Em risco", latestTelemetry: "Última telemetria", daysAgo: "dias atrás", recoverableWindow: "Janela ainda recuperável", recoverableWindowHelp: "estimativa baseada na janela móvel de 30 dias", portableProtection: "Histórico portátil", protectedStatus: "Protegido", notProtectedStatus: "Sem backup", protectedByDrive: "cópia atual no Google Drive", protectedOnDevice: "cópia guardada neste browser", protectionNeeded: "exporta um .xpeng ou ativa um backup", upToDate: "Atualizado", updateNeeded: "Precisa de atualização", rawSourcesProtected: "fontes RAW protegidas", noRawSourcesProtected: "nenhuma fonte RAW protegida", coverageWarnings: "Avisos de cobertura", possibleExportGaps: "intervalos possíveis entre exports", odometerGaps: "avanços do odómetro sem telemetria", noCoverageWarnings: "nenhum aviso conhecido", dataProtectionDisclaimer: "A janela recuperável é uma estimativa. A XPENG pode fornecer dados incompletos mesmo dentro do período selecionado.", dataUnavailable: "Sem dados",
   },
   en: {
+    calculatorMode: "Calculation method", calculatorHistoryMode: "Historical curve", calculatorManualMode: "Manual power",
+    calculatorEffectivePower: "Effective charging power", calculatorManualHelp: "Enter the average power you expect the car to draw from the charger.",
+    calculatorManualMethod: "This calculation assumes constant power and applies the entered efficiency. DC charging power can drop as the battery fills.",
+    calculatorAssumedEfficiency: "The starting efficiency of 90% is an adjustable assumption.", calculatorInvalidEfficiency: "Enter an efficiency above 0 and up to 100%.",
     calculatorTitle: "Charging calculator", calculatorHelp: "Uses the charge type, peak and temperature filters selected above.",
     calculatorStart: "Starting battery level", calculatorTarget: "Target battery level", calculatorCharger: "Available charger power", calculatorPrice: "Energy price", calculatorCurrency: "Currency",
     calculatorDuration: "Estimated time", calculatorPartialDuration: "Time for covered sections", calculatorTimeRange: "Range from history", calculatorRange: "Range added",
