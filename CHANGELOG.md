@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0-beta.20 — Product redesign candidate
+
+- Reworked Simple Overview, with a period observation, a combined distance and energy chart, and links to recent journeys and charges.
+- Added dated vehicle readings to both modes and retained the underlying history, import and local backup flows.
+- Reorganised Advanced navigation and separated charging, battery, driving and ownership tools into workspaces. Moved XOS comparison to My XPENG with a shortcut from Trends.
+- Updated the tutorial and Settings, including responsive layout and keyboard navigation. Added a local component gallery and a privacy-preserving analytics parity check.
+
 ## 3.0.0-beta.19 — Phases G–K
 
 - Added battery exposure, equivalent cycles and DC charging history for the selected period.

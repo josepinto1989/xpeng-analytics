@@ -33,6 +33,23 @@
 - A verificação responsiva usou dimensões emuladas e um navegador integrado. A revisão de contraste, leitor de ecrã, Firefox/Safari e aparelhos reais, mais medições em histórico longo, permanece como critério de implementação.
 - Depois da escolha visual, confirmar a hierarquia dos dois modos, abrir a primeira fatia do plano e repetir os testes de equivalência do histórico antes de qualquer publicação.
 
-## Condição para implementação
+## Implementação aprovada
 
-A primeira entrega termina com os protótipos locais para escolha visual. O design system formal, a galeria de componentes e a migração integram a etapa posterior à aprovação.
+O estudo foi fechado em `132a3c9`. O proprietário aprovou B para Simples, C para Avançado e a identidade automóvel de A nos dois. A aplicação em staging foi confirmada em `9c73eab`, base da comparação. Mantém-se o checkout separado `codex/3.0-product-design` e as alterações preexistentes na cópia original.
+
+| Fase | Progresso desta etapa |
+|---|---|
+| 1 · Design System | Tokens, componentes React, temas, galeria, documentação de design e arquitetura e regras em `AGENTS.md`. |
+| 2 · Estrutura | Grupos Avançados, modo visível em mobile, atalhos, foco de navegação, diálogo nativo de definições, progresso e ajuda contextual. |
+| 3 · Simples | Visão geral com observação, resumo, gráfico e atividade recente. Viagens com SOC observado, carregamentos com atalhos para ferramentas, bateria com acesso ao simulador e O meu carro com leituras. |
+| 4 · Avançado | Carregamentos separados em Histórico, Custos, Análise, Laboratório e Curva. Bateria em Estado, Autonomia, Utilização, Estacionamento, Medições e Configuração. Dinâmica, Curva de consumo e O meu XPENG com vistas próprias. Impacto XOS agora em O meu XPENG, ligado de Tendências. |
+| 5 · Veículo | Componente de leituras datadas reutilizado nos dois modos. A imagem é o SUV ilustrativo já incluído. A autonomia indicada mantém o rótulo próprio. |
+| 6 · Paridade | 12 verificações iguais antes/depois com histórico sintético e pessoal. Suite web, fase A, Python, build e auditoria de dependências executados. |
+| 7 · Refinamento | Comparação renderizada com dados sintéticos. Ajustes ao destaque quando falta comparação e à hierarquia de telemetria/custos. A matriz mantém a cobertura restante por módulo. |
+| 8 · Candidato | Versão beta.20, changelog, roadmap, guia e matriz atualizados. A aprovação oficial continua separada desta fase. |
+
+O Design System está no commit `287c042` e a migração de interface em `89ef588`. Os testes de browser passaram em Chrome, Edge e Firefox com desktop e largura móvel emulados. A ronda adicional de Chrome verificou 70 combinações, percorreu os grupos avançados e confirmou a reabertura do Relatório ao regressar a Avançado. As medições de heap e os limites de cobertura por funcionalidade constam do guia e da matriz.
+
+### Continuidade
+
+Abrir `pnpm --dir web dev --port 4198` para a aplicação e `node design-lab/serve.mjs` para o estudo. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).

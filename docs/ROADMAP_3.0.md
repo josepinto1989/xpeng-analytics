@@ -4,6 +4,15 @@ The staging channel hosts 3.0 candidates. The existing [roadmap](ROADMAP.md)
 continues to track the earlier releases, compatibility work and commitments.
 Promotion to production requires explicit owner approval.
 
+## Product design candidate
+
+Beta 20 applies the approved Personal Intelligence approach to Simple,
+Professional Analytics to Advanced, and shared automotive identity through
+dated vehicle readings. See the [design system](DESIGN_SYSTEM.md), [implementation
+progress](design/PROGRESS.md) and [preservation matrix](design/FEATURE_PRESERVATION_MATRIX.md).
+The matrix records which workflows have browser evidence and where manual
+acceptance or additional coverage is needed.
+
 ## A. Simple and Advanced
 
 Beta 10 incorporated feedback on compact charts, parked battery use,
