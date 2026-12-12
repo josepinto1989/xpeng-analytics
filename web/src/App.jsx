@@ -453,6 +453,17 @@ export default function App() {
         detailRequestsRef.current.delete(message.requestId);
         const details = message.details || {}, current = snapshotRef.current;
         if (!current) return;
+        if (details.batteryExposure) {
+          const { month, rows, failed } = details.batteryExposure;
+          if (!current.quality?.pendingExposureMonths?.includes(month)) return;
+          const byDate = new Map((rows || []).map((row) => [row.date, row]));
+          const updated = { ...current, battery: { ...current.battery, daily: current.battery.daily.map((row) => ({ ...row, ...byDate.get(row.date) })) },
+            quality: { ...current.quality, pendingExposureMonths: current.quality.pendingExposureMonths.filter((key) => key !== month),
+              failedExposureMonths: [...(current.quality.failedExposureMonths || []), ...(failed ? [month] : [])] } };
+          snapshotRef.current = updated;
+          setSnapshot(updated);
+          return;
+        }
         if (details.consumption) {
           const { month, rows, failed } = details.consumption;
           const driving = current.driving;
@@ -1179,6 +1190,7 @@ export default function App() {
       chargeIds: [...new Set(request?.chargeIds || [])],
       chargeCurveIds: [...new Set(request?.chargeCurveIds || [])],
       consumptionMonth: request?.consumptionMonth || undefined,
+      exposureMonth: request?.exposureMonth || undefined,
     };
     const requestId = JSON.stringify(normalized);
     if (detailRequestsRef.current.has(requestId)) return;

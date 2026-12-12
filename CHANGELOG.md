@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0-beta.19 — Phases G–K
+
+- Added battery exposure, equivalent cycles and DC charging history for the selected period.
+- Added a dated XOS change log with equal before/after comparison windows.
+- Added historical AC/DC charging strategy comparisons and range added per minute.
+- Added dated vehicle configurations, a cost ledger and cost per distance with energy coverage checks.
+- Added local comparison against an imported consumption-curve JSON.
+
 ## 3.0.0-beta.18 — Phase F
 
 - Added a personal range simulator to Advanced Battery with a selectable starting charge and arrival reserve.

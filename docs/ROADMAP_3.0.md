@@ -78,11 +78,16 @@ consumption adjustment. Configuration-specific history remains in phase J.
 
 ## G. Battery Lifetime Analytics
 
+Beta 19 adds these observations and reconstructs exposure from older histories on demand.
+
 Track equivalent full cycles, cumulative energy, temperature exposure, observed
 time at high and low battery levels, and exposure to fast charging. Report
 observed conditions and quantify coverage before interpreting estimates.
 
 ## H. Software Update Impact
+
+Beta 19 records XOS versions and compares equal windows with driving usage,
+battery temperature and GPS availability as context. Weather records are unavailable in the imported telemetry.
 
 Record XOS versions and update dates. Compare consumption, charging,
 regeneration, range, parked losses and efficiency before and after each update.
@@ -90,16 +95,28 @@ Show relevant differences in weather, routes and usage where available.
 
 ## I. Charging Optimisation
 
+Beta 19 compares observed charge windows against the same AC/DC baseline.
+
 Explore useful charging windows, a charging performance score, range recovered
 per minute and comparisons across strategies and the vehicle's own baseline.
 
 ## J. Configurations and total cost of ownership
+
+Beta 19 records dated configurations and costs. It reports observed consumption
+by configuration period and cost per distance when charging costs are covered.
 
 Track tyres, bike racks, trailers, roof boxes, payload and other configurations.
 Extend costs to purchase, estimated depreciation, insurance, maintenance, tyres,
 energy and finance. Calculate total cost per kilometre where evidence supports it.
 
 ## K. Community benchmarks
+
+Beta 19 compares a local consumption-curve JSON against the same filtered
+speed bands. [OpenEV Data](https://open-ev-data.github.io/latest/dataset/SCHEMA/)
+and [FuelEconomy.gov](https://fueleconomy.gov/feg/ws/) offer vehicle and test-cycle
+references. These do not provide comparable owner speed-band distributions,
+so this candidate does not include them in the comparison. The reference file
+remains in the open browser view.
 
 Research local reference-profile imports and public aggregated datasets. Any
 future sharing model requires explicit owner approval. A central telemetry
@@ -113,4 +130,4 @@ observed history. The model stays on the owner's device.
 
 Import, calculations and history remain local. Google Drive is optional and
 owned by the user. Existing map and Drive requests are documented in
-[Privacy](../PRIVACY.md). G through K remain roadmap items.
+[Privacy](../PRIVACY.md). Phases A–K are available for beta validation.

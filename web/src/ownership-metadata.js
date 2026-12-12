@@ -11,6 +11,13 @@ export const JOURNEY_LABELS = ["personal", "business", "commute", "custom"];
 export const CHARGE_CATEGORIES = ["home", "work", "public", "custom"];
 export const TARIFF_CURRENCIES = [...allowedCurrencies];
 export const REMINDER_TYPES = [...allowedReminderTypes];
+export const OWNERSHIP_COST_TYPES = ["purchase", "depreciation", "insurance", "maintenance", "tyres", "energy", "finance"];
+export const VEHICLE_CONFIG_TYPES = ["tyres", "roofBox", "bikeRack", "trailer", "payload", "other"];
+const validDate = (value) => {
+  const date = String(value ?? "");
+  const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date ? date : "";
+};
 
 export function emptyOwnershipMetadata() {
   return { journeyLabels: [], chargeCategories: [], tariffs: [], activeTariffId: "", reminders: [], vehicleProfile: { variantId: "", customModel: "", usableCapacityKwh: null } };
@@ -54,7 +61,20 @@ export function validateOwnershipMetadata(value) {
     customModel: text(input.vehicleProfile?.customModel, 60),
     usableCapacityKwh: Number.isFinite(profileCapacity) && profileCapacity >= 20 && profileCapacity <= 200 ? profileCapacity : null,
   };
-  return { journeyLabels, chargeCategories, tariffs, activeTariffId, reminders, vehicleProfile };
+  const softwareUpdates = unique(input.softwareUpdates, (item) => {
+    const date = validDate(item?.date), version = text(item?.version, 40);
+    return date && version ? { id: text(item.id, 80), date, version } : null;
+  }, 250);
+  const configurations = unique(input.configurations, (item) => {
+    const start = validDate(item?.start), end = validDate(item?.end), name = text(item?.name);
+    return start && name && (!item.end || end >= start) && VEHICLE_CONFIG_TYPES.includes(item.kind) ? { id: text(item.id, 80), start, end, name, kind: item.kind } : null;
+  }, 500);
+  const ownershipCosts = unique(input.ownershipCosts, (item) => {
+    const date = validDate(item?.date), amount = Number(item?.amount);
+    return date && amount > 0 && amount <= 1_000_000 && OWNERSHIP_COST_TYPES.includes(item.kind) && allowedCurrencies.has(item.currency)
+      ? { id: text(item.id, 80), date, amount, kind: item.kind, currency: item.currency, note: text(item.note, 120) } : null;
+  }, 5000);
+  return { journeyLabels, chargeCategories, tariffs, activeTariffId, reminders, vehicleProfile, softwareUpdates, configurations, ownershipCosts };
 }
 
 export function ownershipMaps(value) {

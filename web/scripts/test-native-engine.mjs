@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildSnapshot, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setRawArchives } from "../src/engine/native-engine.js";
+import { buildSnapshot, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "../src/engine/native-engine.js";
 import { buildConsumptionCurve } from "../src/consumption-curve.js";
 import { CURRENT_HISTORY_VERSION } from "../src/history-version.js";
 import { fixture } from "./synthetic-vehicle-fixture.mjs";
@@ -175,6 +175,19 @@ if (!process.argv[2]) {
   const oldConsumption = await importHistory(await exportHistory(gps.state));
   assert.deepEqual(buildSnapshot(oldConsumption).driving.pendingConsumptionMonths, ["2026-12"]);
   assert.equal((await loadConsumptionMonth(oldConsumption, "2026-12")).length, curveRows.length);
+  for (const shard of gps.state.shards) {
+    delete shard.summary.quality.batteryExposureReady;
+    for (const row of shard.summary.battery.daily) delete row.socSeconds;
+  }
+  const described = setOwnershipMetadata(gps.state, {
+    softwareUpdates: [{ id: "update", date: "2026-12-04", version: "5.9" }],
+    configurations: [{ id: "config", start: "2026-12-04", name: "Winter tyres", kind: "tyres" }],
+    ownershipCosts: [{ id: "cost", date: "2026-12-04", amount: 40, kind: "energy", currency: "EUR" }],
+  });
+  const restoredUse = await importHistory(await exportHistory(described));
+  assert.deepEqual(restoredUse.ownership, described.ownership);
+  assert.deepEqual(buildSnapshot(restoredUse).quality.pendingExposureMonths, ["2026-12"]);
+  assert.equal((await loadConsumptionMonth(restoredUse, "2026-12", "batteryExposure"))[0].socSeconds, 360);
   for (const [speed, expected] of [[25, "urban"], [65, "road"], [110, "motorway"]]) {
     const contextFixture = fixture(speed), contextImport = await importArchive(emptyState(), contextFixture.buffer.slice(contextFixture.byteOffset, contextFixture.byteOffset + contextFixture.byteLength), `${expected}.zip`, () => {}, 2_000_000_000);
     const contexts = buildSnapshot(contextImport.state).driving.contexts;

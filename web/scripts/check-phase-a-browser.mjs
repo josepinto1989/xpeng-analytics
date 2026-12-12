@@ -132,6 +132,10 @@ async function check(browser, name, mobile = false) {
   await personalCurve.getByLabel("Charge type").selectOption("DC");
   await personalCurve.getByText("There are no power and battery readings for these filters.").waitFor();
   await personalCurve.getByLabel("Min. starting temperature").clear();
+  const strategy = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Charging strategies", exact: true }) });
+  await strategy.locator(".panel-collapse-button").click();
+  await strategy.getByRole("rowheader", { name: /AC/ }).first().waitFor();
+  await strategy.getByRole("rowheader", { name: /DC/ }).first().waitFor();
   if (name === "chrome" && !mobile) {
     await startLevel.fill("55");
     await targetLevel.fill("65");
@@ -179,9 +183,14 @@ async function check(browser, name, mobile = false) {
       const file = await event;
       assert.equal(file.suggestedFilename(), `xpeng-consumption-curve.${format.toLowerCase()}`);
       verify(await readFile(await file.path()));
+      if (format === "JSON") await file.saveAs(resolve(output, "reference-consumption.json"));
     }
     await consumption.locator("summary").filter({ hasText: "Route planner parameters" }).click();
     assert.equal(await consumption.getByLabel("ABRP · approximate reference consumption").inputValue(), "");
+    await consumption.getByText("Compare with another curve", { exact: true }).click();
+    await consumption.getByLabel("Import consumption curve (JSON)").setInputFiles(resolve(output, "reference-consumption.json"));
+    const benchmark = consumption.getByRole("region", { name: "Compare with another curve" });
+    await benchmark.getByText("0 %", { exact: true }).first().waitFor();
   }
   await consumption.getByLabel("Route gradient").selectOption("uphill");
   await consumption.getByText("No eligible driving sections for this period and filters.").waitFor();
@@ -200,6 +209,34 @@ async function check(browser, name, mobile = false) {
   await simulator.getByText("No usable consumption for this speed and temperature in the selected period.").waitFor();
   await simulator.getByLabel("Arrival reserve").fill("90");
   await simulator.getByText(/Set a reserve below/).waitFor();
+  const lifetime = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Battery lifetime use", exact: true }) });
+  await lifetime.locator(".panel-collapse-button").click();
+  await lifetime.getByText(/Observed coverage:.*h SOC/).waitFor();
+  if (name === "chrome" && !mobile) {
+    const groups = page.locator(".dashboard-sidebar nav");
+    await groups.locator('[data-tutorial="energy"] .nav-group-toggle').click();
+    await groups.getByRole("button", { name: "Trends", exact: true }).click();
+    const xos = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "XOS update impact", exact: true }) });
+    await xos.locator(".panel-collapse-button").click();
+    await xos.getByLabel("XOS version").fill("5.9-test");
+    await xos.getByLabel("Update date").fill("2026-12-06");
+    await xos.getByRole("button", { name: "Record update" }).click();
+    await xos.getByRole("columnheader", { name: /Before/ }).waitFor();
+    await groups.locator('[data-tutorial="vehicle"] .nav-group-toggle').click();
+    await groups.getByRole("button", { name: "My XPENG", exact: true }).click();
+    const ledger = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Configurations and ownership costs", exact: true }) });
+    await ledger.locator(".panel-collapse-button").click();
+    await ledger.locator('input[name="name"]').fill("Winter tyres");
+    await ledger.locator('input[name="start"]').fill("2026-12-04");
+    await ledger.getByRole("button", { name: "Add configuration" }).click();
+    await ledger.getByRole("rowheader", { name: /Winter tyres/ }).waitFor();
+    await ledger.getByLabel("Cost type").selectOption("energy");
+    await ledger.locator('input[name="date"]').fill("2026-12-04");
+    await ledger.locator('input[name="amount"]').fill("50");
+    await ledger.getByRole("button", { name: "Add cost" }).click();
+    await ledger.getByText(/uses manually recorded energy costs/).waitFor();
+    await groups.getByRole("button", { name: "Battery", exact: true }).click();
+  }
   await page.getByRole("button", { name: /Simple/ }).filter({ hasText: "The essentials" }).click();
   assert.match(await textOf(page, ".simple-big"), /\d.*km/);
   if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-battery.png"), animations: "disabled" });

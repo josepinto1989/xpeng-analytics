@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { batteryLifetime, chargingStrategies, configurationUsage, ownershipTotals, parseBenchmark, softwareImpact } from "../src/personal-ev-analytics.js";
+import { validateOwnershipMetadata } from "../src/ownership-metadata.js";
 import { simulateRange } from "../src/range-simulator.js";
 import { curveDataFile, curveSvg, routingParameters } from "../src/curve-export.js";
 import { buildChargingSimulationProfile } from "../src/charging-simulation-export.js";
@@ -20,7 +22,33 @@ const charge = { chargeId:"c1", chargeType:"DC", maxPowerKw:100, avgPowerKw:70, 
   {elapsedMinutes:0,socPct:10,powerKw:95},{elapsedMinutes:10,socPct:40,powerKw:100},{elapsedMinutes:20,socPct:70,powerKw:90},{elapsedMinutes:25,socPct:80,powerKw:70},{elapsedMinutes:30,socPct:90,powerKw:55},{elapsedMinutes:35,socPct:95,powerKw:45},
 ] };
 const analysed=analyseChargeSession(charge);
+const featureData = { daily: [{ date: "2026-12-01", distanceKm: 100, netEnergyKwh: 20, energyUsedKwh: 24 }, { date: "2026-12-02", distanceKm: 70, netEnergyKwh: 28 }, { date: "2026-12-03", distanceKm: 100, netEnergyKwh: 15 }],
+  charges: [{ date: "2026-12-01", chargeId: "one", chargeType: "DC", durationMinutes: 30, batteryEnergyKwh: 40, wallEnergyKwh: 50, socStartPct: 20, socEndPct: 70 }],
+  battery: { daily: [{ date: "2026-12-01", socSeconds: 100, highSocSeconds: 20, temperatureSeconds: 90, hotSeconds: 12 }] },
+  ownership: { ownershipCosts: [{ id: "purchase", date: "2026-12-01", amount: 30000, kind: "purchase", currency: "EUR" }, { id: "dep", date: "2026-12-01", amount: 100, kind: "depreciation", currency: "EUR" }, { id: "e", date: "2026-12-01", amount: 20, kind: "energy", currency: "EUR" }] } };
+const beforeUpdate = { start: "2026-12-01", end: "2026-12-01" };
+assert.equal(batteryLifetime(featureData, beforeUpdate, 80).equivalentCycles, .5);
+assert.equal(batteryLifetime(featureData, beforeUpdate, 80).hotSeconds, 12);
+assert.equal(batteryLifetime(featureData, beforeUpdate, null).equivalentCycles, null);
+const impact = softwareImpact(featureData, "2026-12-02", 7, 80);
+assert.equal(impact.before.consumptionKwh100, 20);
+assert.equal(impact.after.consumptionKwh100, 15);
+assert.equal(impact.after.chargingEfficiencyPct, null);
+assert.equal(impact.before.parkedLossPctPerDay, null);
+assert.equal(chargingStrategies([...featureData.charges, ...featureData.charges], 20)[0].score, 100);
+assert.equal(chargingStrategies(featureData.charges, 20)[0].score, null);
+assert.ok(Math.abs(chargingStrategies(featureData.charges, 20)[0].rangePerMinuteKm - 20 / 3) < 1e-8);
+assert.equal(ownershipTotals(featureData, beforeUpdate, "EUR", "depreciation").perKm, 1.2);
+assert.equal(ownershipTotals(featureData, beforeUpdate, "EUR", "purchase").cost, 30020);
+assert.equal(ownershipTotals(featureData, beforeUpdate, "USD", "purchase").perKm, null);
+assert.equal(ownershipTotals({ ...featureData, ownership: { ownershipCosts: featureData.ownership.ownershipCosts.slice(0, 2) } }, beforeUpdate, "EUR", "depreciation").perKm, null);
+assert.equal(configurationUsage(featureData, beforeUpdate).consumption, 20);
+assert.equal(validateOwnershipMetadata({ softwareUpdates: [{ id: "a", version: "5.8", date: "2026-02-30" }] }).softwareUpdates.length, 0);
 const exportRows = [{ lower: 50, upper: 60, consumptionKwh100: 12, confidence: "medium" }, { lower: 100, upper: 110, consumptionKwh100: 18, confidence: "high" }];
+const referenceJson = await curveDataFile("json", "consumption-curve", exportRows, { grade: "flat" }).text();
+assert.equal(parseBenchmark(referenceJson).bands.length, 2);
+assert.equal(parseBenchmark(referenceJson).selection.grade, "flat");
+assert.throws(() => parseBenchmark(referenceJson.replace('"flat"', '"invalid"')), /benchmark_filters/);
 const planner = routingParameters(exportRows, { confidence: "medium", consumptionKwh100: 19.23 });
 assert.deepEqual(planner, { here: "55,0.12,105,0.18", tomtom: "55,12:105,18", reference: 19.2 });
 assert.equal(routingParameters([exportRows[0], { ...exportRows[1], consumptionKwh100: 8 }]).tomtom, null);

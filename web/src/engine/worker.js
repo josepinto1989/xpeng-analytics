@@ -63,14 +63,15 @@ async function handle(message) {
   }
   if (message?.type === "load_details") {
     const request = message.request || {};
-    if (request.consumptionMonth) {
-      const month = request.consumptionMonth;
+    if (request.consumptionMonth || request.exposureMonth) {
+      const month = request.exposureMonth || request.consumptionMonth;
+      const kind = request.exposureMonth ? "batteryExposure" : "consumption";
       try {
-        const rows = await loadConsumptionMonth(state, month);
-        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { consumption: { month, rows } } });
+        const rows = await loadConsumptionMonth(state, month, kind);
+        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { [kind]: { month, rows } } });
       } catch (error) {
         console.error(error);
-        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { consumption: { month, failed: true } } });
+        self.postMessage({ type: "details_loaded", requestId: message.requestId, details: { [kind]: { month, failed: true } } });
       }
       return;
     }

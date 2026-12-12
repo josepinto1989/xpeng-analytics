@@ -729,6 +729,31 @@ export function odometerCoverageGaps(operation) {
   return gaps;
 }
 
+function batteryExposure(energy, local) {
+  const days = new Map(), soc = energy.columns.soc_pct, temp = energy.columns.battery_temp_max_c;
+  for (let i = 1; i < energy.time.length; i++) {
+    const seconds = energy.time[i] - energy.time[i - 1];
+    if (seconds <= 0 || seconds > MAX_GAP) continue;
+    const date = local(energy.time[i - 1]).date;
+    let row = days.get(date);
+    if (!row) {
+      row = { socSeconds: 0, lowSocSeconds: 0, highSocSeconds: 0, temperatureSeconds: 0, coldSeconds: 0, hotSeconds: 0 };
+      days.set(date, row);
+    }
+    if (finite(soc?.[i - 1]) && finite(soc?.[i])) {
+      row.socSeconds += seconds;
+      if (soc[i - 1] <= 10 && soc[i] <= 10) row.lowSocSeconds += seconds;
+      if (soc[i - 1] >= 90 && soc[i] >= 90) row.highSocSeconds += seconds;
+    }
+    if (finite(temp?.[i - 1]) && finite(temp?.[i])) {
+      row.temperatureSeconds += seconds;
+      if (temp[i - 1] <= 0 && temp[i] <= 0) row.coldSeconds += seconds;
+      if (temp[i - 1] >= 40 && temp[i] >= 40) row.hotSeconds += seconds;
+    }
+  }
+  return days;
+}
+
 function advanced(operation, energy, status, local) {
   const speedBands = ["0–30", "30–50", "50–90", "90–120", "120–150", "150+"], pedalBands = ["0–10", "10–25", "25–50", "50–75", "75–100"];
   const band = (v, limits, labels) => labels[limits.findIndex((x) => v < x)] ?? labels.at(-1), speed = new Map(), pedal = new Map(), heat = new Map(), gg = new Map(), events = new Map();
@@ -746,7 +771,7 @@ function advanced(operation, energy, status, local) {
   }
   const tyres = new Map(); let lastTyre = 0;
   for (let i = 0; i < status.time.length; i++) { if (status.time[i] - lastTyre < 300) continue; lastTyre = status.time[i]; const date = local(status.time[i]).date, row = tyres.get(date) || { fl: [], fr: [], rl: [], rr: [], temp: [] }, ei = indexAt(energy.time, status.time[i]); [["fl", "tyre_pressure_fl_kpa"], ["fr", "tyre_pressure_fr_kpa"], ["rl", "tyre_pressure_rl_kpa"], ["rr", "tyre_pressure_rr_kpa"]].forEach(([target, key]) => { const value = val(status, key, i); if (finite(value)) row[target].push(value); }); const temp = val(energy, "battery_temp_min_c", ei); if (finite(temp)) row.temp.push(temp); tyres.set(date, row); }
-  const battery = new Map(), rangeSamples = []; let lastRange = 0;
+  const battery = new Map(), rangeSamples = [], exposure = batteryExposure(energy, local); let lastRange = 0;
   for (let i = 0; i < energy.time.length; i++) { const timestamp = energy.time[i], date = local(timestamp).date, row = battery.get(date) || { soc: [], min: [], max: [], spread: [], range: [] }, soc = val(energy, "soc_pct", i), tempMin = val(energy, "battery_temp_min_c", i), tempMax = val(energy, "battery_temp_max_c", i), displayed = val(energy, "displayed_range_km", i); if (finite(soc)) row.soc.push(soc); if (finite(tempMin)) row.min.push(tempMin); if (finite(tempMax)) row.max.push(tempMax); if (finite(tempMin) && finite(tempMax)) row.spread.push(tempMax - tempMin); if (finite(soc) && finite(displayed) && soc >= 30 && soc <= 95 && timestamp - lastRange >= 600) { lastRange = timestamp; const implied = displayed / soc * 100; if (implied >= 200 && implied <= 800) { row.range.push(implied); rangeSamples.push({ date, timestampUtc: iso(timestamp), socPct: rounded(soc, 1), displayedRangeKm: rounded(displayed, 1), impliedFullRangeKm: rounded(implied, 1) }); } } battery.set(date, row); }
   return {
     speed: [...speed].map(([key, seconds]) => { const [date, bandName] = key.split("|"); return { date, band: bandName, seconds: Math.round(seconds) }; }),
@@ -755,7 +780,7 @@ function advanced(operation, energy, status, local) {
     events: [...events].flatMap(([key, rows]) => { const [date, kind] = key.split("|"); return rows.slice(0, 5).map((row) => ({ date, kind, timestampUtc: iso(row.timestamp), valueG: rounded(row.value, 3), speedKmh: rounded(row.speedKmh, 1) })); }),
     heatmap: [...heat].map(([key, seconds]) => { const [date, weekdayIndex, hourIndex] = key.split("|"); return { date, weekdayIndex: Number(weekdayIndex), hourIndex: Number(hourIndex), drivingMinutes: rounded(seconds / 60, 1) }; }),
     tyres: [...tyres].sort().map(([date, row]) => { const fl = median(row.fl), fr = median(row.fr), rl = median(row.rl), rr = median(row.rr), values = [fl, fr, rl, rr].filter(finite); return { date, frontLeftKpa: rounded(fl, 1), frontRightKpa: rounded(fr, 1), rearLeftKpa: rounded(rl, 1), rearRightKpa: rounded(rr, 1), averageKpa: rounded(average(values), 1), frontImbalanceKpa: rounded(finite(fl) && finite(fr) ? Math.abs(fl - fr) : NaN, 1), rearImbalanceKpa: rounded(finite(rl) && finite(rr) ? Math.abs(rl - rr) : NaN, 1), batteryTempMinC: rounded(median(row.temp), 1), samples: Math.max(row.fl.length, row.fr.length, row.rl.length, row.rr.length) }; }),
-    batteryDaily: [...battery].sort().map(([date, row]) => ({ date, socMinPct: rounded(minFinite(row.soc), 1), socMaxPct: rounded(maxFinite(row.soc), 1), batteryTempMinC: rounded(minFinite(row.min), 1), batteryTempMaxC: rounded(maxFinite(row.max), 1), temperatureSpreadMaxC: rounded(maxFinite(row.spread), 1), impliedRangeMedianKm: rounded(median(row.range), 1), impliedRangeP10Km: rounded(percentile(row.range, .1), 1), impliedRangeP90Km: rounded(percentile(row.range, .9), 1), impliedRangeSamples: row.range.length })),
+    batteryDaily: [...battery].sort().map(([date, row]) => ({ date, ...exposure.get(date), socMinPct: rounded(minFinite(row.soc), 1), socMaxPct: rounded(maxFinite(row.soc), 1), batteryTempMinC: rounded(minFinite(row.min), 1), batteryTempMaxC: rounded(maxFinite(row.max), 1), temperatureSpreadMaxC: rounded(maxFinite(row.spread), 1), impliedRangeMedianKm: rounded(median(row.range), 1), impliedRangeP10Km: rounded(percentile(row.range, .1), 1), impliedRangeP90Km: rounded(percentile(row.range, .9), 1), impliedRangeSamples: row.range.length })),
     rangeSamples,
   };
 }
@@ -1079,20 +1104,21 @@ function combineSnapshots(shards, metadata = {}) {
     battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: rows(["battery", "parking"]).sort((a, b) => String(b.startedAtUtc).localeCompare(String(a.startedAtUtc))), daily: uniqueRows(rows(["battery", "daily"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))), rangeSamples: rows(["battery", "rangeSamples"]), tyres: uniqueRows(rows(["battery", "tyres"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))) },
     activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: rows(["activity", "heatmap"]) },
     gps: { tracks: gpsTracks, matchedCount: journeys.filter((row) => row.gps).length, matchedTripCount: mappedTripIds.size, duplicateCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.duplicateCount || 0), 0), ignoredTrackCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.ignoredTrackCount || 0), 0), diagnosticCounts: { partial: gpsTracks.filter((row) => row.partialMatch).length, sparse: gpsTracks.filter((row) => row.sparseRecording).length, clockAdjusted: gpsTracks.filter((row) => Number(row.clockOffsetMinutes)).length } },
-    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= 2) ? 2 : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
+    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= 2) ? 2 : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])), pendingExposureMonths: shards.filter((shard) => !shard.summary.quality?.batteryExposureReady && shard.summary.battery?.daily?.length).map((shard) => shard.key) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
   };
 }
 
-export async function loadConsumptionMonth(state, month) {
+export async function loadConsumptionMonth(state, month, kind = "consumption") {
   const shard = state?.shards?.find((row) => row.key === month);
   if (!shard) return [];
   const snapshot = await loadShardSnapshot(shard);
+  if (kind === "batteryExposure") return snapshot.battery.daily;
   return snapshot.driving.contexts.filter((row) => row.stableConsumption);
 }
 
 async function createShard(rawState, key, report = () => {}) {
   const shardState = sliceRawState(rawState, key), full = buildSnapshot(shardState, report), summary = compactSnapshot(full), payload = new Blob([await exportLegacyHistory(shardState)]);
-  summary.quality = { ...summary.quality, analysisVersion: 2, consumptionCurveReady: true };
+  summary.quality = { ...summary.quality, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
   return { key, summary, payload, rawBytes: Object.values(shardState.streams).reduce((total, stream) => total + stream.time.byteLength + Object.values(stream.columns).reduce((sumBytes, column) => sumBytes + column.byteLength, 0), 0) };
 }
 

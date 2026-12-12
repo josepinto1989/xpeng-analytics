@@ -1,7 +1,7 @@
 {
   "name": "xpeng-analytics-web",
   "private": true,
-  "version": "3.0.0-beta.18",
+  "version": "3.0.0-beta.19",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
