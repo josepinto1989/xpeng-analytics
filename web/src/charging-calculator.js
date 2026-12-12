@@ -21,16 +21,20 @@ function coveredSlices(band, coverage, start, target) {
   return slices;
 }
 
+export function chargingSlices(curve, coverage, start = 0, target = 100) {
+  return curve.flatMap((band, index) => {
+    if (band.source === "interpolated" && (!coverage[index - 1]?.some(([, to]) => to >= band.socStart)
+      || !coverage[index + 1]?.some(([from]) => from <= band.socEnd))) return [];
+    return coveredSlices(band, coverage[index] ?? [], start, target);
+  });
+}
+
 export function estimateCharging({ start, target, chargerKw, capacityKwh, efficiencyPct, price, consumption, curve, coverage, mode = "history" }) {
   if (![start, target, chargerKw].every(hasValue) || start < 0 || target > 100 || Number(start) >= Number(target) || !positive(chargerKw)) return null;
   start = Number(start);
   target = Number(target);
   const manual = mode === "manual";
-  const slices = manual ? [] : curve.flatMap((band, index) => {
-    if (band.source === "interpolated" && (!coverage[index - 1]?.some(([, to]) => to >= band.socStart)
-      || !coverage[index + 1]?.some(([from]) => from <= band.socEnd))) return [];
-    return coveredSlices(band, coverage[index] ?? [], start, target);
-  });
+  const slices = manual ? [] : chargingSlices(curve, coverage, start, target);
   const ranges = [];
   for (const { from, to } of slices) {
     const last = ranges.at(-1);

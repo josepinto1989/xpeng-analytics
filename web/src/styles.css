@@ -1257,3 +1257,5 @@ body{background:var(--app-canvas)}
 .routing-profile { display: grid; gap: 10px; padding-top: 12px; }
 .routing-profile h3 { margin: 0; }
 .routing-profile label { overflow-wrap: anywhere; }
+.dc-simulation-export[open] { display: grid; }
+.dc-simulation-export p, .dc-simulation-export .curve-export { margin-top: 8px; }

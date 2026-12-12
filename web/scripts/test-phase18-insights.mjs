@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { curveDataFile, curveSvg, routingParameters } from "../src/curve-export.js";
+import { buildDcSimulationProfile } from "../src/charging-simulation-export.js";
 import { analyseChargeSession, buildChargeComparison, buildPersonalChargeCurve, filterPersonalCharges, observedLowSocMinutes, summariseChargeCurve } from "../src/charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "../src/charging-calculator.js";
 import { buildParkingInvestigation } from "../src/parking-investigator.js";
@@ -51,6 +52,17 @@ const makeLowCurve = (start) => buildPersonalChargeCurve([10, 12, 14].map((power
   series: [start, 7].map((socPct) => ({ socPct, powerKw })) })));
 const calculation = { start: 0, target: 10, chargerKw: 10, capacityKwh: 80, efficiencyPct: 80, price: 0, consumption: 20 };
 const full = estimateCharging({ ...calculation, ...makeLowCurve(0) });
+const partialDc = buildDcSimulationProfile({ ...calculation, ...makeLowCurve(3), price: .4, currency: "EUR" });
+assert.equal(partialDc.bands[0].socStartPct, 3);
+assert.equal(partialDc.bands[0].batteryStartKwh, 2.4);
+assert.equal(partialDc.estimate.coveredMinutes, 42);
+assert.equal(partialDc.estimate.cost, 4);
+assert.equal(partialDc.tomtom, null);
+assert.equal(partialDc.here, null);
+const dcFullCurve = buildPersonalChargeCurve([{ socStartPct: 0, socEndPct: 100, personalCurve: Array(20).fill(100) }]);
+const dcFull = buildDcSimulationProfile({ ...calculation, ...dcFullCurve });
+assert.deepEqual(dcFull.tomtom.chargingParameters.batteryCurve.at(-1), { stateOfChargeInkWh: 76, maxPowerInkW: 100 });
+assert.match(dcFull.here["ev[chargingCurve]"], /^0,100,2,100,.*80,100$/);
 assert.deepEqual([full.complete, full.batteryKwh, full.gridKwh, full.lossKwh, full.coveredMinutes, full.averageKw, full.cost, full.rangeKm], [true, 8, 10, 2, 60, 10, 0, 40]);
 assert.equal(full.fastMinutes, 60);
 assert.equal(full.slowMinutes, 60);

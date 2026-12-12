@@ -53,6 +53,13 @@ shown for context. Historical tyre and payload configurations remain in phase J.
 Beta 15 exports filtered consumption and charging curves locally as CSV, JSON,
 SVG and PNG. CSV and JSON use metric units. The JSON includes the filters.
 
+Beta 16 adds DC simulation JSON and band CSV. The JSON includes the current
+calculator inputs and outputs. Provider fragments use typical observed input
+power as a proxy for the vehicle limit and require contiguous observed 0–100%
+coverage. HERE uses kWh/kW support points and its own efficiency assumptions.
+TomTom uses a piecewise-constant `chargingParameters.batteryCurve`. Pricing
+is carried by the generic scenario and the calculator.
+
 - [ABRP](https://abrp.featurebase.app/en/help/articles/3305478-reference-consumption) uses a manually entered reference consumption at 110 km/h. The app supplies an approximate value from qualifying flat samples around that speed.
 - [HERE Routing API v8](https://docs.here.com/routing/docs/routing-v8-calculate-consumption-section) uses `ev[freeFlowSpeedTable]` pairs in km/h and kWh/km.
 - [TomTom Long Distance EV Routing API](https://docs.tomtom.com/long-distance-ev-routing-api/documentation/tomtom-maps/long-distance-ev-routing) uses `constantSpeedConsumptionInkWhPerHundredkm` pairs. The app omits the parameter when the observed points fail the documented range and extrapolation constraints.

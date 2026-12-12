@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-beta.16 — DC charging simulation exports
+
+- Export a DC charging scenario with the selected charge window, station limit, input power by battery band, efficiency, price and calculated time and cost.
+- Generate HERE and TomTom charging-curve parameter fragments when the battery capacity and full observed curve are available.
+
 ## 3.0.0-beta.15 — Phase E
 
 - Export the personal consumption and charging curves locally as CSV, JSON, SVG or PNG.

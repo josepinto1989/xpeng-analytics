@@ -30,7 +30,7 @@ const url = `http://127.0.0.1:${server.address().port}`;
 const fixtureUtc = Math.floor(Date.UTC(2026, 11, 3, 10) / 1000);
 const sevenDays = [...Array(8)].map((_, i) => ({
   name: `synthetic-day-${i}.zip`, mimeType: "application/zip",
-  buffer: fixture(45 + i * 4, 35 + i, fixtureUtc + i * 86_400, { chargeSeconds: 6_000 + i * 40, chargeTemp: 20 + i * 2, steady: i < 4 }),
+  buffer: fixture(45 + i * 4, 35 + i, fixtureUtc + i * 86_400, { chargeSeconds: i === 0 ? 1_500 : 6_000 + i * 40, chargePowerKw: i === 0 ? 44 : 11, chargeTemp: 20 + i * 2, steady: i < 4 }),
 }));
 const textOf = (page, selector) => page.locator(selector).innerText();
 const clickNav = async (page, name, mobile = false) => {
@@ -91,15 +91,16 @@ async function check(browser, name, mobile = false) {
 
   await clickNav(page, "Charging", mobile);
   await page.locator(".simple-filters select").first().selectOption("DC");
-  assert.equal(await page.locator(".simple-history li").count(), 0);
+  assert.equal(await page.locator(".simple-history li").count(), 1);
   await page.locator(".simple-filters select").first().selectOption("AC");
-  assert.equal(await page.locator(".simple-history li").count(), sevenDays.length);
+  assert.equal(await page.locator(".simple-history li").count(), sevenDays.length - 1);
   await page.getByRole("group", { name: "Charging progress" }).locator(".recharts-line-curve").nth(1).waitFor({ state: "attached" });
   if (name === "chrome" && !mobile) await page.screenshot({ path: resolve(output, "simple-charging.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Open in Advanced" }).click();
   const personalCurve = page.locator(".dash-panel").filter({ has: page.getByRole("heading", { name: "Personal charging curve", exact: true }) });
   await personalCurve.locator(".panel-collapse-button").click();
-  await personalCurve.getByText("8 / 8 selected sessions with usable readings").waitFor();
+  await personalCurve.getByLabel("Charge type").selectOption("AC");
+  await personalCurve.getByText("7 / 7 selected sessions with usable readings").waitFor();
   const calculator = personalCurve.getByRole("region", { name: "Charging calculator" });
   const startLevel = calculator.getByLabel("Starting battery level");
   const targetLevel = calculator.getByLabel("Target battery level");
@@ -130,6 +131,22 @@ async function check(browser, name, mobile = false) {
   await personalCurve.getByLabel("Max. starting temperature").clear();
   await personalCurve.getByLabel("Charge type").selectOption("DC");
   await personalCurve.getByText("There are no power and battery readings for these filters.").waitFor();
+  await personalCurve.getByLabel("Min. starting temperature").clear();
+  if (name === "chrome" && !mobile) {
+    await startLevel.fill("55");
+    await targetLevel.fill("65");
+    await calculator.getByLabel("Energy price").fill("0.40");
+    await calculator.getByText("Export for DC simulators", { exact: true }).click();
+    const event = page.waitForEvent("download");
+    await calculator.getByRole("button", { name: "Scenario JSON" }).click();
+    const file = await event;
+    const scenario = JSON.parse(await readFile(await file.path()));
+    assert.equal(file.suggestedFilename(), "xpeng-dc-simulation.json");
+    assert.equal(scenario.selection.type, "DC");
+    assert.equal(scenario.bands.find((band) => band.socStartPct === 55).inputPowerKw, 44);
+    assert.ok(scenario.estimate.coveredMinutes > 0 && scenario.estimate.cost > 0);
+    assert.equal(scenario.tomtom, null);
+  }
   const drivingNav = page.locator(".dashboard-sidebar nav").getByRole("button", { name: "Driving", exact: true });
   if (mobile) await page.locator("select[name=dashboard-navigation]").selectOption("driving");
   else {

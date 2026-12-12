@@ -27,7 +27,7 @@ export function fixture(drivingSpeed = 50, rearRotorTemp = 42, start = 1_797_000
     const odometer = options.chargeSeconds ? 10000 + Math.max(0, Math.min(second - 60, 180)) * drivingSpeed / 3600 : 10000 + second / 720;
     const soc = options.chargeSeconds ? 51 - Math.min(second, 280) / 280 + Math.max(0, second - 280) * 25 / options.chargeSeconds : 60 + second / 120;
     operation.push(`${timer},G6,${driving ? drivingSpeed : 0},${driving && !options.steady ? (second % 20 < 10 ? .18 : -.16) : 0},${driving ? .08 : 0},${odometer},${driving ? (second % 30) - 15 : 0},${driving ? 28 : 0},${driving && !options.steady && second % 20 >= 10 ? 1 : 0},${driving ? 1 : 4}`);
-    energy.push(`${timer},G6,400,${charging ? -25 : driving ? 20 : 0},${charging ? 11 : 0},${soc},${options.chargeTemp ?? 26 + second / 360},${options.chargeTemp != null ? options.chargeTemp - 2 : 24},330,${driving ? 3800 : 0},${driving ? 65 : 0},40,${driving ? 4200 : 0},${driving ? 80 : 0},${rearRotorTemp}`);
+    energy.push(`${timer},G6,400,${charging ? -(options.chargePowerKw ?? 11) * 25 / 11 : driving ? 20 : 0},${charging ? options.chargePowerKw ?? 11 : 0},${soc},${options.chargeTemp ?? 26 + second / 360},${options.chargeTemp != null ? options.chargeTemp - 2 : 24},330,${driving ? 3800 : 0},${driving ? 65 : 0},40,${driving ? 4200 : 0},${driving ? 80 : 0},${rearRotorTemp}`);
     const trunkState = second < 5 ? 1 : second < 7 ? 2 : second < 9 ? 5 : second < 11 ? 6 : second < 13 ? 9 : 1;
     status.push(`${timer},G6,250,251,249,250,${second < 2 ? 1 : 0},0,0,0,0,0,0,0,${trunkState}`);
   }

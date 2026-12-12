@@ -23,11 +23,12 @@ import { dismissObservation, insightObservationId, qualityObservationId, readDis
 import { buildLifetimeHighlights, downloadLifetimeHighlightsCard } from "./lifetime-highlights.js";
 import { CHARGE_CATEGORIES, JOURNEY_LABELS, REMINDER_TYPES, TARIFF_CURRENCIES, chargeCostBreakdown, ownershipMaps, removeReminder, upsertChargeCategory, upsertChargeCost, upsertJourneyDetails, upsertJourneyLabel, upsertReminder, validateOwnershipMetadata } from "./ownership-metadata.js";
 import { journeySuggestions, ownershipCostSummary, reminderState } from "./ownership-intelligence.js";
-import { downloadChargingCsv, downloadJourneysCsv, downloadOwnershipCsv } from "./ownership-export.js";
+import { downloadBlob, downloadChargingCsv, downloadJourneysCsv, downloadOwnershipCsv } from "./ownership-export.js";
 import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, filterPersonalCharges, observedLowSocMinutes } from "./charging-lab.js";
 import { estimateCharging, observedChargingEfficiency } from "./charging-calculator.js";
 import { buildConsumptionCurve } from "./consumption-curve.js";
-import { downloadCurveFile, routingParameters } from "./curve-export.js";
+import { curveDataFile, downloadCurveFile, routingParameters } from "./curve-export.js";
+import { buildDcSimulationProfile } from "./charging-simulation-export.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
@@ -776,7 +777,22 @@ function Driving({ data, locale, t, period, maxDate, customRange, units, onReque
     <div className="dashboard-grid two"><Panel title={t("speedDistribution")} subtitle={t("speedDistributionHelp")}><Chart><BarChart data={speedRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.mint} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("acceleratorUse")} subtitle={t("acceleratorUseHelp")}><Chart><BarChart data={pedalRows} margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="band" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${t("minuteShort")}`}/><Bar dataKey="minutes" fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart></Panel><Panel title={t("ggDiagram")} subtitle={t("ggDiagramHelp")}><Chart><ScatterChart margin={{top:12,right:12,left:-12}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="lateralG" name={t("lateralAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="longitudinalG" name={t("longitudinalAcceleration")} unit=" g" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={gg} fill={C.violet}/></ScatterChart></Chart></Panel><Panel title={t("dynamicEvents")} subtitle={t("dynamicEventsHelp")}><div className="compact-records">{events.slice(0,12).map((row,index)=><div key={`${row.timestampUtc}-${index}`}><span><strong>{t(`event_${row.kind}`)}</strong><small>{dateText(row.timestampUtc,locale)} · {timeText(row.timestampUtc,locale)}</small></span><span><strong>{num(row.valueG,locale,2)} g</strong><small>{num(row.speedKmh,locale)} km/h</small></span></div>)}</div></Panel></div></>;
 }
 
-function ChargingCalculator({ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, loading, invalidRange, onLowSocRequested }) {
+function DcSimulationExports({ profile, t }) {
+  const json = (value, filename) => downloadBlob(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }), filename);
+  return <details className="dc-simulation-export">
+    <summary>{t("dcSimulationExport")}</summary>
+    <p>{t("dcSimulationHelp")}</p>
+    <div className="curve-export">
+      <button type="button" className="secondary-button" onClick={() => json(profile, "xpeng-dc-simulation.json")}>{t("dcSimulationJson")}</button>
+      <button type="button" className="secondary-button" onClick={() => downloadBlob(curveDataFile("csv", "dc-simulation", profile.bands), "xpeng-dc-bands.csv")}>{t("dcSimulationCsv")}</button>
+      {profile.tomtom && <button type="button" className="secondary-button" onClick={() => json(profile.tomtom, "xpeng-dc-tomtom.json")}>TomTom API JSON</button>}
+      {profile.here && <button type="button" className="secondary-button" onClick={() => json(profile.here, "xpeng-dc-here.json")}>HERE API JSON</button>}
+    </div>
+    <p>{t(profile.tomtom ? "dcSimulationProviderPower" : "dcSimulationProviderCoverage")}</p>
+  </details>;
+}
+
+function ChargingCalculator({ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, loading, invalidRange, onLowSocRequested, selection }) {
   const [start, setStart] = useState("20"), [target, setTarget] = useState("80");
   const [mode, setMode] = useState("history");
   const [power, setPower] = useState({});
@@ -797,6 +813,9 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
   const efficiencyPct = manual ? (manualEfficiency ?? (typeEfficiency == null ? "90" : String(Math.round(typeEfficiency * 10) / 10))) : historicalEfficiency;
   const invalidEfficiency = manual && (!finiteValue(efficiencyPct) || efficiencyPct <= 0 || efficiencyPct > 100);
   const result = estimateCharging({ start, target, chargerKw, capacityKwh: capacity, efficiencyPct, price, consumption, curve, coverage, mode });
+  const simulation = type === "DC" && !manual && !pending && !invalidRange ? buildDcSimulationProfile({
+    curve, coverage, capacityKwh: capacity, efficiencyPct, start, target, chargerKw, price, currency, selection,
+  }) : null;
   const observed = lowSoc ? matching.filter((charge) => finiteValue(charge.maxPowerKw) && charge.maxPowerKw <= Number(chargerKw))
     .map((charge) => charge.lowSocMinutes === undefined ? observedLowSocMinutes(charge.series) : charge.lowSocMinutes)
     .filter((minutes) => minutes > 0) : [];
@@ -832,6 +851,7 @@ function ChargingCalculator({ type, matching, charges, curve, coverage, capacity
       <p>{t(manual ? "calculatorManualMethod" : "calculatorMethod")}{result.interpolated ? ` ${t("calculatorInterpolation")}` : ""}</p>
       {manual && manualEfficiency === null && typeEfficiency == null && <p>{t("calculatorAssumedEfficiency")}</p>}
     </>}
+    {simulation?.bands.length > 0 && <DcSimulationExports profile={simulation} t={t}/>}
   </section>;
 }
 
@@ -864,6 +884,7 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
     interpolatedKw: curve.slice(Math.max(0, index - 1), index + 2).some((band) => band.source === "interpolated") ? row.medianKw : null,
   }));
   const peaks = CHARGE_PEAK_BANDS[type];
+  const selection = { ...range, type, peakBand, minBatteryTempC: lower, maxBatteryTempC: upper, incomplete: matching.some((charge) => charge.personalCurveFailed) };
   return <div className="personal-charge-curve">
     <div className="personal-curve-controls">
       <label>{t("personalCurveType")}<select value={type} onChange={(event) => { setType(event.target.value); setPeakBand("all"); }}>
@@ -905,12 +926,12 @@ function PersonalChargeCurve({ charges, locale, t, units, onRequestRecordDetails
           </div>
         </details>
         <p>{t("personalCurveMethod")}</p>
-        {!missing.length && <CurveExports kind="charging-curve" rows={visible} selection={{ ...range, type, peakBand, minBatteryTempC: lower, maxBatteryTempC: upper, incomplete: matching.some((charge) => charge.personalCurveFailed) }} t={t}
+        {!missing.length && <CurveExports kind="charging-curve" rows={visible} selection={selection} t={t}
           chart={{ title: `${t("personalCurveTitle")} · ${type}`, xLabel: t("soc"), yLabel: `${t("personalCurveMedian")} (kW)`,
             points: visible.map((row) => ({ x: row.socPct, y: row.medianKw, estimated: row.source === "interpolated" })), note: t("curveChartCharging"), number: (value) => num(value, locale) }}/>}
       </> : !missing.length && <p>{t("personalCurveEmpty")}</p>}
     </>}
-    <ChargingCalculator {...{ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, invalidRange }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
+    <ChargingCalculator {...{ type, matching, charges, curve, coverage, capacity, capacitySource, consumption, tariff, locale, t, units, invalidRange, selection }} loading={missing.length > 0} onLowSocRequested={setLowSocRequested}/>
   </div>;
 }
 
