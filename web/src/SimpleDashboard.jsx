@@ -10,6 +10,7 @@ import { chargingCosts, periodRows, simplePeriodModel } from "./simple-dashboard
 import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, temperatureUnit, temperatureValue } from "./units.js";
 import { vehicleProfileLabel } from "./vehicle-catalog.js";
 import { Button, StatusNotice } from "./product-design/Primitives.jsx";
+import { BatteryCapacityComparison } from "./product-design/VehicleBattery.jsx";
 import "./simple-dashboard.css";
 
 const latestFirst = (left, right) => String(right.startedAtUtc || right.date || "").localeCompare(String(left.startedAtUtc || left.date || ""));
@@ -86,6 +87,7 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
   const recent = [...recentJourneys.map((row) => ({ row, section: "journeys", id: row.journeyId })),
     ...model.charges.slice().sort(latestFirst).slice(0, 3).map((row) => ({ row, section: "charging", id: row.chargeId }))]
     .sort((left, right) => latestFirst(left.row, right.row)).slice(0, 4);
+  const metricValue = (value) => <span className="simple-metric-value" key={value}>{value}</span>;
   return <>
     <section className="simple-observation">
       <p>{t("productPeriodReading")}</p>
@@ -97,12 +99,12 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
     <section className="simple-period-summary">
       <h2>{t("productPeriodSummary")}</h2>
       <dl className="simple-summary-metrics">
-        <div><dt>{t("distance")}</dt><dd className="simple-big">{measure(model.daily.length ? model.distance : null, distanceUnit(system), locale)}</dd>
+        <div><dt>{t("distance")}</dt><dd className="simple-big">{metricValue(measure(model.daily.length ? model.distance : null, distanceUnit(system), locale))}</dd>
           <dd><Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/></dd></div>
-        <div><dt>{t("averageConsumption")}</dt><dd>{measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale)}</dd></div>
-        <div><dt>{t("chargedEnergy")}</dt><dd>{measure(model.chargedEnergy, "kWh", locale)}</dd></div>
-        <div><dt>{t("estimatedChargingCost")}</dt><dd>{totals.length ? totals.join(" / ") : "—"}</dd>{costNote && <dd className="pd-context">{costNote}</dd>}</div>
-        <div><dt>{t("v3Range")}</dt><dd>{measure(model.estimatedRange == null ? null : distanceValue(model.estimatedRange, system), distanceUnit(system), locale)}</dd><dd className="pd-context">{t("v3FullCharge")}</dd></div>
+        <div><dt>{t("averageConsumption")}</dt><dd>{metricValue(measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale))}</dd></div>
+        <div><dt>{t("chargedEnergy")}</dt><dd>{metricValue(measure(model.chargedEnergy, "kWh", locale))}</dd></div>
+        <div><dt>{t("estimatedChargingCost")}</dt><dd>{metricValue(totals.length ? totals.join(" / ") : "—")}</dd>{costNote && <dd className="pd-context">{costNote}</dd>}</div>
+        <div><dt>{t("v3Range")}</dt><dd>{metricValue(measure(model.estimatedRange == null ? null : distanceValue(model.estimatedRange, system), distanceUnit(system), locale))}</dd><dd className="pd-context">{t("v3FullCharge")}</dd></div>
       </dl>
     </section>
     <div className="simple-insight-grid">
@@ -282,7 +284,7 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
   </>;
 }
 
-function Battery({ model, locale, t, units, openAdvanced, renderBatteryReport, renderCapacityHistory }) {
+function Battery({ data, model, locale, t, units, openAdvanced, onConfigureVehicle, renderBatteryReport, renderCapacityHistory }) {
   const { health, battery, temperatureSessions } = model;
   const system = units.system;
   const temperatures = temperatureSessions.map((row) => Number(row.batteryTempMaxC));
@@ -305,6 +307,7 @@ function Battery({ model, locale, t, units, openAdvanced, renderBatteryReport, r
         ]}/>
       </section>
     </div>
+    <BatteryCapacityComparison vehicleProfile={data.ownership?.vehicleProfile} assessment={health} {...{ locale, t }} onConfigure={onConfigureVehicle}/>
     <section className="simple-card simple-parked">
       <h2>{t("v3ParkedQuestion")}</h2>
       {model.parkedLossPerDay !== null
@@ -332,7 +335,7 @@ function Battery({ model, locale, t, units, openAdvanced, renderBatteryReport, r
   </>;
 }
 
-function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings, tools, renderVehicle }) {
+function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings, onConfigureVehicle, tools, renderVehicle }) {
   const profile = vehicleProfileLabel(data.ownership?.vehicleProfile);
   return <>
     <div className="simple-lead-grid">
@@ -340,8 +343,10 @@ function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings
         {renderVehicle?.()}
         <h2>{t("productVehicleConfiguration")}</h2>
         {!profile && <p>{t("v3ChooseVehicle")}</p>}
-        {tools.vehicle}
-        <Action onClick={openSettings}>{t("settings")}</Action>
+        <div className="simple-actions">
+          <Action onClick={onConfigureVehicle}>{t("productChangeVehicle")}</Action>
+          <Action onClick={openSettings}>{t("settings")}</Action>
+        </div>
       </section>
       <DataStatus {...{ data, drive, persistence, locale, t }}/>
     </div>

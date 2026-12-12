@@ -182,6 +182,19 @@
 .product-entry .upload-card, .product-entry .start-options { padding: clamp(14px, 2.5vw, 26px); }
 .simple-soc-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pd-space-2); color: var(--pd-muted); font-size: var(--pd-text-sm); }
 .simple-soc-reading strong { color: var(--pd-ink); font-variant-numeric: tabular-nums; }
+.simple-distance-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px var(--pd-space-3); }
+.simple-distance-heading h3 { margin: 0; }
+.simple-distance-heading p { margin: 4px 0 0; }
+.simple-distance-heading small { display: block; font-size: inherit; }
+.pd-vehicle-charge { display: block; height: 4px; background: #537077; border-radius: 3px; margin: 4px 0 5px; }
+.pd-vehicle-charge i { display: block; height: 100%; background: #a7e4c9; border-radius: inherit; transform-origin: left center; }
+.simple-summary-metrics .simple-metric-value { display: inline-block; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .view-simple .pd-vehicle-charge i { transition: width 180ms ease-out; animation: pd-vehicle-charge-in 240ms ease-out; }
+  .view-simple .simple-metric-value { animation: pd-measure-update 160ms ease-out; }
+}
+@keyframes pd-vehicle-charge-in { from { transform: scaleX(.8); } to { transform: scaleX(1); } }
+@keyframes pd-measure-update { from { transform: translateY(2px); } to { transform: translateY(0); } }
 
 @media (max-width: 1050px) {
   .dashboard-shell.product-theme { grid-template-columns: minmax(0, 1fr); }

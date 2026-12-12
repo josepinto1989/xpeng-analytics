@@ -6,12 +6,14 @@ import { spawn } from "node:child_process";
 const root = new URL("../", import.meta.url);
 const files = [
   "design-lab/index.html", "design-lab/lab.css", "design-lab/lab.js", "design-lab/demo-data.js", "design-lab/views.js",
+  "design-lab/owner-experiments.html", "design-lab/owner-experiments.css", "design-lab/owner-experiments.js",
   "web/src/charging-calculator.js", "web/src/dashboard-metrics.js", "web/src/units.js",
+  "web/src/monthly-summary.js",
   "web/public/assets/xpeng-analytics-mark-96.png", "web/public/assets/replay/generic-suv-body.png",
 ];
 const allowed = new Set(files.map((file) => "/" + file));
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg" };
-const port = 4196;
+const port = Number(process.env.XPENG_DESIGN_LAB_PORT ?? 4196);
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://127.0.0.1");
   if (pathname === "/") { res.writeHead(302, { Location: "/design-lab/" }).end(); return; }

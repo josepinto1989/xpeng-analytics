@@ -35,11 +35,13 @@ import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
 import { buildTyreObservations } from "./tyre-observations.js";
 import { aggregateBands } from "./distribution-bands.js";
-import { VEHICLE_VARIANTS, resolvedVehicleProfile } from "./vehicle-catalog.js";
+import { resolvedVehicleProfile, vehicleProfileLabel } from "./vehicle-catalog.js";
 import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRangeFor, inDateRange } from "./dashboard-metrics.js";
 import { pageForMode, readPreference, savePreference, simplePages } from "./dashboard-preferences.js";
 import VehicleOverview from "./product-design/VehicleOverview.jsx";
-import { Modal, Tabs } from "./product-design/Primitives.jsx";
+import { BatteryCapacityComparison, VehicleProfileEditor } from "./product-design/VehicleBattery.jsx";
+import { Button, Modal, Tabs } from "./product-design/Primitives.jsx";
+import { simpleDistanceSeries } from "./simple-dashboard-model.js";
 
 const Replay = React.lazy(() => import("./Replay.jsx"));
 const SimpleDashboard = React.lazy(() => import("./SimpleDashboard.jsx"));
@@ -192,7 +194,7 @@ function inPeriod(date, period, maxDate, customRange) {
   return inDateRange(date, dashboardPeriod(period, maxDate, customRange));
 }
 function PeriodBar({ period, setPeriod, customRange, setCustomRange, minDate, maxDate, t }) { const update=(field)=>(event)=>{const value=event.currentTarget.value;setCustomRange((current)=>({...current,[field]:value}));}; return <div className="period-bar"><span>{t("period")}</span>{[["7",t("sevenDays")],["15",t("fifteenDays")],["30",t("thirtyDays")],["all",t("allData")],["custom",t("customPeriod")]].map(([value,label])=><button key={value} className={period===value?"is-active":""} type="button" aria-pressed={period===value} onClick={()=>setPeriod(value)}>{label}</button>)}{period==="custom"?<div className="custom-period"><label>{t("startDate")}<input type="date" min={minDate} max={maxDate} value={customRange.start} onInput={update("start")} onChange={update("start")}/></label><span>—</span><label>{t("endDate")}<input type="date" min={minDate} max={maxDate} value={customRange.end} onInput={update("end")} onChange={update("end")}/></label></div>:null}</div>; }
-function Tip({ locale, suffix = "" }) { const timeline=React.useContext(JourneyTimelineContext); return <Tooltip cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "4 4" }} contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)", fontSize: 12, boxShadow: "var(--shadow)" }} labelFormatter={timeline?.formatTime || undefined} formatter={(value, name) => [`${num(value, locale, 2)}${suffix}`, name]} />; }
+function Tip({ locale, suffix = "", labelFormatter }) { const timeline=React.useContext(JourneyTimelineContext); return <Tooltip cursor={{ stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "4 4" }} contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)", fontSize: 12, boxShadow: "var(--shadow)" }} labelFormatter={labelFormatter ?? timeline?.formatTime} formatter={(value, name) => [`${num(value, locale, 2)}${suffix}`, name]} />; }
 function ChargingTooltip({ active, label, series, locale, t, units }) {
   if (!active || label == null) return null;
   const point = safe(series).reduce((closest, row) => Math.abs(Number(row.elapsedMinutes) - Number(label)) < Math.abs(Number(closest?.elapsedMinutes ?? Infinity) - Number(label)) ? row : closest, null);
@@ -437,15 +439,6 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
 }
 
 
-function VehicleProfileEditor({ ownership, onSave, t }) {
-  const value=validateOwnershipMetadata(ownership),profile=value.vehicleProfile||{},resolved=resolvedVehicleProfile(profile);
-  const [customModel,setCustomModel]=useState(profile.customModel||""),[customCapacity,setCustomCapacity]=useState(profile.usableCapacityKwh==null?"":String(profile.usableCapacityKwh));
-  useEffect(()=>{setCustomModel(profile.customModel||"");setCustomCapacity(profile.usableCapacityKwh==null?"":String(profile.usableCapacityKwh));},[profile.customModel,profile.usableCapacityKwh,profile.variantId]);
-  const select=(variantId)=>onSave?.(validateOwnershipMetadata({...value,vehicleProfile:{variantId,customModel:variantId==="custom"?customModel:"",usableCapacityKwh:variantId==="custom"?customCapacity:null}}));
-  const saveCustom=()=>onSave?.(validateOwnershipMetadata({...value,vehicleProfile:{variantId:"custom",customModel,usableCapacityKwh:Number(String(customCapacity).replace(",","."))}}));
-  return <div className="vehicle-profile-editor"><div><span><strong>{t("vehicleProfile")}</strong><small>{t("vehicleProfileHelp")}</small></span>{resolved?.sourceUrl?<a href={resolved.sourceUrl} target="_blank" rel="noreferrer">{t("officialSpecification")} ↗</a>:null}</div><select value={profile.variantId||""} onChange={(event)=>select(event.currentTarget.value)}><option value="">{t("selectVehicleVersion")}</option>{VEHICLE_VARIANTS.map((item)=><option key={item.id} value={item.id}>{item.model} · {item.generation} · {item.variant} · {item.usableCapacityKwh} kWh</option>)}<option value="custom">{t("customVehicleVersion")}</option></select>{profile.variantId==="custom"?<div className="vehicle-profile-custom"><input value={customModel} maxLength={60} placeholder={t("vehicleModelPlaceholder")} onChange={(event)=>setCustomModel(event.currentTarget.value)}/><div className="input-with-unit"><input value={customCapacity} inputMode="decimal" placeholder="80" onChange={(event)=>setCustomCapacity(event.currentTarget.value)}/><small>kWh</small></div><button className="secondary-button" type="button" onClick={saveCustom}>{t("save")}</button></div>:null}</div>;
-}
-
 function SimpleBatteryReport({ data, history, health, locale, t, onConfigure }) {
   const profile = resolvedVehicleProfile(data.ownership?.vehicleProfile);
   const [exporting, setExporting] = useState(false);
@@ -486,23 +479,31 @@ function SimpleCapacityHistory({ history, locale, t }) {
 }
 
 function SimpleDistanceChart({ daily, locale, t, units }) {
-  const rows = daily.slice(-30).filter((row) => finiteValue(row.distanceKm)).map((row) => ({
-    date: row.date, distance: distanceValue(row.distanceKm, units.system),
-    netEnergy: finiteValue(row.netEnergyKwh) ? Number(row.netEnergyKwh) : null,
-  }));
-  if (!rows.length) return null;
+  const [expanded, setExpanded] = useState(false);
+  const coverageId = useId();
+  const series = useMemo(() => simpleDistanceSeries(daily, {}, expanded), [daily, expanded]);
+  if (!series) return null;
+  const { rows, start, end, canExpand, resolution, recordedDays } = series;
   const unit = distanceUnit(units.system);
-  const hasEnergy = rows.some((row) => row.netEnergy !== null);
-  return <div className="simple-mini-chart" role="group" aria-label={t("v3DistanceChart")}>
-    <h3>{t(hasEnergy ? "productDistanceEnergy" : "v3DistanceChart")}</h3>
+  const hasEnergy = rows.some((row) => row.netEnergyKwh !== null);
+  const label = (day) => dateText(`${day}T12:00:00`, locale);
+  const ranges = new Map(rows.map((row) => [row.date, row.end]));
+  const coverage = `${start === end ? label(start) : `${label(start)} – ${label(end)}`} · ${t(recordedDays === 1 ? "productDistanceOneDay" : "productDistanceObservedDays").replace("{count}", num(recordedDays, locale, 0))}`;
+  const bucketLabel = resolution === 1 ? "productDistanceEnergy" : "productDistanceEnergyGrouped";
+  return <div className="simple-mini-chart simple-distance-chart" role="group" aria-label={t("v3DistanceChart")} aria-describedby={coverageId}>
+    <header className="simple-distance-heading">
+      <div><h3>{t(hasEnergy ? bucketLabel : resolution === 1 ? "v3DistanceChart" : "distance")}</h3>
+        <p id={coverageId} className="pd-context"><span>{coverage}</span>{canExpand && <small>{t(expanded ? "productDistanceWholePeriod" : "productDistanceRecentOnly")}</small>}</p></div>
+      {canExpand && <Button variant="quiet" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{t("productDistanceFullToggle")}</Button>}
+    </header>
     <Chart height={190}><ComposedChart data={rows} margin={{ top: 8, right: 4, left: 0 }}>
       <CartesianGrid stroke="var(--grid)" vertical={false}/>
-      <XAxis dataKey="date" tickFormatter={(value) => dateText(`${value}T12:00:00`, locale)} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
+      <XAxis dataKey="date" tickFormatter={label} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
       <YAxis yAxisId="distance" width={46} unit={` ${unit}`} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
       {hasEnergy && <YAxis yAxisId="energy" orientation="right" width={55} unit=" kWh" tick={{ fontSize: 10, fill: "var(--muted)" }}/>}
-      <Tip locale={locale}/>
-      <Bar dataKey="distance" yAxisId="distance" name={`${t("distance")} (${unit})`} fill="var(--pd-series-primary)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
-      {hasEnergy && <Line dataKey="netEnergy" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" dot={rows.length===1}/>}
+      <Tip locale={locale} labelFormatter={(day) => ranges.get(day) && ranges.get(day) !== day ? `${label(day)} – ${label(ranges.get(day))}` : label(day)}/>
+      <Bar dataKey={(row) => row.distanceKm === null ? null : distanceValue(row.distanceKm, units.system)} yAxisId="distance" name={`${t("distance")} (${unit})`} fill="var(--pd-series-primary)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
+      {hasEnergy && <Line dataKey="netEnergyKwh" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" dot={recordedDays === 1}/>}
       {hasEnergy && <Legend wrapperStyle={{ fontSize: 11 }}/>}
     </ComposedChart></Chart>
   </div>;
@@ -1162,7 +1163,7 @@ function RangeSimulator({ data, locale, t, period, maxDate, customRange, units, 
   </section>;
 }
 
-function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveOwnership, onRequestRecordDetails, panel, onPanelChange }) {
+function Battery({ data, locale, t, period, maxDate, customRange, units, onConfigure, onRequestRecordDetails, panel, onPanelChange }) {
   const battery = data.battery || {};
   const daily = safe(data.daily).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
   const charges = safe(data.charges).filter((row)=>inPeriod(row.date,period,maxDate,customRange));
@@ -1190,6 +1191,7 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
     { key: "condition", label: t("productBatteryCondition"), content: <div className="product-workspace-stack">
     <div className="metric-grid battery-metrics"><Metric tone="mint" label={t("realRange100")} value={num(distanceValue(range100,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${num(consumptionValue(consumption,units.system),locale)} ${consumptionUnit(units.system)} ${t("inPeriodLower")}`} /><Metric tone="violet" label={t("range80to10")} value={num(distanceValue(range70,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={t("usableWindow70")} /><Metric tone="cyan" label={t("xpengPredictedRange100")} value={num(distanceValue(xpengRange,units.system),locale)} unit={` ${distanceUnit(units.system)}`} note={`${rangeSamples.length} ${t("eligibleSamples")}`}/><Metric tone="mint" label={t("estimatedCapacity")} value={num(capacity,locale)} unit=" kWh" note={`${history.length} ${t("qualifiedChargesLower")}`} /><Metric tone="amber" label={t("relativeSoh")} value={num(history.at(-1)?.relativeSohPct,locale)} unit="%" note={t("notBmsReading")} /><Metric tone="cyan" label={t("parkedObservedDraw")} value={num(parkedWatts,locale)} unit=" W" note={`${num(parkedEnergy,locale)} kWh ${t("measuredWhileParked")}`} /><Metric tone="coral" label={t("parkedLossPerDay")} value={num(parkedLoss,locale,2)} unit={`%/${t("dayShort")}`} note={`${num(parkedLossHour,locale,2)}%/h · ${num(distanceValue(parkedRangeLoss,units.system),locale)} ${distanceUnit(units.system)}/${t("dayShort")}`} /></div>
     <div className="method-note"><strong>{t("calculatedMetrics")}</strong><p>{t("calculatedMetricsHelp")}</p></div>
+    <BatteryCapacityComparison vehicleProfile={data.ownership?.vehicleProfile} assessment={healthConfidence} {...{ locale, t, onConfigure }}/>
     <Panel title={t("batteryConfidenceTitle")} subtitle={t("batteryConfidenceHelp")}>
       <div className={`battery-confidence status-${healthConfidence.level}`}>
         <div className="battery-confidence-score"><span>{t("confidence")}</span><strong>{t(`batteryConfidence_${healthConfidence.level}`)}</strong><div><i style={{width:`${healthConfidence.score}%`}}/></div><small>{healthConfidence.level==="insufficient"?t("batteryConfidenceNeedsData"):`${healthConfidence.score}/100`}</small></div>
@@ -1224,9 +1226,12 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onSaveO
     <div className="dashboard-grid two"><Panel title={t("capacityAndSoh")} subtitle={t("notBmsSoh")}>{history.length?<Chart height={320}><LineChart data={history} margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="date" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis yAxisId="a" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis yAxisId="b" orientation="right" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Line yAxisId="a" dataKey="capacityKwh" name={t("individualCapacityEstimate")} stroke={C.cyan} dot={{r:2}} strokeWidth={1} strokeOpacity={.55}/><Line yAxisId="a" dataKey="rollingCapacityKwh" name={t("rollingCapacity")} stroke={C.mint} dot={{r:3}} strokeWidth={2}/><Line yAxisId="b" dataKey="relativeSohPct" name={t("relativeSoh")} stroke={C.amber} dot={false} strokeWidth={2}/></LineChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("thermalEfficiency")} subtitle={t("thermalEfficiencyHelp")}>{temp.length?<Chart height={320}><ScatterChart margin={{top:16,right:18,left:-8}}><CartesianGrid stroke="var(--grid)"/><XAxis type="number" dataKey="temperature" name={t("temperature")} unit="°C" tick={{fill:"var(--muted)",fontSize:10}}/><YAxis type="number" dataKey="efficiency" name={t("efficiency")} unit="%" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Scatter data={temp} fill={C.cyan}>{temp.map((_,index)=><Cell key={index} fill={index%2?C.cyan:C.teal}/>)}</Scatter></ScatterChart></Chart>:<ChartEmpty t={t}/>}</Panel></div>
     <div className="dashboard-grid two"><Panel title={t("energyBalance")} subtitle={t("energyBalanceHelp")}>{charges.length?<Chart><BarChart data={charges.slice(-20)} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="date" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:11}}/><Bar stackId="e" dataKey="batteryEnergyKwh" name={t("batteryEnergy")} fill={C.mint}/><Bar stackId="e" dataKey="lossKwh" name={t("losses")} fill={C.coral}/></BarChart></Chart>:<ChartEmpty t={t}/>}</Panel><Panel title={t("parkedPower")} subtitle={t("parkedPowerHelp")}>{parkedPowerChart.length?<Chart><BarChart data={parkedPowerChart} margin={{top:16,right:12,left:-12}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="startedAtUtc" tickFormatter={(v)=>v?.slice(5,10)} tick={{fill:"var(--muted)",fontSize:9}}/><YAxis unit=" W" tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix=" W"/><Bar dataKey="averageWatts" name={t("parkedPower")} fill={C.cyan} radius={[4,4,0,0]}/></BarChart></Chart>:<ChartEmpty t={t}/>}</Panel></div>
     </div> },
-    { key: "configuration", label: t("productVehicleConfiguration"), content: <div className="product-workspace-stack">
-    <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>
-    </div> },
+    { key: "configuration", label: t("productVehicleConfiguration"), content: <Panel title={t("productVehicleSettings")}>
+      <div className="pd-vehicle-settings-shortcut">
+        {vehicleProfileLabel(data.ownership?.vehicleProfile) && <p>{vehicleProfileLabel(data.ownership.vehicleProfile)}</p>}
+        <Button onClick={onConfigure}>{t("productChangeVehicle")}</Button>
+      </div>
+    </Panel> },
   ]}/>;
 }
 
@@ -1736,6 +1741,15 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const [measurementSystem, setMeasurementSystem] = useState(() => readPreference("units", ["metric", "imperial"], "metric"));
   const [pressureUnit, setPressureUnit] = useState(() => readPreference("pressure", ["bar", "psi"], "bar"));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focusVehicleSettings, setFocusVehicleSettings] = useState(false);
+  const openVehicleSettings = () => {
+    setFocusVehicleSettings(true);
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    setFocusVehicleSettings(false);
+    setSettingsOpen(false);
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [workspacePanel, setWorkspacePanel] = useState(null);
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1050px)").matches);
@@ -1856,7 +1870,6 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     const state = { ...filters, selectedJourneyId, setSelectedJourneyId, selectedChargeId, setSelectedChargeId };
     const tools = section === "myCar" ? {
       data: React.cloneElement(dataTools, { compact: true }),
-      vehicle: <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} t={t}/>,
       reminders: <ReminderManager ownership={data.ownership} currentOdometer={maximum(safe(data.charges).filter((row) => finiteValue(row.odometerKm)), "odometerKm")} onSave={onSaveOwnership} locale={locale} t={t}/>,
       tariffs: <TariffManager ownership={data.ownership} onSave={onSaveOwnership} t={t}/>,
     } : null;
@@ -1870,14 +1883,15 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
           first={{ key: "powerKw", label: t("chargingPower"), unit: "kW", color: "var(--mint-strong)" }}
           second={{ key: "socPct", label: t("v3BatteryLevel"), unit: "%", domain: [0, 100], color: "var(--violet)" }}/>}
         renderCapacityHistory={(history) => <SimpleCapacityHistory {...{ history, locale, t }}/>}
-        renderBatteryReport={(history, health) => <SimpleBatteryReport {...{ data, history, health, locale, t }} onConfigure={() => openSection("myCar")}/>}/>
+        onConfigureVehicle={openVehicleSettings}
+        renderBatteryReport={(history, health) => <SimpleBatteryReport {...{ data, history, health, locale, t }} onConfigure={openVehicleSettings}/>}/>
     </React.Suspense>;
   }
   else if(section==="overview")content=<OverviewSection {...shared} openSection={openSection} openRecord={openRecord} renderVehicle={renderVehicle}/>;
   else if(section==="journeys")content=<JourneysSection {...shared} selectedId={selectedJourneyId} setSelectedId={setSelectedJourneyId} onSaveJourneyGroups={onSaveJourneyGroups} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters}/>;
   else if(section==="driving")content=<DrivingSection {...shared} onRequestRecordDetails={onRequestRecordDetails} panel={workspacePanel || "dynamics"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="charging")content=<ChargingSection {...shared} selectedId={selectedChargeId} setSelectedId={setSelectedChargeId} onSaveOwnership={onSaveOwnership} onRequestRecordDetails={onRequestRecordDetails} filters={filters} panel={workspacePanel || "history"} onPanelChange={setWorkspacePanel}/>;
-  else if(section==="battery")content=<BatterySection {...shared} {...{ onSaveOwnership, onRequestRecordDetails }} panel={workspacePanel || "condition"} onPanelChange={setWorkspacePanel}/>;
+  else if(section==="battery")content=<BatterySection {...shared} onConfigure={openVehicleSettings} onRequestRecordDetails={onRequestRecordDetails} panel={workspacePanel || "condition"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="tyres")content=<TyresSection {...shared}/>;
   else if(section==="activity")content=<ActivitySection {...shared}/>;
   else if(section==="trends")content=<TrendsSection {...shared} onOpenUpdates={() => openSection("ownership", "xos")}/>;
@@ -1893,8 +1907,9 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   const filteredSections=["overview","journeys","driving","charging","battery","tyres","activity","trends","insights"];
   const modeSwitch=<div className="view-mode-switch" role="group" aria-label={t("viewMode")}><button type="button" aria-pressed={viewMode==="simple"} className={viewMode==="simple"?"is-active":""} onClick={()=>setViewMode("simple")}><span>{t("simpleMode")}</span><small>{t("simpleModeHelp")}</small></button><button type="button" aria-pressed={viewMode==="advanced"} className={viewMode==="advanced"?"is-active":""} onClick={()=>setViewMode("advanced")}><span>{t("advancedMode")}</span><small>{t("advancedModeHelp")}</small></button></div>;
   const utilityActions=<div className={`dashboard-utility-actions ${compactNavigation?"is-mobile":"is-sidebar"}`}><button className="topbar-data-action search-trigger" title={t("globalSearch")} type="button" onClick={openSearch} aria-label={`${t("globalSearch")} (${t("searchShortcut")})`}><Icon name="search"/><span>{t("globalSearch")}</span><kbd>{compactNavigation?"⌕":"Ctrl K"}</kbd></button><button className={`topbar-data-action ${(section==="data"||section==="myCar")?"is-active":""}`} title={t("addMoreData")} aria-label={t("addMoreData")} data-tutorial="data" type="button" onClick={()=>openSection(viewMode==="simple"?"myCar":"data")}><Icon name="data"/><span>{t("addMoreData")}</span></button><div className="settings-popover"><button className={`settings-trigger ${settingsOpen?"is-active":""}`} title={t("settings")} type="button" aria-label={t("settings")} aria-expanded={settingsOpen} aria-controls="dashboard-settings" onClick={()=>setSettingsOpen((current)=>!current)}><Icon name="settings"/><span>{t("settings")}</span></button></div>{!compactNavigation?<a className="sidebar-utility-link" href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer" title={t("supportCta")} aria-label={t("supportCta")}><Icon name="support"/><span>{t("supportCta")}</span></a>:null}</div>;
-  const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("settings")} closeLabel={t("close")} presentation="sheet">
+  const settingsPanel = <Modal id="dashboard-settings" open={settingsOpen} onClose={closeSettings} title={t("settings")} closeLabel={t("close")} presentation="sheet">
     <div className="product-settings"><p>{t("settingsHelp")}</p>{modeSwitch}<button className="settings-theme-button" type="button" onClick={onToggleTheme} aria-label={theme==="light"?t("darkTheme"):t("lightTheme")}><span><strong>{t("theme")}</strong><small>{theme==="light"?t("light"):t("dark")}</small></span><i className={theme==="dark"?"is-dark":""}/></button><label><span>{t("language")}</span><select value={locale} onChange={(event)=>setLocale(event.target.value)}><option value="pt-PT">Português</option><option value="en">English</option></select></label><label><span>{t("measurementUnits")}</span><select value={measurementSystem} onChange={(event)=>setMeasurementSystem(event.currentTarget.value)}><option value="metric">{t("metricUnits")}</option><option value="imperial">{t("imperialUnits")}</option></select></label><label><span>{t("tyrePressureUnit")}</span><select value={pressureUnit} onChange={(event)=>setPressureUnit(event.currentTarget.value)}><option value="bar">bar</option><option value="psi">psi</option></select></label><button className="settings-tutorial-button" type="button" onClick={()=>{setSettingsOpen(false);onStartTutorial?.();}}><span><strong>{t("tutorialOpen")}</strong><small>{t("tutorialRestartHelp")}</small></span><b aria-hidden="true">→</b></button></div>
+    {settingsOpen && <VehicleProfileEditor ownership={data.ownership} onSave={onSaveOwnership} {...{ locale, t }} focusRequested={focusVehicleSettings}/>}
   </Modal>;
   return <div className={`dashboard-shell cockpit-shell product-theme view-${viewMode}`}>
     <a className="product-skip" href="#dashboard-workspace" onClick={(event) => {

@@ -1,10 +1,37 @@
 import { assessBatteryHealth } from "./battery-health.js";
-import { dashboardPeriod, inDateRange, previousPeriod, consumptionForDays, estimatedRangeFor, efficiencyForCharges, hasValue, records, total } from "./dashboard-metrics.js";
+import { DAY_MS, dashboardPeriod, inDateRange, previousPeriod, consumptionForDays, estimatedRangeFor, efficiencyForCharges, hasValue, records, shiftDay, total } from "./dashboard-metrics.js";
 import { chargeCostFromMaps } from "./ownership-metadata.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 
 export function periodRows(rows, range, field = "date") {
   return records(rows).filter((row) => inDateRange(row[field] || row.startedAtUtc, range));
+}
+
+export function simpleDistanceSeries(daily, range, expanded = false) {
+  const observed = periodRows(daily, range).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) &&
+    Number.isFinite(Date.parse(row.date)) && (hasValue(row.distanceKm) || hasValue(row.netEnergyKwh)));
+  if (!observed.length) return null;
+  const ordered = observed.slice().sort((left, right) => left.date.localeCompare(right.date));
+  const first = ordered[0].date, end = ordered.at(-1).date;
+  const recent = shiftDay(end, -29);
+  const canExpand = first < recent;
+  const visible = expanded || !canExpand ? ordered : ordered.filter((row) => row.date >= recent);
+  const start = visible[0].date;
+  const span = (Date.parse(end) - Date.parse(start)) / DAY_MS + 1;
+  const resolution = span <= 90 ? 1 : span <= 366 ? 7 : 30 * Math.ceil(span / (30 * 90));
+  const bins = new Map();
+  // Bins start within the selected period, and the final one ends on the last observed day.
+  for (let offset = 0; offset < span; offset += resolution) {
+    const date = shiftDay(start, offset);
+    bins.set(offset, { date, end: shiftDay(start, Math.min(offset + resolution, span) - 1), distanceKm: null, netEnergyKwh: null });
+  }
+  for (const row of visible) {
+    const elapsed = (Date.parse(row.date) - Date.parse(start)) / DAY_MS;
+    const bin = bins.get(Math.floor(elapsed / resolution) * resolution);
+    if (hasValue(row.distanceKm)) bin.distanceKm = (bin.distanceKm ?? 0) + Number(row.distanceKm);
+    if (hasValue(row.netEnergyKwh)) bin.netEnergyKwh = (bin.netEnergyKwh ?? 0) + Number(row.netEnergyKwh);
+  }
+  return { rows: [...bins.values()], start, end, recordedDays: visible.length, canExpand, resolution };
 }
 
 export function chargingCosts(charges, ownership) {

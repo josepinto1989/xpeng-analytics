@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>XPENG Analytics · Fluxo de energia e história do mês</title>
+  <link rel="stylesheet" href="./lab.css">
+  <link rel="stylesheet" href="./owner-experiments.css">
+  <script type="module" src="./owner-experiments.js"></script>
+</head>
+<body>
+  <main class="experiments">
+    <header class="experiments-header">
+      <a href="./"><img src="../web/public/assets/xpeng-analytics-mark-96.png" width="40" height="40" alt="">XPENG Analytics</a>
+      <label>Tema <select id="theme"><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+    </header>
+    <h1>Energia e utilização</h1>
+    <p>Protótipos com dados sintéticos para avaliar no modo Simples.</p>
+    <div class="experiments-grid">
+      <article class="experiment" aria-labelledby="energy-title">
+        <header><h2 id="energy-title">Fluxo de energia</h2><p id="energy-period"></p></header>
+        <div class="experiment-body" id="energy"></div>
+        <footer>Cada grupo representa energia observada no mesmo período. A cobertura pode variar entre carregamentos, viagens e estacionamento.</footer>
+      </article>
+      <article class="experiment story" aria-labelledby="story-title">
+        <header><h2 id="story-title">História do mês</h2><label for="month">Mês</label><select id="month"></select></header>
+        <div class="experiment-body" id="story" aria-live="polite"></div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

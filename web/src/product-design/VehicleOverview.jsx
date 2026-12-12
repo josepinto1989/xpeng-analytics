@@ -17,6 +17,7 @@ export default function VehicleOverview({ data, locale, system, t, onOpenBattery
     return Number.isNaN(stamp.valueOf()) ? t("productReadingUnavailable") : <time dateTime={reading.date}>{date.format(stamp)}</time>;
   };
   const distance = (reading) => reading ? number.format(distanceValue(reading.value, system)) : null;
+  const soc = readings.soc?.value;
   const model = profile?.model && profile.id !== "custom" ? `XPENG ${profile.model}` : profile?.model || t("productMyVehicle");
   return <section className="pd-vehicle" aria-label={t("productVehicleSnapshot")}>
     <header>
@@ -27,7 +28,10 @@ export default function VehicleOverview({ data, locale, system, t, onOpenBattery
     {(!profile || ["G6", "G9"].includes(profile.model)) &&
       <img className="pd-vehicle-image" src={`${import.meta.env.BASE_URL}assets/replay/generic-suv-body.png`} width="1774" height="886" alt={t("productVehicleIllustration")} title={t("productVehicleIllustration")} loading="lazy" decoding="async"/>}
     <dl className="pd-vehicle-metrics">
-      <Metric label={t("batterySoc")} value={readings.soc ? number.format(readings.soc.value) : null} unit="%" note={displayDate(readings.soc)}/>
+      <Metric label={t("batterySoc")} value={readings.soc ? number.format(soc) : null} unit="%" note={<>
+        {Number.isFinite(soc) && soc >= 0 && soc <= 100 && <span className="pd-vehicle-charge" aria-hidden="true"><i style={{ width: `${soc}%` }}/></span>}
+        {displayDate(readings.soc)}
+      </>}/>
       <Metric label={t("displayedRange")} value={distance(readings.range)} unit={distanceUnit(system)} note={displayDate(readings.range)}/>
       <Metric label={t("odometer")} value={distance(readings.odometer)} unit={distanceUnit(system)} note={displayDate(readings.odometer)}/>
     </dl>
