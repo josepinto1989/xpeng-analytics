@@ -54,6 +54,8 @@ O Design System está no commit `287c042` e a migração de interface em `89ef58
 
 O commit `b40caee` reúne o candidato beta.21. Quality e Deploy GitHub Pages concluíram com sucesso em staging. A repetição da paridade no histórico pessoal confirmou as 12 verificações. O site beta e o oficial usam a mesma origem GitHub Pages. Para isolar um teste de armazenamento local, usar um perfil diferente de navegador. A separação da origem e uma eventual migração de históricos exigem uma decisão explícita sobre os dados já guardados.
 
+A beta.22 foi registada em `4209f65`. O teste local cobre a pesquisa acessível, 80 combinações de largura e ecrã, o ciclo completo de dados editados num `.xpeng` sintético e as exportações. A inspeção da captura encontrou o título parcialmente atrás do aviso beta ao usar o atalho para o conteúdo. A correção mantém o foco no painel sem deslocar o título para trás do aviso. A validação formal com leitor de ecrã, a conta OAuth de teste e os ensaios em aparelhos físicos ficam assinalados no guia e na matriz.
+
 ### Continuidade
 
 Abrir `pnpm --dir web dev --port 4174` para a aplicação e galeria e `node design-lab/serve.mjs` para o estudo. A pré-visualização da build beta usa 4198. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. O próximo passo é a validação manual do candidato no staging, seguindo as lacunas assinaladas na matriz. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).

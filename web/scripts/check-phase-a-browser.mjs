@@ -90,6 +90,7 @@ async function check(browser, name, mobile = false) {
     }), "The focused skip link appears above the beta banner");
     await skip.press("Enter");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "dashboard-workspace");
+    assert.ok(await page.evaluate(() => window.scrollY === 0));
   }
   assert.match(await textOf(page, ".simple-big"), /km/);
   await page.getByRole("group", { name: "Distance by day" }).locator(".recharts-bar-rectangle").first().waitFor({ state: "attached" });
