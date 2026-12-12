@@ -14,7 +14,9 @@ The matrix records which workflows have browser evidence and where manual
 acceptance or additional coverage is needed.
 
 Beta 21 follows the design candidate with newer vehicle readings and higher
-light-theme control contrast. Start with the [staging acceptance checklist](design/CANDIDATE_VALIDATION.md).
+light-theme control contrast. Beta 22 improves keyboard and touch search and
+extends the portable history test through editing, export and restore. Start
+with the [staging acceptance checklist](design/CANDIDATE_VALIDATION.md).
 
 ## A. Simple and Advanced
 

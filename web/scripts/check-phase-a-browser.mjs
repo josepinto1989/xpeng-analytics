@@ -82,7 +82,13 @@ async function check(browser, name, mobile = false) {
   await page.locator(".simple-experience").waitFor();
   if (!mobile) {
     await page.keyboard.press("Tab");
-    await page.getByRole("link", { name: "Skip to content", exact: true }).press("Enter");
+    const skip = page.getByRole("link", { name: "Skip to content", exact: true });
+    assert.ok(await skip.evaluate((element) => document.activeElement === element));
+    assert.ok(await skip.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }), "The focused skip link appears above the beta banner");
+    await skip.press("Enter");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "dashboard-workspace");
   }
   assert.match(await textOf(page, ".simple-big"), /km/);
@@ -91,6 +97,7 @@ async function check(browser, name, mobile = false) {
   const boxed = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(boxed, "Simple overview fits the viewport");
   if (name === "chrome") await page.screenshot({ path: resolve(output, mobile ? "simple-overview-mobile.png" : "simple-overview-desktop.png"), animations: "disabled", scale: "css" });
+  await checkSearchModal(page);
 
   await clickNav(page, "Journeys", mobile);
   const journey = page.locator(".simple-history li button");
@@ -370,6 +377,38 @@ async function check(browser, name, mobile = false) {
   await context.close();
 }
 
+async function checkSearchModal(page) {
+  const launcher = page.locator(".search-trigger:visible");
+  await launcher.click();
+  const search = page.getByRole("dialog", { name: "Search", exact: true });
+  assert.ok(await search.evaluate((element) => element.matches(":modal")));
+  const input = search.getByRole("combobox");
+  assert.ok(await input.evaluate((element) => document.activeElement === element));
+  await page.keyboard.press("Tab");
+  assert.ok(await search.getByRole("button", { name: "Close", exact: true }).evaluate((element) => document.activeElement === element));
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await input.evaluate((element) => document.activeElement === element));
+  await page.keyboard.press("Escape");
+  await search.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.classList.contains("search-trigger"));
+  await launcher.click();
+  await search.getByRole("button", { name: "Close", exact: true }).click();
+  await search.waitFor({ state: "hidden" });
+  await launcher.click();
+  await input.fill("charging");
+  const options = search.getByRole("option");
+  await options.nth(1).waitFor();
+  await input.press("ArrowDown");
+  assert.equal(await search.getByRole("option", { selected: true }).getAttribute("id"), await options.nth(1).getAttribute("id"));
+  await input.fill("settings");
+  await search.getByRole("option", { name: /^Settings/ }).first().waitFor();
+  await input.press("Enter");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.waitFor();
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "hidden" });
+}
+
 async function compareAdvanced(browser) {
   const results = [];
   for (const [label, path] of [["baseline", "/baseline/"], ["candidate", "/"]]) {
@@ -421,6 +460,7 @@ async function compareAdvanced(browser) {
           assert.equal(await button.getAttribute("aria-current"), "page", destination);
           await page.locator(".dashboard-content > *").first().waitFor();
           if (destination === "Highlights") await page.locator(".highlights-close").click();
+          if (destination === "Journeys") await checkJourneyEdits(page);
           if (destination === "Replay") {
             await page.getByRole("button", { name: /Start/ }).click();
             await page.locator(".replay-experience").waitFor();
@@ -444,6 +484,11 @@ async function compareAdvanced(browser) {
             await page.getByRole("heading", { name: "Edited synthetic design validation", exact: true }).waitFor();
           }
           if (destination === "Report") {
+            await page.getByRole("checkbox", { name: "Edited synthetic design validation", exact: true }).check();
+            const csvEvent = page.waitForEvent("download");
+            await page.getByRole("button", { name: "Export CSV summary", exact: true }).click();
+            const csv = await csvEvent;
+            assert.match(await readFile(await csv.path(), "utf8"), /record_type/);
             const event = page.waitForEvent("download");
             await page.getByRole("button", { name: /Export report as PDF/ }).click();
             const pdf = await event;
@@ -456,10 +501,94 @@ async function compareAdvanced(browser) {
       await modeSwitch.getByRole("button", { name: "Simple", exact: true }).click();
       await modeSwitch.getByRole("button", { name: "Advanced", exact: true }).click();
       assert.equal(await nav.getByRole("button", { name: "Report", exact: true }).getAttribute("aria-current"), "page");
+      await checkPortableEdits(page, nav);
     }
     await context.close();
   }
   await writeFile(resolve(output, "advanced-summary.json"), JSON.stringify(results, null, 2));
+}
+
+async function checkJourneyEdits(page) {
+  await page.getByRole("button", { name: "Combine journeys", exact: true }).click();
+  const name = page.getByPlaceholder("Group name (optional)");
+  await name.fill("Synthetic lunch stop");
+  const checkboxes = page.locator(".journey-select-row input");
+  await checkboxes.nth(0).check();
+  await checkboxes.nth(1).check();
+  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  const group = page.locator(".journey-group-heading");
+  await group.getByRole("heading", { name: "Synthetic lunch stop", exact: true }).waitFor();
+  await page.getByRole("tab", { name: /Segment 1/ }).click();
+  await page.getByRole("tab", { name: /Segment 1/, selected: true }).waitFor();
+  await group.getByRole("button", { name: "Edit", exact: true }).click();
+  await name.fill("Synthetic return journey");
+  await page.getByRole("button", { name: "Save group", exact: true }).click();
+  await group.getByRole("heading", { name: "Synthetic return journey", exact: true }).waitFor();
+  await page.locator(".journey-metadata-drawer > summary").click();
+  const editor = page.locator(".journey-details-editor");
+  await editor.getByRole("button", { name: "Show", exact: true }).click();
+  await editor.getByLabel("Origin", { exact: true }).fill("Synthetic origin");
+  await editor.getByLabel("Destination", { exact: true }).fill("Synthetic destination");
+  await editor.getByLabel("Comments", { exact: true }).fill("Synthetic notes for the portable history test.");
+  await editor.getByRole("button", { name: "Save details", exact: true }).click();
+}
+
+async function checkPortableEdits(page, nav) {
+  const vehicle = nav.locator('[data-tutorial="vehicle"] .nav-group-toggle');
+  if (await vehicle.getAttribute("aria-expanded") === "false") await vehicle.click();
+  await nav.getByRole("button", { name: "My XPENG", exact: true }).click();
+  await page.getByRole("tab", { name: "Reminders", exact: true }).click();
+  const manager = page.locator(".reminder-manager");
+  await manager.getByPlaceholder("Reminder title").fill("Synthetic maintenance");
+  await manager.locator('input[type="date"]').fill("2027-01-15");
+  await manager.getByRole("button", { name: "Add reminder", exact: true }).click();
+  const reminder = manager.locator("article").filter({ hasText: "Synthetic maintenance" });
+  await reminder.getByRole("button", { name: "Complete", exact: true }).click();
+  await reminder.getByRole("button", { name: "Reopen", exact: true }).waitFor();
+  await nav.getByRole("button", { name: "Data", exact: true }).click();
+  const event = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export current history", exact: true }).click();
+  const portable = await event;
+  const history = resolve(output, "synthetic-edits.xpeng");
+  await portable.saveAs(history);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator(".data-actions .secondary-action input").setInputFiles(history);
+  await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+  const group = nav.locator('[data-tutorial="tools"] .nav-group-toggle');
+  if (await group.getAttribute("aria-expanded") === "false") await group.click();
+  if (await vehicle.getAttribute("aria-expanded") === "false") await vehicle.click();
+  await nav.getByRole("button", { name: "My XPENG", exact: true }).click();
+  await page.getByRole("tab", { name: "Reminders", exact: true }).click();
+  await reminder.getByRole("button", { name: "Reopen", exact: true }).click();
+  await reminder.getByRole("button", { name: "Complete", exact: true }).waitFor();
+  await reminder.getByRole("button", { name: "Remove", exact: true }).click();
+  await reminder.waitFor({ state: "detached" });
+  await nav.getByRole("button", { name: "My charts", exact: true }).click();
+  await page.getByRole("heading", { name: "Edited synthetic design validation", exact: true }).waitFor();
+  const driving = nav.locator('[data-tutorial="driving"] .nav-group-toggle');
+  if (await driving.getAttribute("aria-expanded") === "false") await driving.click();
+  await nav.getByRole("button", { name: "Journeys", exact: true }).click();
+  await page.locator(".record-list").getByRole("button", { name: /Synthetic return journey/ }).click();
+  const groupDetail = page.locator(".journey-group-heading");
+  await groupDetail.getByRole("heading", { name: "Synthetic return journey", exact: true }).waitFor();
+  const drawer = page.locator(".journey-metadata-drawer");
+  if (await drawer.getAttribute("open") === null) await drawer.locator("summary").click();
+  const editor = drawer.locator(".journey-details-editor");
+  const toggle = editor.locator("button[aria-expanded]");
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  assert.equal(await editor.locator("textarea").inputValue(), "Synthetic notes for the portable history test.");
+  await page.locator(".search-trigger:visible").click();
+  const search = page.getByRole("dialog", { name: "Search", exact: true });
+  await search.getByRole("combobox").fill("synthetic return journey");
+  await search.getByRole("option", { name: /Synthetic return journey/ }).waitFor();
+  await search.getByRole("combobox").press("Enter");
+  await search.waitFor({ state: "hidden" });
+  await groupDetail.getByRole("heading", { name: "Synthetic return journey", exact: true }).waitFor();
+  page.once("dialog", (dialog) => dialog.accept());
+  await groupDetail.getByRole("button", { name: "Ungroup", exact: true }).click();
+  await page.locator(".period-bar").getByRole("button", { name: "All", exact: true }).click();
+  await page.locator(".is-journey-group").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".record-list button").count(), sevenDays.length);
 }
 
 async function checkRedesignWidths(browser) {
@@ -472,7 +601,7 @@ async function checkRedesignWidths(browser) {
   const headings = { overview: "Home", journeys: "Journeys", charging: "Charging", battery: "Battery", data: "Data" };
   const groups = { journeys: "driving", charging: "energy", battery: "energy", data: "tools" };
   let tested = 0;
-  for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [844, 390]]) {
+  for (const [width, height] of [[320, 800], [360, 800], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [844, 390]]) {
     await page.setViewportSize({ width, height });
     for (const mode of ["Simple", "Advanced"]) {
       await modeControl.getByRole("button", { name: mode, exact: true }).click();

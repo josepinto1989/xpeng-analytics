@@ -48,6 +48,7 @@ O estudo foi fechado em `132a3c9`. O proprietário aprovou B para Simples, C par
 | 7 · Refinamento | Comparação renderizada com dados sintéticos. Ajustes ao destaque quando falta comparação e à hierarquia de telemetria/custos. A matriz mantém a cobertura restante por módulo. |
 | 8 · Candidato | Beta.20 no site de staging, commit `d72a2c1`. Quality e GitHub Pages concluídos com sucesso. A aplicação oficial depende de autorização expressa. |
 | 9 · Revisão final | Beta.21 corrige a origem temporal das leituras no cartão do veículo, melhora o contraste dos controlos claros e atualiza os guias EN/PT. |
+| 10 · Acessibilidade e restauro | Beta.22 usa diálogo nativo na pesquisa, com botão Fechar e seleção por teclado. O atalho de foco sobrepõe-se ao aviso beta. Os testes cobrem histórico editado, PDF, CSV e largura de 320 px. |
 
 O Design System está no commit `287c042` e a migração de interface em `89ef588`. Os testes da beta.21 passaram em Chrome, Edge e Firefox com desktop e largura móvel emulados. A ronda adicional de Chrome verificou 70 combinações, recuperou de um ZIP inválido, validou a sincronização do gráfico com o mapa e a elevação, percorreu o Replay a 10×, editou um gráfico pessoal e descarregou o Relatório. As medições de heap e os limites de cobertura por funcionalidade constam do guia e da matriz.
 

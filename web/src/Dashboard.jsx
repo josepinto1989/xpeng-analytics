@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Area as RechartsArea, AreaChart as RechartsAreaChart, Bar as RechartsBar, BarChart, CartesianGrid, Cell, ComposedChart as RechartsComposedChart, Legend, Line as RechartsLine, LineChart as RechartsLineChart, Pie as RechartsPie, PieChart, ReferenceLine, ResponsiveContainer, Scatter as RechartsScatter, ScatterChart, Tooltip, XAxis as RechartsXAxis, YAxis, ZAxis } from "recharts";
 import "leaflet/dist/leaflet.css";
 import { APP_VERSION } from "./version.js";
@@ -226,15 +226,86 @@ function ShareInsightButton({card,t}){
   return <button className={`share-insight-button ${failed?"is-error":""}`} type="button" disabled={busy} onClick={download}>{busy?t("creatingCard"):failed?t("cardExportFailed"):t("shareAsImage")}</button>;
 }
 
-function GlobalSearch({data,locale,t,units,onClose,onSelect}){
-  const [query,setQuery]=useState(""),[active,setActive]=useState(0),inputRef=useRef(null),deferredQuery=useDeferredValue(query);
-  const index=useMemo(()=>buildGlobalSearchIndex(data,{locale,t,units}),[data,locale,t,units]);
-  const results=useMemo(()=>searchGlobalIndex(index,deferredQuery),[deferredQuery,index]);
-  useEffect(()=>{inputRef.current?.focus();},[]);
-  useEffect(()=>setActive(0),[deferredQuery]);
-  const choose=(result)=>{if(result){onSelect(result);onClose(false);}};
-  const keyDown=(event)=>{if(event.key==="Escape")onClose();else if(event.key==="ArrowDown"){event.preventDefault();setActive((value)=>Math.min(results.length-1,value+1));}else if(event.key==="ArrowUp"){event.preventDefault();setActive((value)=>Math.max(0,value-1));}else if(event.key==="Enter"){event.preventDefault();choose(results[active]);}};
-  return <div className="global-search-layer" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)onClose();}}><section className="global-search-dialog" role="dialog" aria-modal="true" aria-label={t("globalSearch")} onKeyDown={keyDown}><header><Icon name="search"/><input ref={inputRef} value={query} onChange={(event)=>setQuery(event.currentTarget.value)} placeholder={t("globalSearchPlaceholder")} aria-label={t("globalSearchPlaceholder")}/><kbd>Esc</kbd></header><div className="global-search-body">{!query.trim()?<div className="global-search-hint"><strong>{t("globalSearchTitle")}</strong><p>{t("globalSearchHelp")}</p><span><kbd>↑</kbd><kbd>↓</kbd> {t("navigateResults")} · <kbd>Enter</kbd> {t("openResult")}</span></div>:results.length?<div className="global-search-results">{results.map((result,index)=><button key={result.id} type="button" className={index===active?"is-active":""} onMouseEnter={()=>setActive(index)} onClick={()=>choose(result)}><Icon name={result.type==="journey"?"journeys":result.type==="charge"?"charging":result.type==="chart"?"mycharts":result.type==="settings"?"quality":result.type==="date"?"activity":result.section||"search"}/><span><strong>{result.title}</strong><small>{result.detail}</small></span><em>{t(`searchType_${result.type}`)}</em></button>)}</div>:<div className="global-search-empty"><strong>{t("noSearchResults")}</strong><p>{t("noSearchResultsHelp")}</p></div>}</div></section></div>;
+const searchResultIcons = { journey: "journeys", charge: "charging", chart: "mycharts", settings: "quality", date: "activity" };
+
+function GlobalSearch({ data, locale, t, units, onClose, onSelect }) {
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const dialogRef = useRef(null);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const pendingResult = useRef(null);
+  const resultListId = useId();
+  const deferredQuery = useDeferredValue(query);
+  const index = useMemo(() => buildGlobalSearchIndex(data, { locale, t, units }), [data, locale, t, units]);
+  const results = useMemo(() => searchGlobalIndex(index, deferredQuery), [deferredQuery, index]);
+  const ready = deferredQuery === query;
+  const expanded = ready && results.length > 0;
+  const selected = Math.min(active, results.length - 1);
+  const optionId = (position) => `${resultListId}-option-${position}`;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog.open) dialog.showModal();
+    inputRef.current.focus({ preventScroll: true });
+  }, []);
+
+  function choose(result) {
+    pendingResult.current = result;
+    dialogRef.current.close();
+  }
+
+  function handleClose() {
+    const result = pendingResult.current;
+    onClose(!result);
+    if (result) onSelect(result);
+  }
+
+  function handleInputKey(event) {
+    if (!expanded || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      choose(results[selected]);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      const next = Math.max(0, Math.min(results.length - 1, selected + direction));
+      setActive(next);
+      listRef.current.children[next]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  const resultStatus = expanded
+    ? t(results.length === 1 ? "globalSearchSingleResult" : "globalSearchResultCount").replace("{count}", results.length.toLocaleString(locale))
+    : ready && query.trim() ? t("noSearchResults") : "";
+
+  return <dialog ref={dialogRef} className="global-search-dialog" aria-label={t("globalSearch")} onClose={handleClose}
+    onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current.close(); }}>
+    <header>
+      <Icon name="search" />
+      <input ref={inputRef} type="text" role="combobox" value={query} placeholder={t("globalSearchPlaceholder")}
+        aria-label={t("globalSearchPlaceholder")} aria-expanded={expanded} aria-autocomplete="list"
+        aria-controls={expanded ? resultListId : undefined} aria-activedescendant={expanded ? optionId(selected) : undefined}
+        onChange={(event) => { setQuery(event.currentTarget.value); setActive(0); }}
+        onKeyDown={handleInputKey} />
+      <button type="button" className="pd-button global-search-close" data-variant="quiet"
+        onClick={() => dialogRef.current.close()}>{t("close")}</button>
+    </header>
+    <div className="global-search-body">
+      {!query.trim() ? <div className="global-search-hint">
+        <strong>{t("globalSearchTitle")}</strong><p>{t("globalSearchHelp")}</p>
+        <span><kbd>↑</kbd><kbd>↓</kbd> {t("navigateResults")} · <kbd>Enter</kbd> {t("openResult")}</span>
+      </div> : expanded ? <div className="global-search-results" role="listbox" aria-label={t("globalSearch")} id={resultListId} ref={listRef}>
+        {results.map((result, position) => <button key={result.id} id={optionId(position)} type="button" role="option" tabIndex={-1}
+          aria-selected={position === selected} className={position === selected ? "is-active" : ""}
+          onMouseDown={(event) => event.preventDefault()} onClick={() => choose(result)}>
+          <Icon name={searchResultIcons[result.type] || result.section || "search"} />
+          <span><strong>{result.title}</strong><small>{result.detail}</small></span><em>{t(`searchType_${result.type}`)}</em>
+        </button>)}
+      </div> : ready ? <div className="global-search-empty"><strong>{t("noSearchResults")}</strong><p>{t("noSearchResultsHelp")}</p></div> : null}
+      <span className="visually-hidden" role="status">{resultStatus}</span>
+    </div>
+  </dialog>;
 }
 
 const DRIVING_PERSONALITY_AVATARS = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0-beta.22 — Navigation and history verification
+
+- Global search has a native dialog, a dedicated Close button and keyboard selection with announced results.
+- The keyboard shortcut to skip to the dashboard stays visible above the staging banner.
+- Added browser coverage for editing, exporting and restoring journey groups, notes, custom charts and maintenance reminders.
+
 ## 3.0.0-beta.21 — Staging validation candidate
 
 - The vehicle card uses the latest valid observation for each reading, using trip and battery samples alongside charging sessions.

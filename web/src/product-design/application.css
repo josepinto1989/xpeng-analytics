@@ -120,7 +120,7 @@
 .pd-vehicle .pd-button:focus-visible { outline-color: #9ecbff; }
 .product-skip {
   position: fixed;
-  z-index: 99;
+  z-index: 10001;
   top: 8px;
   left: 8px;
   transform: translateY(calc(-100% - 16px));
@@ -135,6 +135,30 @@
 .product-settings label { display: grid; gap: .25rem; font-size: .875rem; }
 .product-settings select { min-width: 0; width: 100%; min-height: var(--pd-hit); }
 .product-settings > button { min-width: 0; }
+.dashboard-shell.product-theme .global-search-dialog {
+  position: fixed;
+  inset: min(13dvh, 110px) 0 auto;
+  width: min(720px, calc(100vw - 36px));
+  max-height: min(680px, calc(87dvh - 18px));
+  margin: 0 auto;
+  padding: 0;
+  color: var(--pd-ink);
+}
+.dashboard-shell.product-theme .global-search-dialog:not([open]) { display: none; }
+.dashboard-shell.product-theme .global-search-dialog::backdrop { background: rgb(5 23 27 / .62); }
+.dashboard-shell.product-theme .global-search-dialog > header { flex-shrink: 0; }
+.dashboard-shell.product-theme .global-search-dialog > header input { min-height: var(--pd-hit); }
+.dashboard-shell.product-theme .global-search-close { flex-shrink: 0; }
+.dashboard-shell.product-theme .global-search-body { min-height: 0; }
+.dashboard-shell.product-theme .global-search-results > button:hover { background: var(--pd-surface-soft); }
+@media (max-width: 650px) {
+  .dashboard-shell.product-theme .global-search-dialog {
+    inset-block-start: 12px;
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .dashboard-shell.product-theme .global-search-dialog > header { gap: var(--pd-space-2); padding-inline: var(--pd-space-3); }
+}
 #dashboard-settings.pd-dialog {
   position: fixed;
   inset: 0;
