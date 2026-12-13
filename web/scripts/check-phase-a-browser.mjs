@@ -10,18 +10,23 @@ const require = createRequire(import.meta.url);
 const { chromium, firefox, devices } = require(process.env.XPENG_PLAYWRIGHT || "playwright");
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const baseline = resolve(root, "../tmp/phase-a-baseline");
+const stable = process.env.XPENG_STABLE_DIST ? resolve(process.env.XPENG_STABLE_DIST) : null;
 const output = resolve(root, "../tmp/phase-a-qa");
+let serveStable = false;
 await mkdir(output, { recursive: true });
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".json": "application/json", ".wasm": "application/wasm" };
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const legacy = url.pathname.startsWith("/baseline/");
-  const directory = legacy ? baseline : resolve(root, "dist");
+  const directory = legacy ? baseline : serveStable ? stable : resolve(root, "dist");
   const path = resolve(directory, "." + (legacy ? url.pathname.slice("/baseline".length) : url.pathname) + (url.pathname.endsWith("/") ? "index.html" : ""));
   if (!path.startsWith(directory + sep)) return res.writeHead(404).end();
   try {
     const body = await readFile(path);
-    res.writeHead(200, { "content-type": mime[extname(path)] || "application/octet-stream" }).end(body);
+    res.writeHead(200, {
+      "content-type": mime[extname(path)] || "application/octet-stream",
+      "cache-control": [".css", ".js", ".wasm"].includes(extname(path)) ? "public, max-age=600" : "no-cache",
+    }).end(body);
   }
   catch { if (!res.headersSent) res.writeHead(404); res.end(); }
 });
@@ -476,7 +481,7 @@ async function compareAdvanced(browser) {
       const nav = page.locator(".dashboard-sidebar nav");
       for (const [group, pages] of [
         ["review", ["Insights", "Compare", "Highlights"]],
-        ["driving", ["Journeys", "Activity", "Replay"]],
+        ["driving", ["Journeys", "Driving", "Activity", "Replay"]],
         ["energy", ["Charging", "Battery", "Trends"]],
         ["vehicle", ["My XPENG", "Tyres"]],
         ["tools", ["My charts", "Report", "Quality", "Data"]],
@@ -484,7 +489,7 @@ async function compareAdvanced(browser) {
         const toggle = nav.locator(`[data-tutorial="${group}"] .nav-group-toggle`);
         if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
         for (const destination of pages) {
-          const button = nav.getByRole("button", { name: destination, exact: true });
+          const button = nav.locator(".nav-group-items").getByRole("button", { name: destination, exact: true });
           if (destination === "Highlights") {
             await checkHighlights(page, button);
             continue;
@@ -498,6 +503,28 @@ async function compareAdvanced(browser) {
             await powertrain.click();
             await page.getByRole("button", { name: "Observed powertrain", exact: true, expanded: true }).waitFor();
             await checkJourneyEdits(page);
+          }
+          if (["Insights", "Compare", "Driving", "Tyres", "Quality"].includes(destination)) {
+            await page.locator(".dashboard-topbar h1").waitFor();
+            await page.screenshot({ path: resolve(output, `rc-${destination.toLowerCase()}.png`), animations: "disabled" });
+          }
+          if (destination === "Insights") {
+            const download = page.waitForEvent("download");
+            await page.locator(".share-insight-button:visible").first().click();
+            const file = await download;
+            assert.equal((await readFile(await file.path())).subarray(1, 4).toString(), "PNG");
+          }
+          if (destination === "Quality") {
+            await page.locator(".coverage-calendar-grid").waitFor();
+            assert.equal(await page.locator(".coverage-calendar-grid > *").count(), 3);
+          }
+          if (destination === "Battery") {
+            await page.getByRole("tab", { name: "Observed parked energy", exact: true }).click();
+            await page.getByRole("button", { name: /Parked intervals/, expanded: false }).click();
+            await page.locator(".parking-table").waitFor();
+            await page.getByRole("tab", { name: "Measurements", exact: true }).click();
+            await page.locator(".recharts-surface:visible").first().waitFor();
+            await page.screenshot({ path: resolve(output, "rc-measurements.png"), animations: "disabled" });
           }
           if (destination === "Replay") {
             await page.getByRole("button", { name: /Start/ }).click();
@@ -771,11 +798,106 @@ async function checkOverviewCoverage(browser) {
   await context.close();
 }
 
+async function checkPublishedUpgrade(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-GB" });
+  try {
+    // Routing disables Chromium's HTTP cache. This page receives synthetic data only.
+    const external = new Set();
+    context.on("request", (request) => {
+      const target = new URL(request.url());
+      if (/^https?:$/.test(target.protocol) && target.origin !== url) external.add(target.origin);
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const version = page.locator(".sidebar-version");
+    const persisted = () => page.evaluate(() => new Promise((resolve, reject) => {
+      const deadline = setTimeout(() => reject(new Error("Timed out reading the persisted history")), 15000);
+      const open = indexedDB.open("xpeng-analytics-local", 1);
+      open.onblocked = () => reject(new Error("Blocked while reading the persisted history"));
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const request = db.transaction("history").objectStore("history").get("active");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = async () => {
+          try {
+            const item = request.result;
+            if (!item) return resolve(null);
+            const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", await item.blob.arrayBuffer()));
+            resolve({ bytes: item.blob.size, historyVersion: item.historyVersion, archiveDigest: Array.from(hash).join(",") });
+          } catch (error) { reject(error); }
+          finally { clearTimeout(deadline); db.close(); }
+        };
+      };
+    }));
+    serveStable = true;
+    await load(page, "/", null, sevenDays, true);
+    assert.match(await version.innerText(), /v2\.8\.0/);
+    await page.getByRole("button", { name: "Add more data", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Remember this history on this device/ }).check();
+    await page.getByRole("button", { name: "Delete saved history" }).waitFor();
+    await page.waitForFunction(() => window.localStorage.getItem("xpeng-analytics.remember-history") === "1");
+    const originalEntry = await page.locator("script[type=module][src]").first().getAttribute("src");
+    const before = await persisted();
+    assert.ok(before?.bytes > 0);
+    assert.equal(before.historyVersion, 8);
+    await page.getByRole("checkbox", { name: /Remind me to add new data/ }).check();
+    await page.locator(".persistent-history-panel select").selectOption("15");
+
+    // Same port and browser context retain IndexedDB, localStorage and cached hashed assets.
+    serveStable = false;
+    await page.goto(url);
+    await page.locator(".dashboard-shell").waitFor({ timeout: 60000 });
+    assert.match(await version.innerText(), /v3\.0\.0-rc\.1/);
+    assert.deepEqual(await persisted(), before, "Automatic restore must preserve the same saved bytes");
+    const reminder = await page.evaluate(() => [
+      localStorage.getItem("xpeng-analytics.import-reminder"),
+      localStorage.getItem("xpeng-analytics.import-reminder-days"),
+    ]);
+    assert.deepEqual(reminder, ["1", "15"]);
+    await page.getByRole("button", { name: "Add more data", exact: true }).click();
+    const later = { name: "synthetic-rc-addition.zip", mimeType: "application/zip", buffer: fixture(54, 41, fixtureUtc + 8 * 86_400) };
+    await page.locator(".dashboard-upload input").setInputFiles([sevenDays[0], later]);
+    await page.locator(".import-history strong").filter({ hasText: "synthetic-rc-addition.zip" }).waitFor();
+    await page.locator(".dashboard-progress").waitFor({ state: "hidden", timeout: 60000 });
+    assert.equal(await page.locator(".import-history strong").count(), 9);
+    const updated = await persisted();
+    assert.notEqual(updated?.archiveDigest, before.archiveDigest);
+    assert.equal(updated.historyVersion, 8);
+
+    serveStable = true;
+    await page.goto(url);
+    await page.locator(".dashboard-shell").waitFor({ timeout: 60000 });
+    assert.match(await version.innerText(), /v2\.8\.0/);
+    await page.getByRole("button", { name: "Add more data", exact: true }).click();
+    await page.locator(".import-history strong").filter({ hasText: "synthetic-rc-addition.zip" }).waitFor();
+    assert.equal(await page.locator(".import-history strong").count(), 9);
+    assert.deepEqual(await persisted(), updated);
+    const cacheHit = await page.evaluate((entry) => performance.getEntriesByName(new URL(entry, location.href).href)
+      .some((resource) => resource.transferSize === 0 && resource.decodedBodySize > 0), originalEntry);
+    assert.ok(cacheHit, "The returning stable build should reuse its cached main module");
+    assert.deepEqual([...external], []);
+    assert.deepEqual(errors, []);
+    console.log("Published 2.8.0 → RC → 2.8.0 passed with cached assets, untouched restore, reminder and a deduplicated incremental import.");
+  } finally {
+    serveStable = false;
+    await context.close();
+  }
+}
+
 const targets = process.argv.slice(2);
 try {
   for (const name of targets.length ? targets : ["chrome", "edge", "firefox"]) {
     const browser = name === "firefox" ? await firefox.launch() : await chromium.launch({ channel: name === "edge" ? "msedge" : "chrome" });
     try {
+      if (process.env.XPENG_ONLY_UPGRADE === "1") {
+        assert.ok(stable, "Set XPENG_STABLE_DIST to the built 2.8.0 dist directory");
+        await checkPublishedUpgrade(browser);
+        continue;
+      }
+      if (stable && name === "chrome") await checkPublishedUpgrade(browser);
       await check(browser, name);
       await check(browser, name, true);
       if (name === "chrome") {

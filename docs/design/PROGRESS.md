@@ -75,3 +75,11 @@ Base aprovada `b0a69fb`. Âmbito congelado. Sem promoção, tag ou publicação 
 - Testes locais com históricos sintéticos v1 e v2 no Chrome, incluindo substituição inválida, seguida de novo ZIP. O histórico de sessão mostra o ZIP original, não o nome do ficheiro de restauro. Corrigida a expectativa do teste local.
 - Preservação do worker ativo até validar a substituição, verificação do resumo e dos blocos comprimidos, preservação de GPS na reconstrução RAW. A cobertura declarada por datas não é suficiente. Verificar os tempos e as leituras existentes antes de substituir a cópia.
 - Próximos controlos identificados na retoma: cálculos e unidades, cache da atualização real, teclado no tutorial, builds e navegadores, privacidade e documentação. As conclusões da beta acima referem-se apenas ao estado anterior.
+
+### Fecho dos bloqueios técnicos
+
+- `05a7f10` conserva a sessão em erros de substituição. A reposição RAW exige os instantes e as leituras existentes por família. GPS e o corte escolhido viajam com a reconstrução.
+- `db20b60` verifica os comprimentos ZIP e processa um texto GPS de cada vez. `274f712` corrige conversões, custo, comparação e mediana. `eff820e` torna o guia modal e melhora os avisos.
+- Com um dia de 100 km e 20 kWh e outro de 100 km sem energia, a média ficava em 10. Com a correção passam a contar os pares completos, mantendo a distância total de 200 km. A mesma regra aplica-se à eficiência. Testes das comparações mensal, sazonal e por período incluídos.
+- Ensaios de atualização com o mesmo perfil e porta revelaram uma espera sem limite na leitura do teste do IndexedDB após as outras suítes. O ensaio isolado passou. O teste passa a correr primeiro e inclui limite de tempo e verificação de cache efetiva. Não é uma migração do armazenamento do produto.
+- Retiradas referências a caminhos locais de capturas antigas em `design-qa.md`. A documentação de lançamento e a nova galeria ficam em commits locais após o código de staging. Produção permanece na versão 2.8.0.

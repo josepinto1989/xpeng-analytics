@@ -1,8 +1,8 @@
 # Design QA — Analytical Workspace
 
-- Source visual truth: `C:\Users\seque\.codex\generated_images\01a12b81-3ce6-7523-b932-ee99ceac04eb\exec-1e3668f0-b30d-4e88-833e-12ef182dcd74.png`
-- Implementation capture: `C:\Users\seque\Documents\XPENG\xpeng-local-insights\analytical-workspace-implementation.png`
-- Side-by-side evidence: `C:\Users\seque\Documents\XPENG\xpeng-local-insights\design-qa-analytical-workspace.png`
+- Source visual truth was supplied locally during the original review.
+- Implementation capture was reviewed locally.
+- The current synthetic comparison is in [Visual validation](docs/design/VISUAL_VALIDATION.md).
 - Viewport: 1600 × 1000 CSS px, device scale factor 1
 - Source pixels: 1487 × 1058; normalized to 1600 × 1000 for the comparison board
 - Implementation pixels: 1600 × 1000
