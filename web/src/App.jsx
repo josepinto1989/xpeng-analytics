@@ -9,7 +9,7 @@ import { createGoogleDriveClient, googleDriveConfiguration, readGoogleDriveSetti
 import { buildDriveBackupMetadata } from "./drive-backup-metadata.js";
 import { rawSourcesCoverBackup } from "./drive-history-refresh.js";
 import { mergeRawArchiveRegistry } from "./raw-archive-registry.js";
-import { CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "./history-version.js";
+import { CURRENT_HISTORY_VERSION, HISTORY_SIGNATURE_BYTES, MAX_LEGACY_HISTORY_BYTES, identifyHistory } from "./history-version.js";
 import { forgetUploadedSessionArchives, rememberSessionArchive, sessionArchivesToUpload } from "./session-archive-cache.js";
 import {
   deletePersistentHistory,
@@ -77,6 +77,7 @@ const errorKeys = {
   invalid_history: "errorInvalidHistory",
   history_version: "errorHistoryVersion",
   history_integrity: "errorHistoryIntegrity",
+  missing_raw_sources: "driveRefreshCoverageUnavailable",
   engine_error: "errorEngine",
   unknown_error: "errorUnknown",
   cancelled: "errorCancelled",
@@ -129,7 +130,6 @@ function processingProfile() {
   return { mode: mobile ? "mobile" : "desktop", memoryBudgetBytes };
 }
 
-const nativeHistoryPrefix = [88, 80, 69, 78, 71, 65, 0];
 const themeStorageKey = "xpeng-analytics-theme";
 const initialTheme = () => {
   try {
@@ -140,11 +140,6 @@ const initialTheme = () => {
   }
   return "light";
 };
-const isNativeHistory = (buffer) => {
-  const bytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 8));
-  return bytes.length === 8 && nativeHistoryPrefix.every((value, index) => bytes[index] === value) && SUPPORTED_HISTORY_VERSIONS.includes(bytes[7]);
-};
-
 export default function App() {
   const [locale, setLocale] = useState(() => readPreference("locale", ["en", "pt-PT"], defaultLocale()));
   const [startingDashboardMode] = useState(initialDashboardMode);
@@ -205,8 +200,8 @@ export default function App() {
   const inputRef = useRef(null);
   const workerRef = useRef(null);
   const workerModeRef = useRef("native");
-  const replaceWorkerRef = useRef(null);
-  const pendingMessageRef = useRef(null);
+  const stageHistoryWorkerRef = useRef(null);
+  const stagedHistoryRef = useRef(null);
   const queueRef = useRef([]);
   const historyFollowupQueueRef = useRef([]);
   const additionalQueueRef = useRef([]);
@@ -344,14 +339,8 @@ export default function App() {
           : { percent: message.percent ?? 0, phase: message.phase, detail: message.detail || "" });
       } else if (message.type === "ready") {
         setEngineReady(true);
-        if (pendingMessageRef.current) {
-          const pending = pendingMessageRef.current;
-          pendingMessageRef.current = null;
-          workerRef.current.postMessage(pending, pending.archive ? [pending.archive] : []);
-        } else {
-          setBusy(false);
-          setProgress({ percent: 0, phase: null });
-        }
+        setBusy(false);
+        setProgress({ percent: 0, phase: null });
       } else if (message.type === "imported") {
         const importedFile = activeFileRef.current;
         if (importedFile?.name?.toLowerCase().endsWith(".zip")) {
@@ -597,7 +586,11 @@ export default function App() {
         setProgress({ percent: 100, phase: "reset" });
       } else if (message.type === "error") {
         if (message.requestId) detailRequestsRef.current.delete(message.requestId);
-        else detailRequestsRef.current.clear();
+        else {
+          detailRequestsRef.current.clear();
+          restoringSavedHistoryRef.current = false;
+          restoringDriveRef.current = false;
+        }
         driveRefreshQueueRef.current = null;
         exportPurposeRef.current = null;
         driveAfterPersistenceRef.current = false;
@@ -635,22 +628,65 @@ export default function App() {
       setError("engine_error");
       setBusy(false);
     };
-    const attach = (mode, pending = null) => {
+    const attach = (worker, mode) => {
       workerRef.current?.terminate();
-      const worker = mode === "legacy" ? createLegacyWorker() : createWorker();
-      workerModeRef.current = mode;
-      pendingMessageRef.current = pending;
       workerRef.current = worker;
+      workerModeRef.current = mode;
       worker.addEventListener("message", onMessage);
       worker.addEventListener("error", onError);
       detailRequestsRef.current.clear();
       setDetailTransportFailed(false);
-      setEngineReady(false);
-      worker.postMessage({ type: "initialise" });
     };
-    replaceWorkerRef.current = attach;
-    attach("native");
-    return () => workerRef.current?.terminate();
+    stageHistoryWorkerRef.current = (mode, pending) => {
+      const worker = mode === "legacy" ? createLegacyWorker() : createWorker();
+      const stop = () => {
+        worker.removeEventListener("message", onCandidateMessage);
+        worker.removeEventListener("error", onCandidateError);
+        stagedHistoryRef.current = null;
+      };
+      const fail = (code, detail) => {
+        stop();
+        worker.terminate();
+        onMessage({ data: { type: "error", code, detail } });
+      };
+      const onCandidateError = () => fail("engine_error");
+      const onCandidateMessage = (event) => {
+        const { type, code, detail } = event.data || {};
+        if (type === "ready") {
+          try {
+            worker.postMessage(pending, pending.archive ? [pending.archive] : []);
+          } catch {
+            fail("engine_error");
+          }
+        } else if (type === "history_imported") {
+          stop();
+          attach(worker, mode);
+          onMessage(event);
+        } else if (type === "error") {
+          fail(code, detail);
+        } else if (type === "progress") {
+          onMessage(event);
+        }
+      };
+      stagedHistoryRef.current = { worker, cancel: () => fail("cancelled") };
+      worker.addEventListener("message", onCandidateMessage);
+      worker.addEventListener("error", onCandidateError);
+      try {
+        worker.postMessage({ type: "initialise" });
+      } catch {
+        fail("engine_error");
+      }
+    };
+    const worker = createWorker();
+    attach(worker, "native");
+    setEngineReady(false);
+    worker.postMessage({ type: "initialise" });
+    return () => {
+      stagedHistoryRef.current?.worker.terminate();
+      stagedHistoryRef.current = null;
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
   }, []);
 
   const queuePersistentSave = () => {
@@ -809,29 +845,43 @@ export default function App() {
     setBusy(true);
     setError(null);
     setProgress({ percent: 5, phase: "history_read" });
-    selected.slice(0, nativeHistoryPrefix.length + 1).arrayBuffer().then(async (header) => {
+    const fail = (code) => {
+      activeFileRef.current = null;
+      historyFollowupQueueRef.current = [];
+      restoringSavedHistoryRef.current = false;
+      restoringDriveRef.current = false;
+      setError(code);
+      setBusy(false);
+    };
+    selected.slice(0, HISTORY_SIGNATURE_BYTES).arrayBuffer().then(async (header) => {
       if (cancelRequestedRef.current) {
-        activeFileRef.current = null;
-        setBusy(false);
+        fail(null);
         setProgress({ percent: 0, phase: null });
         return;
       }
-      const mode = isNativeHistory(header) ? "native" : "legacy";
+      const { mode, error } = identifyHistory(new Uint8Array(header));
+      if (error) {
+        fail(error);
+        return;
+      }
       if (mode === "native") {
         const message = { type: "import_history", filename: selected.name, file: selected };
-        if (workerModeRef.current !== mode) replaceWorkerRef.current?.(mode, message);
-        else workerRef.current.postMessage(message);
+        if (workerModeRef.current === mode) workerRef.current.postMessage(message);
+        else stageHistoryWorkerRef.current(mode, message);
+        return;
+      }
+      if (selected.size > MAX_LEGACY_HISTORY_BYTES) {
+        fail("invalid_history");
         return;
       }
       const archive = await selected.arrayBuffer();
-      const message = { type: "import_history", filename: selected.name, archive };
-      if (workerModeRef.current !== mode) replaceWorkerRef.current?.(mode, message);
-      else workerRef.current.postMessage(message, [archive]);
-    }).catch(() => {
-      setError("invalid_history");
-      historyFollowupQueueRef.current = [];
-      setBusy(false);
-    });
+      if (cancelRequestedRef.current) {
+        fail(null);
+        setProgress({ percent: 0, phase: null });
+        return;
+      }
+      stageHistoryWorkerRef.current(mode, { type: "import_history", filename: selected.name, archive });
+    }).catch(() => fail("invalid_history"));
   };
 
   const restoreSavedHistory = () => {
@@ -1228,6 +1278,10 @@ export default function App() {
 
   const cancelProcessing = () => {
     if (!busy || workerModeRef.current !== "native") return;
+    if (stagedHistoryRef.current) {
+      stagedHistoryRef.current.cancel();
+      return;
+    }
     cancelRequestedRef.current = true;
     queueRef.current = [];
     historyFollowupQueueRef.current = [];

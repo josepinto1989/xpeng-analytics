@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { buildSnapshot, clearDetailCache, emptyState, exportHistory, importArchive, importGps, importHistory, isNativeHistory, loadConsumptionMonth, loadRecordDetails, odometerCoverageGaps, rebuildHistoryFromSources, setCustomCharts, setJourneyGroups, setOwnershipMetadata, setRawArchives } from "../src/engine/native-engine.js";
 import { buildConsumptionCurve } from "../src/consumption-curve.js";
 import { chargeCurveSummary } from "../src/charging-lab.js";
-import { CURRENT_HISTORY_VERSION } from "../src/history-version.js";
+import { CURRENT_HISTORY_VERSION, identifyHistory } from "../src/history-version.js";
 import { fixture } from "./synthetic-vehicle-fixture.mjs";
 
 async function hydrateSnapshot(state, snapshot) {
@@ -11,6 +11,15 @@ async function hydrateSnapshot(state, snapshot) {
   const replace = (rows, incoming, key) => { const map = new Map(incoming.map((row) => [row[key], row])); return rows.map((row) => map.get(row[key]) || row); };
   return { ...snapshot, trips: replace(snapshot.trips, details.trips, "tripId"), journeys: replace(snapshot.journeys, details.journeys, "journeyId"), charges: replace(snapshot.charges, details.charges, "chargeId") };
 }
+
+const prefix = [88, 80, 69, 78, 71, 65, 0];
+assert.deepEqual(identifyHistory(Uint8Array.from([0x1f, 0x8b, 8])), { mode: "legacy" });
+assert.deepEqual(identifyHistory(Uint8Array.from([...prefix, 2])), { mode: "legacy" });
+for (const version of [3, 4, 5, 6, 7, 8]) {
+  assert.deepEqual(identifyHistory(Uint8Array.from([...prefix, version])), { mode: "native" });
+}
+assert.deepEqual(identifyHistory(Uint8Array.from([...prefix, 9])), { error: "history_version" });
+assert.deepEqual(identifyHistory(Uint8Array.from(prefix)), { error: "invalid_history" });
 
 const source = process.argv[2] ? await readFile(process.argv[2]) : fixture();
 const imported = await importArchive(emptyState(), source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength), "fixture.zip", () => {}, 2_000_000_000);
@@ -64,9 +73,14 @@ assert.equal(detectedCoverageGaps.length, 1, "odometer movement across a telemet
 assert.ok(detectedCoverageGaps[0].missingDistanceKm >= 1, "coverage warning must retain the observed odometer distance");
 
 const futureFixtureStart = 1_797_010_000;
-const futureGpxPoints = [];
-for (let second = 60; second <= 240; second++) futureGpxPoints.push(`<trkpt lat="${38.70 + (second - 60) * .00001}" lon="${-9.10 - (second - 60) * .00001}"><time>${new Date((futureFixtureStart + second) * 1000).toISOString()}</time></trkpt>`);
-const futureGpx = `<?xml version="1.0"?><gpx version="1.1" creator="Future test"><trk><trkseg>${futureGpxPoints.join("")}</trkseg></trk></gpx>`;
+function drivingGpx(start) {
+  const points = [];
+  for (let second = 60; second <= 240; second++) {
+    points.push(`<trkpt lat="${38.70 + (second - 60) * .00001}" lon="${-9.10 - (second - 60) * .00001}"><time>${new Date((start + second) * 1000).toISOString()}</time></trkpt>`);
+  }
+  return `<?xml version="1.0"?><gpx version="1.1" creator="Test"><trk><trkseg>${points.join("")}</trkseg></trk></gpx>`;
+}
+const futureGpx = drivingGpx(futureFixtureStart);
 const futureGpsImport = await importGps(imported.state, new Blob([futureGpx]), "future.gpx");
 const futureGpsSnapshot = buildSnapshot(futureGpsImport.state);
 assert.equal(futureGpsSnapshot.gps.matchedTripCount, 0);
@@ -82,6 +96,24 @@ assert.ok(laterSnapshot.journeys.some((journey) => journey.gps), "the later jour
 const mappedHistory = await exportHistory(laterImport.state);
 const refreshedWithCarriedGps = await rebuildHistoryFromSources(mappedHistory, [new File([source], "fixture.zip", { type: "application/zip" }), new File([futureSource], "future-fixture.zip", { type: "application/zip" })], [], () => {}, { mode: "desktop", memoryBudgetBytes: 2_000_000_000 });
 assert.equal(buildSnapshot(refreshedWithCarriedGps).gps.matchedTripCount, 1, "RAW refresh must preserve GPS routes when the original GPX is not archived");
+if (!process.argv[2]) {
+  const archiveSources = [new File([source], "fixture.zip"), new File([futureSource], "future-fixture.zip")];
+  const archivedGps = new File([drivingGpx(1_797_000_000)], "archived.gpx");
+  await assert.rejects(() => rebuildHistoryFromSources(mappedHistory, archiveSources.slice(0, 1)),
+    /missing_raw_sources/, "do not replace a backup if its newer rows are absent from RAW");
+  await assert.rejects(() => rebuildHistoryFromSources(mappedHistory, archiveSources.slice(1), [archivedGps]),
+    /missing_raw_sources/, "loading archived GPS must not bypass coverage checks");
+  const refreshedWithPartialGps = await rebuildHistoryFromSources(mappedHistory, archiveSources, [archivedGps]);
+  const refreshedSnapshot = buildSnapshot(refreshedWithPartialGps);
+  assert.equal(refreshedSnapshot.gps.matchedTripCount, 2, "RAW refresh must retain a .xpeng GPS route when Drive holds a different GPX source");
+  assert.deepEqual(refreshedSnapshot.gpsImports.map((row) => row.name).sort(), ["archived.gpx", "future.gpx"]);
+  const trimmedState = await importGps(laterImport.state, archivedGps, archivedGps.name, { trimMeters: 35 });
+  const trimmedHistory = await exportHistory(trimmedState.state);
+  const refreshedWithRepeatedGps = await rebuildHistoryFromSources(trimmedHistory, archiveSources, [archivedGps]);
+  assert.equal(buildSnapshot(refreshedWithRepeatedGps).gps.matchedTripCount, 2);
+  assert.equal(refreshedWithRepeatedGps.gpsImports.find((row) => row.name === archivedGps.name)?.trimMeters, 35,
+    "RAW refresh must keep the original GPS trimming choice when the archive has the same source");
+}
 
 const oldGpxStart = 1_797_000_000 - 6 * 24 * 60 * 60;
 const oldGpx = `<?xml version="1.0"?><gpx version="1.1" creator="Old test"><trk><trkseg><trkpt lat="38.70" lon="-9.10"><time>${new Date(oldGpxStart * 1000).toISOString()}</time></trkpt><trkpt lat="38.7001" lon="-9.1001"><time>${new Date((oldGpxStart + 60) * 1000).toISOString()}</time></trkpt></trkseg></trk></gpx>`;
@@ -146,22 +178,30 @@ assert.equal(refreshed.journeyGroups[0].groupId, "manual-test", "RAW refresh mus
 assert.equal(refreshed.rawArchives[0].driveFileId, "drive-original-1", "RAW refresh must preserve source archive references");
 const firstShard = segmentedManifest.shards[0].payload;
 const legacyBytes = historyBytes.slice(12 + segmentedManifestLength + firstShard.offset, 12 + segmentedManifestLength + firstShard.offset + firstShard.bytes);
+const corruptedPayloadHistory = historyBytes.slice();
+corruptedPayloadHistory[12 + segmentedManifestLength + firstShard.offset + firstShard.bytes - 1] ^= 1;
+await assert.rejects(() => importHistory(new Blob([corruptedPayloadHistory])), /history_integrity/,
+  "the history must fail before replacing the current session when a monthly payload is damaged");
 const originalManifestLength = new DataView(legacyBytes.buffer, legacyBytes.byteOffset + 8, 4).getUint32(0, false);
-const olderManifest = JSON.parse(new TextDecoder().decode(legacyBytes.subarray(12, 12 + originalManifestLength)));
-olderManifest.version = 4;
-delete olderManifest.customCharts;
-delete olderManifest.streams.operation.columns.steering_angle_deg;
-const olderManifestBytes = new TextEncoder().encode(JSON.stringify(olderManifest));
-const olderHeader = legacyBytes.slice(0, 8), olderLength = new Uint8Array(4);
-olderHeader[7] = 4;
-new DataView(olderLength.buffer).setUint32(0, olderManifestBytes.byteLength, false);
-const olderHistory = new Blob([olderHeader, olderLength, olderManifestBytes, legacyBytes.subarray(12 + originalManifestLength)]);
-const olderRestored = await importHistory(olderHistory);
-assert.equal(olderRestored.version, CURRENT_HISTORY_VERSION);
-assert.equal(olderRestored.sourceHistoryVersion, 4, "older portable histories must retain their original source version");
-const olderDetails = await loadRecordDetails(olderRestored, { journeyIds: buildSnapshot(olderRestored).journeys.map((row) => row.journeyId) });
-assert.ok(olderDetails.trips.every((trip) => trip.series.every((row) => row.steeringAngleDeg == null)), "signals absent from older histories must be restored as unavailable");
-assert.equal(buildSnapshot(olderRestored).trips.length, snapshot.trips.length, "an older history with fewer signals must still build a complete dashboard");
+for (const version of [3, 4, 5, 6]) {
+  const olderManifest = JSON.parse(new TextDecoder().decode(legacyBytes.subarray(12, 12 + originalManifestLength)));
+  olderManifest.version = version;
+  if (version < 4) delete olderManifest.gps;
+  if (version < 5) delete olderManifest.customCharts;
+  if (version < 6) delete olderManifest.journeyGroups;
+  delete olderManifest.streams.operation.columns.steering_angle_deg;
+  const olderManifestBytes = new TextEncoder().encode(JSON.stringify(olderManifest));
+  const olderHeader = legacyBytes.slice(0, 8), olderLength = new Uint8Array(4);
+  olderHeader[7] = version;
+  new DataView(olderLength.buffer).setUint32(0, olderManifestBytes.byteLength, false);
+  const olderHistory = new Blob([olderHeader, olderLength, olderManifestBytes, legacyBytes.subarray(12 + originalManifestLength)]);
+  const olderRestored = await importHistory(olderHistory);
+  assert.equal(olderRestored.version, CURRENT_HISTORY_VERSION);
+  assert.equal(olderRestored.sourceHistoryVersion, version, "older portable histories must retain their original source version");
+  const olderDetails = await loadRecordDetails(olderRestored, { journeyIds: buildSnapshot(olderRestored).journeys.map((row) => row.journeyId) });
+  assert.ok(olderDetails.trips.every((trip) => trip.series.every((row) => row.steeringAngleDeg == null)), "signals absent from older histories must be restored as unavailable");
+  assert.equal(buildSnapshot(olderRestored).trips.length, snapshot.trips.length, "an older history with fewer signals must still build a complete dashboard");
+}
 const corruptManifest = new Uint8Array([88, 80, 69, 78, 71, 65, 0, 5, 0, 0, 0, 1, 123]);
 await assert.rejects(() => importHistory(corruptManifest), /history_integrity/, "a malformed manifest must produce a controlled integrity error");
 const mobileImported = await importArchive(emptyState(), new Blob([source]), "mobile-fixture.zip", () => {}, { mode: "mobile", memoryBudgetBytes: 1 });

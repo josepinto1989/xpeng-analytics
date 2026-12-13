@@ -23,7 +23,7 @@ const guardedProgress = (percent, phase, detail = "") => {
 
 function errorCode(error) {
   const message = String(error?.message ?? error);
-  if (["invalid_archive", "missing_families", "invalid_data", "invalid_gpx", "gps_trim_too_large", "out_of_memory", "history_version", "history_integrity", "csv_export_too_large", "engine_error", "cancelled"].includes(message)) return message;
+  if (["missing_raw_sources", "invalid_archive", "missing_families", "invalid_data", "invalid_gpx", "gps_trim_too_large", "out_of_memory", "history_version", "history_integrity", "csv_export_too_large", "engine_error", "cancelled"].includes(message)) return message;
   if (message.includes("memory") || message.includes("allocation")) return "out_of_memory";
   return "unknown_error";
 }
@@ -141,8 +141,8 @@ async function handle(message) {
     cancelRequested = false;
     clearDetailCache();
     const restored = await importHistory(message.file ?? message.archive, guardedProgress);
+    const snapshot = { ...buildSnapshot(restored, guardedProgress), ownership: restored.ownership };
     state = restored;
-    const snapshot = snapshotWithMetadata(buildSnapshot(restored, guardedProgress));
     progress(100, "complete", "Done");
     self.postMessage({ type: "history_imported", engine: "native", metadata: { format: state.format, version: state.version, sourceVersion: restored.sourceHistoryVersion }, snapshot });
     return;

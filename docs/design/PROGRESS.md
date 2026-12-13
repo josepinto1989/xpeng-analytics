@@ -68,3 +68,10 @@ A beta.22 foi registada em `4209f65`. O teste local cobre a pesquisa acessível,
 ### Continuidade
 
 Abrir `pnpm --dir web dev --port 4174` para a aplicação e galeria e `node design-lab/serve.mjs` para o estudo. A pré-visualização da build beta usa 4198. A regressão de browser reutiliza `web/scripts/check-phase-a-browser.mjs`, uma instalação local de Playwright apontada por `XPENG_PLAYWRIGHT` e a build da baseline em `tmp/phase-a-baseline`. O comando da paridade recebe um caminho absoluto externo ao repo. O próximo passo é a validação manual do candidato no staging, seguindo as lacunas assinaladas na matriz. [Resultados, limites e checklist](CANDIDATE_VALIDATION.md).
+
+## 13 de dezembro de 2026 · Auditoria RC.1 em curso
+
+Base aprovada `b0a69fb`. Âmbito congelado. Sem promoção, tag ou publicação de conteúdos de lançamento.
+- Testes locais com históricos sintéticos v1 e v2 no Chrome, incluindo substituição inválida, seguida de novo ZIP. O histórico de sessão mostra o ZIP original, não o nome do ficheiro de restauro. Corrigida a expectativa do teste local.
+- Preservação do worker ativo até validar a substituição, verificação do resumo e dos blocos comprimidos, preservação de GPS na reconstrução RAW. A cobertura declarada por datas não é suficiente. Verificar os tempos e as leituras existentes antes de substituir a cópia.
+- Próximos controlos identificados na retoma: cálculos e unidades, cache da atualização real, teclado no tutorial, builds e navegadores, privacidade e documentação. As conclusões da beta acima referem-se apenas ao estado anterior.

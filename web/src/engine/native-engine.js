@@ -385,8 +385,8 @@ async function streamText(stream) {
   return new Response(stream).text();
 }
 
-async function importGpsRaw(state, source, filename, options = {}, report = () => {}) {
-  const digest = await sourceDigest(source);
+async function importGpsRaw(state, source, filename, options = {}, report = () => {}, knownDigest = null) {
+  const digest = knownDigest ?? await sourceDigest(source);
   const lower = String(filename || "").toLowerCase();
   const tracks = [];
   const parse = (name, text) => {
@@ -1296,10 +1296,10 @@ export async function importArchive(state, source, filename, report = () => {}, 
   return { ...freshResult, state: await updateSegmentedWithRaw(base, freshResult.state, report) };
 }
 
-export async function importGps(state, source, filename, options = {}, report = () => {}) {
+export async function importGps(state, source, filename, options = {}, report = () => {}, knownDigest = null) {
   if (!state.segmented && Object.keys(state.streams || {}).length) state = await toSegmentedState(state, report);
-  if (!state.segmented) return importGpsRaw(state, source, filename, options, report);
-  const gpsResult = await importGpsRaw(emptyState(), source, filename, options, report), imported = gpsResult.state.gpsImports[0];
+  if (!state.segmented) return importGpsRaw(state, source, filename, options, report, knownDigest);
+  const gpsResult = await importGpsRaw(emptyState(), source, filename, options, report, knownDigest), imported = gpsResult.state.gpsImports[0];
   const latestTelemetry = Date.parse(state.snapshot?.overview?.lastUtc || "") / 1000, pendingBoundary = finite(latestTelemetry) ? latestTelemetry - GPS_PENDING_RETENTION_SECONDS : -Infinity;
   gpsResult.state.gpsTracks = (gpsResult.state.gpsTracks || []).filter((track) => {
     const start = Number(track.time?.[0]), end = Number(track.time?.at?.(-1));
@@ -1311,19 +1311,43 @@ export async function importGps(state, source, filename, options = {}, report = 
   return { ...gpsResult, state: updated };
 }
 
+// The RAW index describes date ranges, not their contents. An export can
+// cover both endpoints and still omit an entire trip, or an individual sample.
+function verifyRefreshCoverage(before, after) {
+  for (const family of CSV_FAMILIES) {
+    const original = before.streams[family];
+    if (!original.time.length) continue;
+    const updated = after?.streams[family];
+    if (!updated || updated.time.length < original.time.length) throw new Error("missing_raw_sources");
+    const columns = Object.entries(original.columns).map(([name, values]) => [values, updated.columns[name]]);
+    let next = 0;
+    for (let i = 0; i < original.time.length; i++, next++) {
+      const timestamp = original.time[i];
+      while (updated.time[next] < timestamp) next++;
+      if (updated.time[next] !== timestamp) throw new Error("missing_raw_sources");
+      for (let j = 0; j < columns.length; j++) {
+        const pair = columns[j];
+        if (Number.isFinite(pair[0][i]) && !Number.isFinite(pair[1]?.[next])) throw new Error("missing_raw_sources");
+      }
+    }
+  }
+}
+
 async function carryForwardGps(previous, rebuilt, report = () => {}) {
   const tracks = [];
   if (previous?.segmented) {
     for (let index = 0; index < previous.shards.length; index++) {
       const shard = previous.shards[index];
       const raw = await loadShard(shard, report);
+      const replacement = rebuilt.shards.find((item) => item.key === shard.key);
+      verifyRefreshCoverage(raw, replacement && await loadShard(replacement, report));
       tracks.push(...(raw.gpsTracks || []));
       report(78 + (index + 1) / Math.max(1, previous.shards.length) * 8, "drive_history_refresh", shard.key);
     }
   } else tracks.push(...(previous?.gpsTracks || []));
-  if (!tracks.length) return rebuilt;
-  const carried = await updateSegmentedWithGps({ ...rebuilt, gpsImports: previous.gpsImports || [] }, { gpsTracks: tracks }, report);
-  return { ...carried, gpsImports: previous.gpsImports || [] };
+  const gpsImports = previous.gpsImports || [];
+  const base = { ...rebuilt, gpsImports, snapshot: { ...rebuilt.snapshot, gpsImports } };
+  return tracks.length ? updateSegmentedWithGps(base, { gpsTracks: tracks }, report) : base;
 }
 
 export async function rebuildHistoryFromSources(historySource, xpengSources = [], gpsSources = [], report = () => {}, processingProfile = {}) {
@@ -1347,7 +1371,7 @@ export async function rebuildHistoryFromSources(historySource, xpengSources = []
 
 export async function beginHistoryRebuild(historySource, report = () => {}) {
   const previous = await importHistory(historySource, report);
-  return { previous, rebuilt: emptyState(), xpengSourceCount: 0, gpsSourceCount: 0 };
+  return { previous, rebuilt: emptyState(), xpengSourceCount: 0, gpsCarried: false };
 }
 
 export async function addHistoryRebuildSource(context, source, kind, report = () => {}, processingProfile = {}) {
@@ -1355,8 +1379,12 @@ export async function addHistoryRebuildSource(context, source, kind, report = ()
   const input = source.file ?? source.blob ?? source;
   const filename = source.name || source.file?.name || (kind === "gps" ? "gps-source.gpx" : "xpeng-source.zip");
   if (kind === "gps") {
-    const result = await importGps(context.rebuilt, input, filename, {}, report);
-    return { ...context, rebuilt: result.state, gpsSourceCount: context.gpsSourceCount + 1 };
+    const rebuilt = context.gpsCarried ? context.rebuilt : await carryForwardGps(context.previous, context.rebuilt, report);
+    const digest = await sourceDigest(input);
+    // Keep existing slices and trimming decisions when Drive has the same source.
+    if (rebuilt.gpsImports.some((record) => record.sha256 === digest)) return { ...context, rebuilt, gpsCarried: true };
+    const result = await importGps(rebuilt, input, filename, {}, report, digest);
+    return { ...context, rebuilt: result.state, gpsCarried: true };
   }
   const result = await importArchive(context.rebuilt, input, filename, report, processingProfile);
   return { ...context, rebuilt: result.state, xpengSourceCount: context.xpengSourceCount + 1 };
@@ -1366,7 +1394,7 @@ export async function finishHistoryRebuild(context, report = () => {}) {
   if (!context?.xpengSourceCount) throw new Error("missing_raw_sources");
   const { previous } = context;
   let rebuilt = context.rebuilt;
-  if (!context.gpsSourceCount) rebuilt = await carryForwardGps(previous, rebuilt, report);
+  if (!context.gpsCarried) rebuilt = await carryForwardGps(previous, rebuilt, report);
   rebuilt = setRawArchives(rebuilt, mergeRawArchiveRegistry(rebuilt.rawArchives, previous.rawArchives));
   rebuilt = setCustomCharts(rebuilt, previous.customCharts);
   rebuilt = setJourneyGroups(rebuilt, previous.journeyGroups);
@@ -1393,13 +1421,17 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
   if (!Array.isArray(manifest.shards) || !manifest.shards.length) throw new Error("history_integrity");
   const sourceSize = sourceLength(source), payloadStart = 12 + manifestLength, shards = [];
   for (let index = 0; index < manifest.shards.length; index++) {
-    const record = manifest.shards[index], summaryRecord = record.summary, payloadRecord = record.payload;
+    const record = manifest.shards[index], summaryRecord = record?.summary, payloadRecord = record?.payload;
     for (const item of [summaryRecord, payloadRecord]) if (!item || !Number.isSafeInteger(item.offset) || !Number.isSafeInteger(item.bytes) || item.offset < 0 || item.bytes < 0 || payloadStart + item.offset + item.bytes > sourceSize) throw new Error("history_integrity");
     const summaryCompressed = await readSourceRange(source, payloadStart + summaryRecord.offset, payloadStart + summaryRecord.offset + summaryRecord.bytes);
     if (await hash(summaryCompressed) !== summaryRecord.sha256) throw new Error("history_integrity");
     let summary;
     try { summary = JSON.parse(new TextDecoder().decode(await gunzip(summaryCompressed))); } catch { throw new Error("history_integrity"); }
-    const payload = typeof Blob !== "undefined" && source instanceof Blob ? source.slice(payloadStart + payloadRecord.offset, payloadStart + payloadRecord.offset + payloadRecord.bytes) : new Blob([await readSourceRange(source, payloadStart + payloadRecord.offset, payloadStart + payloadRecord.offset + payloadRecord.bytes)]);
+    const start = payloadStart + payloadRecord.offset, end = start + payloadRecord.bytes;
+    const payloadBytes = await readSourceRange(source, start, end);
+    if (await hash(payloadBytes) !== payloadRecord.sha256) throw new Error("history_integrity");
+    // Keep only the compressed range, so selected records can still open on demand.
+    const payload = source instanceof Blob ? source.slice(start, end) : new Blob([payloadBytes]);
     shards.push({ key: record.key, rawBytes: Number(record.rawBytes || 0), summary, payload });
     report(8 + (index + 1) / manifest.shards.length * 86, "history_read", record.key);
   }
@@ -1420,6 +1452,7 @@ export async function importHistory(source, report = () => {}) {
   if (manifestLength > 64_000_000 || 12 + manifestLength > sourceSize) throw new Error("history_integrity");
   let manifest;
   try { manifest = JSON.parse(new TextDecoder().decode(await readSourceRange(source, 12, 12 + manifestLength))); } catch { throw new Error("history_integrity"); }
+  if (!manifest || typeof manifest !== "object") throw new Error("history_integrity");
   if (manifest.format === SEGMENTED_HISTORY_FORMAT && manifest.version === header[7] && SUPPORTED_HISTORY_VERSIONS.includes(manifest.version)) return importSegmentedHistory(source, manifest, manifestLength, report);
   const legacy = await importLegacyHistory(source, report);
   return toSegmentedState(legacy, report);
