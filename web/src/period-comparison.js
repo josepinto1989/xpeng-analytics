@@ -1,3 +1,6 @@
+import { DAY_MS } from "./dashboard-metrics.js";
+import { consumptionValue } from "./units.js";
+
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 const inside = (value, start, end) => { const date = String(value || "").slice(0, 10); return date && (!start || date >= start) && (!end || date <= end); };
@@ -31,23 +34,39 @@ function median(values) {
 }
 
 export function summarisePeriod(data, start, end) {
-  const daily = rows(data?.daily).filter((row) => inside(row?.date, start, end));
+  const daily = rows(data?.daily).filter((row) => inside(row?.date, start, end))
+    .sort((left, right) => left.date.localeCompare(right.date));
+  const firstDay = Date.parse(start || daily[0]?.date);
   const journeys = rows(data?.journeys).filter((row) => inside(row?.date || row?.startedAtUtc, start, end));
   const charges = rows(data?.charges).filter((row) => inside(row?.date || row?.startedAtUtc, start, end));
   const parking = rows(data?.battery?.parking).filter((row) => inside(row?.startedAtUtc, start, end));
   const distanceKm = sum(daily, "distanceKm"), netEnergyKwh = sum(daily, "netEnergyKwh"), wallEnergyKwh = sum(charges, "wallEnergyKwh"), batteryEnergyKwh = sum(charges, "batteryEnergyKwh");
-  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: sum(daily, "drivingHours"), consumptionKwh100: distanceKm > 0 ? netEnergyKwh / distanceKm * 100 : null, regeneratedKwh: sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: wallEnergyKwh > 0 ? batteryEnergyKwh / wallEnergyKwh * 100 : null, parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row, index) => ({ ...row, relativeDay: index + 1 })) };
+  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: sum(daily, "drivingHours"), consumptionKwh100: distanceKm > 0 ? netEnergyKwh / distanceKm * 100 : null, regeneratedKwh: sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: wallEnergyKwh > 0 ? batteryEnergyKwh / wallEnergyKwh * 100 : null, parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row) => ({ ...row, relativeDay: (Date.parse(row.date) - firstDay) / DAY_MS + 1 })) };
 }
 
-export function comparePeriods(data, first, second) {
+export function comparePeriods(data, first, second, system = "metric") {
   const a = summarisePeriod(data, first?.start, first?.end), b = summarisePeriod(data, second?.start, second?.end);
   const metrics = ["distanceKm", "journeys", "drivingHours", "consumptionKwh100", "regeneratedKwh", "wallEnergyKwh", "chargingEfficiencyPct", "parkedLossPctPerDay"];
   const differences = Object.fromEntries(metrics.map((metric) => {
-    if (a[metric] == null || b[metric] == null) return [metric, null];
-    const before = Number(a[metric]), after = Number(b[metric]);
+    const display = metric === "consumptionKwh100" ? (value) => consumptionValue(value, system) : (value) => value;
+    const before = display(a[metric]), after = display(b[metric]);
     return [metric, Number.isFinite(before) && Number.isFinite(after) && before !== 0 ? (after / before - 1) * 100 : null];
   }));
-  const length = Math.max(a.daily.length, b.daily.length);
-  const timeline = Array.from({ length }, (_, index) => ({ day: index + 1, distanceA: a.daily[index]?.distanceKm ?? null, distanceB: b.daily[index]?.distanceKm ?? null, consumptionA: a.daily[index]?.consumptionKwh100 ?? null, consumptionB: b.daily[index]?.consumptionKwh100 ?? null }));
+  const byDay = (period) => new Map(period.daily.filter((row) => Number.isInteger(row.relativeDay)).map((row) => [row.relativeDay, row]));
+  const daysA = byDay(a), daysB = byDay(b);
+  const days = [...new Set([...daysA.keys(), ...daysB.keys()])].sort((left, right) => left - right);
+  const timeline = [];
+  const append = (day) => {
+    const rowA = daysA.get(day), rowB = daysB.get(day);
+    timeline.push({ day, distanceA: rowA?.distanceKm ?? null, distanceB: rowB?.distanceKm ?? null,
+      consumptionA: rowA?.consumptionKwh100 ?? null, consumptionB: rowB?.consumptionKwh100 ?? null });
+  };
+  if (days[0] > 1) append(1);
+  for (const day of days) {
+    const previous = timeline.at(-1)?.day;
+    // Keep sparse periods sparse while breaking lines across gaps in both periods.
+    if (previous != null && day > previous + 1 && (daysA.has(previous) || daysB.has(previous))) append(previous + 1);
+    append(day);
+  }
   return { a, b, differences, timeline };
 }

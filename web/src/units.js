@@ -1,7 +1,11 @@
 const MI_PER_KM = 0.621371192237334;
 const PSI_PER_KPA = 0.1450377377;
 
-const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+function finite(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
 
 export function distanceValue(value, system = "metric") {
   const number = finite(value);

@@ -92,14 +92,14 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
     <section className="simple-observation">
       <p>{t("productPeriodReading")}</p>
       <h2>{reading}</h2>
-      {canCompare && <Trend label={t("averageConsumption")} current={model.consumption} previous={model.previousConsumption} locale={locale} t={t}/>}
+      {canCompare && <Trend label={t("averageConsumption")} current={consumptionValue(model.consumption, system)} previous={consumptionValue(model.previousConsumption, system)} locale={locale} t={t}/>}
       {!canCompare && <p>{t("productNoComparison")}</p>}
       <Action onClick={() => openPage("journeys")}>{t("v3SeeJourneys")}</Action>
     </section>
     <section className="simple-period-summary">
       <h2>{t("productPeriodSummary")}</h2>
       <dl className="simple-summary-metrics">
-        <div><dt>{t("distance")}</dt><dd className="simple-big">{metricValue(measure(model.daily.length ? model.distance : null, distanceUnit(system), locale))}</dd>
+        <div><dt>{t("distance")}</dt><dd className="simple-big">{metricValue(measure(model.daily.length ? distanceValue(model.distance, system) : null, distanceUnit(system), locale))}</dd>
           <dd><Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/></dd></div>
         <div><dt>{t("averageConsumption")}</dt><dd>{metricValue(measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale))}</dd></div>
         <div><dt>{t("chargedEnergy")}</dt><dd>{metricValue(measure(model.chargedEnergy, "kWh", locale))}</dd></div>

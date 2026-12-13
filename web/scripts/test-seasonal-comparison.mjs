@@ -21,6 +21,9 @@ const comparison = compareSeasonalPeriods(periods[1], periods[0]);
 assert.equal(comparison.comparable, true);
 assert.ok(comparison.deltas.consumption < 0);
 assert.equal(comparison.deltas.temperature, 12);
+const imperial = compareSeasonalPeriods(periods[1], periods[0], "imperial");
+assert.ok(imperial.deltas.consumption > 0);
+assert.ok(Math.abs(imperial.deltas.temperature - 21.6) < 1e-8);
 assert.equal(compareSeasonalPeriods(periods[0], periods[0]).comparable, false);
 assert.deepEqual(buildSeasonalPeriods({}), []);
 

@@ -1,14 +1,9 @@
+import { medianValue } from "./dashboard-metrics.js";
+
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 const monthOf = (value) => String(value || "").slice(0, 7);
 const sum = (items, field) => items.reduce((total, item) => total + (Number(item?.[field]) || 0), 0);
-
-function median(values) {
-  const sorted = values.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-  if (!sorted.length) return null;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
 
 function weightedRatio(items, numerator, denominator, multiplier = 1) {
   const top = sum(items, numerator), bottom = sum(items, denominator);
@@ -56,10 +51,10 @@ function buildMonth(data, month, energyPrice) {
     chargingEfficiencyPct: wallEnergyKwh > 0 ? batteryEnergyKwh / wallEnergyKwh * 100 : null,
     estimatedCost: finite(energyPrice) && Number(energyPrice) >= 0 ? wallEnergyKwh * Number(energyPrice) : null,
     parkedEnergyKwh: sum(source.parking, "energyKwh"),
-    parkedLossPctPerDay: median(source.parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)),
-    estimatedCapacityKwh: median(source.health.map((row) => row?.rollingCapacityKwh ?? row?.capacityKwh)),
-    relativeSohPct: median(source.health.map((row) => row?.relativeSohPct)),
-    batteryTemperatureMaxC: median(source.batteryDaily.map((row) => row?.batteryTempMaxC)),
+    parkedLossPctPerDay: medianValue(source.parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)),
+    estimatedCapacityKwh: medianValue(source.health.map((row) => row?.rollingCapacityKwh ?? row?.capacityKwh)),
+    relativeSohPct: medianValue(source.health.map((row) => row?.relativeSohPct)),
+    batteryTemperatureMaxC: medianValue(source.batteryDaily.map((row) => row?.batteryTempMaxC)),
     gpsJourneys,
     gpsCoveragePct: source.journeys.length ? gpsJourneys / source.journeys.length * 100 : null,
     sampleCounts: { health: source.health.length, parking: source.parking.length, batteryDays: source.batteryDaily.length },

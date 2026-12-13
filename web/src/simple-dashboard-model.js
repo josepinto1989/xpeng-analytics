@@ -55,6 +55,11 @@ export function chargingCosts(charges, ownership) {
   return { costs, totals, priced, unitRate };
 }
 
+export function coveredPreviousPeriod(history, range, daily) {
+  const prior = previousPeriod(range, daily);
+  return prior && records(history).some((row) => row.date <= prior.start) ? prior : null;
+}
+
 export function simplePeriodModel(data, period, maxDate, customRange) {
   const range = dashboardPeriod(period, maxDate, customRange);
   const daily = periodRows(data.daily, range);
@@ -64,9 +69,8 @@ export function simplePeriodModel(data, period, maxDate, customRange) {
   const parked = buildParkingInvestigation(parking.filter((row) => row.confidence !== "low"));
   const consumption = consumptionForDays(daily);
   const health = assessBatteryHealth(battery);
-  const earlier = previousPeriod(range, daily);
-  const priorDaily = earlier ? periodRows(data.daily, earlier) : [];
-  const comparisonCovered = Boolean(earlier && records(data.daily).some((row) => row.date <= earlier.start));
+  const prior = coveredPreviousPeriod(data.daily, range, daily);
+  const priorDaily = prior ? periodRows(data.daily, prior) : [];
   const temperatureSessions = charges.filter((row) => hasValue(row.batteryTempMaxC) && hasValue(row.efficiencyPct));
   return {
     range, daily, charges, battery, health, consumption,
@@ -78,8 +82,8 @@ export function simplePeriodModel(data, period, maxDate, customRange) {
       ? total(parking.filter((row) => Number(row.observedSeconds) > 0), "energyKwh") : null,
     parkedLossPerDay: parked.typicalLossPct,
     parkedSamples: parked.eligible.length,
-    previousConsumption: comparisonCovered ? consumptionForDays(priorDaily) : null,
-    previousDistance: comparisonCovered && priorDaily.length ? total(priorDaily, "distanceKm") : null,
+    previousConsumption: consumptionForDays(priorDaily),
+    previousDistance: priorDaily.length ? total(priorDaily, "distanceKm") : null,
     temperatureSessions,
   };
 }

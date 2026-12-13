@@ -1,3 +1,5 @@
+import { consumptionValue } from "./units.js";
+
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 const sum = (items, field) => items.reduce((total, item) => total + (Number(item?.[field]) || 0), 0);
@@ -56,7 +58,7 @@ export function buildSeasonalPeriods(data) {
   });
 }
 
-export function compareSeasonalPeriods(first, second) {
+export function compareSeasonalPeriods(first, second, system = "metric") {
   if (!first || !second || first.key === second.key) return { comparable: false, strength: "none", reasons: ["periods"] };
   const reasons = [];
   if (!first.sufficient || !second.sufficient) reasons.push("samples");
@@ -69,9 +71,9 @@ export function compareSeasonalPeriods(first, second) {
   const delta = (current, baseline) => finite(current) && finite(baseline) && Number(baseline) !== 0 ? (Number(current) / Number(baseline) - 1) * 100 : null;
   return { comparable, strength, reasons, deltas: {
     distancePerDay: delta(first.distanceKm / first.observedDays, second.distanceKm / second.observedDays),
-    consumption: delta(first.consumptionKwh100, second.consumptionKwh100),
+    consumption: delta(consumptionValue(first.consumptionKwh100, system), consumptionValue(second.consumptionKwh100, system)),
     regeneration: delta(first.regeneratedKwh / first.distanceKm, second.regeneratedKwh / second.distanceKm),
     chargingEfficiency: delta(first.chargingEfficiencyPct, second.chargingEfficiencyPct),
-    temperature: finite(first.temperatureC) && finite(second.temperatureC) ? first.temperatureC - second.temperatureC : null,
+    temperature: finite(first.temperatureC) && finite(second.temperatureC) ? (first.temperatureC - second.temperatureC) * (system === "imperial" ? 9 / 5 : 1) : null,
   } };
 }

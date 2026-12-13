@@ -135,6 +135,20 @@ const data={daily:[{date:"2026-09-01",distanceKm:100,netEnergyKwh:20,drivingHour
 const compared=comparePeriods(data,{start:"2026-09-01",end:"2026-09-30"},{start:"2026-10-01",end:"2026-10-31"});
 if(compared.a.distanceKm!==100||compared.b.distanceKm!==120||Math.round(compared.differences.distanceKm)!==20)throw new Error("Period comparison failed");
 if(compared.differences.parkedLossPctPerDay!==null)throw new Error("Missing period metrics must not be reported as a 100% change");
+const sparse = comparePeriods({ daily: [
+  { date: "2026-03-29", distanceKm: 30, netEnergyKwh: 9, consumptionKwh100: 30 },
+  { date: "2026-03-27", distanceKm: 10, netEnergyKwh: 3, consumptionKwh100: 30 },
+  { date: "2026-04-04", distanceKm: 40, netEnergyKwh: 8, consumptionKwh100: 20 },
+  { date: "2026-04-06", distanceKm: 50, netEnergyKwh: 10, consumptionKwh100: 20 },
+] }, { start: "2026-03-27", end: "2026-03-29" }, { start: "2026-04-01", end: "2026-04-06" }, "imperial");
+assert.deepEqual(sparse.timeline.map(({ day, distanceA, distanceB }) => [day, distanceA, distanceB]), [
+  [1, 10, null], [2, null, null], [3, 30, null], [4, null, 40], [5, null, null], [6, null, 50],
+]);
+assert.equal(sparse.a.distanceKm, 40);
+assert.equal(sparse.b.distanceKm, 90);
+assert.equal(Math.round(sparse.differences.consumptionKwh100), 50);
+const metricChange = comparePeriods(data, { start: "2026-09-01", end: "2026-09-01" }, { start: "2026-10-01", end: "2026-10-01" });
+assert.equal(Math.round(metricChange.differences.consumptionKwh100), -25);
 const shortDefaults=comparisonDefaults("2026-10-01","2026-10-10");
 if(shortDefaults.a.start>shortDefaults.a.end||shortDefaults.b.start>shortDefaults.b.end)throw new Error("Short-history comparison defaults are invalid");
 

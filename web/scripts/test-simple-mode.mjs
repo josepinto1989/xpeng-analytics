@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { initialDashboardMode, pageForMode, readPreference, simplePages } from "../src/dashboard-preferences.js";
 import { consumptionForDays, dashboardPeriod, estimatedRangeFor, efficiencyForCharges, comparedWithTypical, shiftDay } from "../src/dashboard-metrics.js";
-import { chargingCosts, simpleDistanceSeries, simplePeriodModel } from "../src/simple-dashboard-model.js";
-import { distanceValue, consumptionValue } from "../src/units.js";
+import { chargingCosts, coveredPreviousPeriod, simpleDistanceSeries, simplePeriodModel } from "../src/simple-dashboard-model.js";
+import { distanceValue, consumptionValue, pressureValue, speedValue, temperatureValue } from "../src/units.js";
 import { ownershipMaps } from "../src/ownership-metadata.js";
 import { translator } from "../src/i18n.js";
 
@@ -35,6 +35,19 @@ assert.equal(consumptionForDays([{ distanceKm: 100, netEnergyKwh: null }]), null
 assert.equal(efficiencyForCharges([{ batteryEnergyKwh: null, wallEnergyKwh: 40 }]), null);
 assert.equal(distanceValue(100, "imperial").toFixed(2), "62.14");
 assert.equal(consumptionValue(20, "imperial").toFixed(2), "3.11");
+for (const missing of [null, undefined, "", " ", NaN, Infinity, false]) {
+  assert.equal(distanceValue(missing, "imperial"), null);
+  assert.equal(consumptionValue(missing), null);
+  assert.equal(speedValue(missing), null);
+  assert.equal(temperatureValue(missing, "imperial"), null);
+  assert.equal(pressureValue(missing, "psi"), null);
+}
+assert.equal(distanceValue("0", "imperial"), 0);
+assert.equal(speedValue(0), 0);
+assert.equal(temperatureValue(0, "imperial"), 32);
+assert.equal(pressureValue("250"), 2.5);
+assert.equal(consumptionValue(0), 0);
+assert.equal(consumptionValue(0, "imperial"), null);
 assert.equal(translator("pt-PT")("v3MyCar"), "O meu carro");
 assert.equal(translator("en")("v3MyCar"), "My Car");
 
@@ -58,6 +71,19 @@ const compared = simplePeriodModel({ daily: [
 assert.equal(compared.consumption, 15);
 assert.equal(compared.previousConsumption, 20);
 assert.equal(compared.previousDistance, 50);
+const calendarHistory = [
+  { date: "2026-03-01", distanceKm: 20, netEnergyKwh: 4 },
+  { date: "2026-03-04", distanceKm: 70, netEnergyKwh: 14 },
+  { date: "2026-03-06", distanceKm: 100, netEnergyKwh: 20 },
+];
+const calendarRange = { start: "2026-03-04", end: "2026-03-06" };
+const calendarModel = simplePeriodModel({ daily: calendarHistory }, "custom", undefined, calendarRange);
+assert.deepEqual(coveredPreviousPeriod(calendarHistory, calendarRange, calendarModel.daily), {
+  start: "2026-03-01", end: "2026-03-03",
+});
+assert.equal(calendarModel.previousDistance, 20);
+assert.equal(coveredPreviousPeriod(calendarHistory, {}, calendarModel.daily), null);
+assert.equal(coveredPreviousPeriod(calendarHistory.slice(1), calendarRange, calendarModel.daily), null);
 const parked = simplePeriodModel({ battery: { parking: [
   { startedAtUtc: "2026-03-01T10:00:00Z", durationHours: 8, coveragePct: 60, socLossPerDay: 2, energyKwh: 0.4, observedSeconds: 100 },
   { startedAtUtc: "2026-03-01T20:00:00Z", durationHours: 10, coveragePct: 1, socLossPerDay: 22, energyKwh: 0, observedSeconds: 0 },

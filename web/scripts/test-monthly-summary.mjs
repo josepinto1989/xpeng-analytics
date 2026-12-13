@@ -24,5 +24,22 @@ assert.equal(summaries[1].estimatedCost, 8);
 assert.equal(summaries[1].comparison.comparable, true);
 assert.ok(summaries[1].comparison.changes.some((row) => row.metric === "distance"));
 assert.equal(buildMonthlySummaries({}).length, 0);
+const missing = buildMonthlySummaries({ battery: {
+  history: [{ date: "2026-09-03", capacityKwh: null, relativeSohPct: null }],
+  daily: [{ date: "2026-09-03", batteryTempMaxC: null }],
+} })[0];
+assert.equal(missing.estimatedCapacityKwh, null);
+assert.equal(missing.relativeSohPct, null);
+assert.equal(missing.batteryTemperatureMaxC, null);
+const mixed = buildMonthlySummaries({ battery: {
+  history: [
+    { date: "2026-09-03", capacityKwh: null, relativeSohPct: null },
+    { date: "2026-09-04", capacityKwh: 76, relativeSohPct: 99 },
+  ],
+  daily: [{ date: "2026-09-03", batteryTempMaxC: null }, { date: "2026-09-04", batteryTempMaxC: 0 }],
+} })[0];
+assert.equal(mixed.estimatedCapacityKwh, 76);
+assert.equal(mixed.relativeSohPct, 99);
+assert.equal(mixed.batteryTemperatureMaxC, 0);
 
 console.log("Automatic monthly summary passed.");

@@ -122,13 +122,17 @@ async function analyse(root, historyPath) {
   availability.consumptionCurve = buildConsumptionCurve(asArray(snapshot.driving?.contexts)).length > 0 || consumption.length > 0;
   availability.thermalExposure = asArray(snapshot.battery?.daily).some((entry) => entry.temperatureSeconds > 0) || exposure.some((entry) => entry.temperatureSeconds > 0);
   availability.periodReportPdf = reportAvailable;
+  const { a, b, differences } = comparePeriods(snapshot, custom.a, custom.b);
+  // Calendar offsets and gap markers have a dedicated synthetic regression.
+  // Compare the period totals independently of those intentional chart changes.
+  const comparablePeriod = ({ daily, ...totals }) => totals;
   const { maxRSS } = process.resourceUsage();
   return {
     checks: {
       historyVersion: digest(state.sourceHistoryVersion),
       nativeSnapshot: digest(stableSnapshot),
       periods: digest(measurements),
-      periodComparison: digest(comparePeriods(snapshot, custom.a, custom.b)),
+      periodComparison: digest({ a: comparablePeriod(a), b: comparablePeriod(b), differences }),
       journeyGroups: digest(groupView.groups),
       journeyAndChargeDetails: digest(details),
       deferredConsumptionAndExposure: digest({ consumption, exposure }),
