@@ -37,14 +37,14 @@
           <span><strong>XPENG</strong><small>Analytics</small></span>
         </a>
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: 3 November 2026</p>
+        <p class="updated">Last updated 13 December 2026</p>
         <p class="summary"><strong>Your vehicle data belongs to you.</strong> XPENG Analytics processes it in your browser and does not operate an application server that receives your vehicle history.</p>
       </header>
 
       <section>
         <h2>Local processing</h2>
         <p>XPENG Data Act exports, portable <code>.xpeng</code> histories and GPX routes are processed on your device. By default, the data exists only in the current browser session. If you enable remembered history, one processed history is stored in that browser's private IndexedDB storage.</p>
-        <p>Vehicle histories may contain sensitive information including travel times, routes, charging behaviour and driving patterns. Portable <code>.xpeng</code> files are compressed, but they are not encrypted.</p>
+        <p>Vehicle histories may contain sensitive information including travel times, routes, charging behaviour and driving patterns. A portable <code>.xpeng</code> file is compressed and unencrypted. The staging and official sites share a GitHub Pages origin, so use a separate browser profile to isolate remembered history and preferences when testing.</p>
       </section>
 
       <section>
@@ -56,14 +56,14 @@
           <li><strong>Use:</strong> Drive access is used only to create, update and restore your XPENG Analytics backup and, when enabled, to archive or remove the original XPENG and GPX files managed by the app.</li>
           <li><strong>Storage:</strong> Google access tokens remain in the current tab's memory. XPENG Analytics does not store your token, password or Google email address on an application server or inside the <code>.xpeng</code> file.</li>
           <li><strong>Sharing:</strong> XPENG Analytics does not sell, share or transfer Google user data to third parties. Google stores the backup in your account under Google's own terms.</li>
-          <li><strong>Retention:</strong> the app keeps one current processed history. For original XPENG exports it removes an older app-managed ZIP only when a newer retained ZIP covers the same telemetry with the configured one-day overlap. Unknown or incomplete coverage is retained conservatively. Original GPX files are deduplicated by content.</li>
+          <li><strong>Retention:</strong> the app keeps one current processed history. The app retains a set of original XPENG ZIPs spanning the known data, with a preferred one-day overlap. Redundant app-managed exports go to Drive trash. Exports with unknown coverage are retained. Original GPX files are deduplicated by content.</li>
           <li><strong>Control:</strong> disconnecting revokes the current token when possible. It does not delete your backup or archived originals; you can download or delete app-managed originals from the Data section, or permanently delete any file or folder directly in Google Drive.</li>
         </ul>
       </section>
 
       <section>
         <h2>Maps and ordinary web requests</h2>
-        <p>The static host receives ordinary requests needed to load the application and may receive standard connection information such as an IP address and user agent. When a map is displayed, its tile provider receives the requests necessary to show the viewed area. Original XPENG and GPX files are not uploaded for map rendering.</p>
+        <p>The static host receives ordinary requests needed to load the application and may receive standard connection information such as an IP address and user agent. When a journey or replay displays a map, OpenStreetMap receives tile requests for the viewed area. The app draws GPS traces locally.</p>
       </section>
 
       <section>

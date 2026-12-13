@@ -29,7 +29,7 @@ function cardPosition(rect) {
 
 export default function TutorialOverlay({ steps, onComplete, onSkip, t }) {
   const [index, setIndex] = useState(0), [rect, setRect] = useState(null);
-  const dialogRef = useRef(null);
+  const dialogRef = useRef(null), cardRef = useRef(null);
   const step = steps[index];
   useEffect(() => { setIndex(0); }, [steps]);
   useEffect(() => {
@@ -50,18 +50,33 @@ export default function TutorialOverlay({ steps, onComplete, onSkip, t }) {
     return () => { cancelAnimationFrame(frame); clearTimeout(delayed); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
   }, [step]);
   useEffect(() => {
-    dialogRef.current?.focus();
-    const keys = (event) => {
-      if (event.key === "Escape") onSkip();
-      if (event.key === "ArrowLeft" && index > 0) setIndex((current) => current - 1);
-      if (event.key === "ArrowRight") {
-        if (index < steps.length - 1) setIndex((current) => current + 1);
-        else onComplete();
+    const dialog = dialogRef.current;
+    const trigger = document.activeElement;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (trigger !== document.body && trigger?.getClientRects().length) {
+        trigger.focus({ preventScroll: true });
+      } else {
+        document.querySelector(".settings-trigger, .tutorial-launch")?.focus({ preventScroll: true });
       }
     };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [index, steps.length, onComplete, onSkip]);
+  }, []);
+  useEffect(() => {
+    cardRef.current?.focus({ preventScroll: true });
+  }, [step]);
+  const handleKeyDown = (event) => {
+    event.stopPropagation();
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    if (event.key === "ArrowLeft" && index > 0) setIndex((current) => current - 1);
+    if (event.key === "ArrowRight") {
+      if (index < steps.length - 1) setIndex((current) => current + 1);
+      else onComplete();
+    }
+  };
   const position = useMemo(() => cardPosition(rect), [rect]);
   const spotlight = rect ? {
     top: Math.max(6, rect.top - 6),
@@ -70,15 +85,19 @@ export default function TutorialOverlay({ steps, onComplete, onSkip, t }) {
     height: Math.max(0, Math.min(window.innerHeight - Math.max(6, rect.top - 6) - 6, rect.height + 12)),
   } : null;
   if (!step) return null;
-  return <div className={`tutorial-layer ${rect ? "has-target" : "no-target"}`}>
+  return <dialog ref={dialogRef} className={`tutorial-layer ${rect ? "has-target" : "no-target"}`}
+    aria-labelledby="tutorial-title" onKeyDown={handleKeyDown} onCancel={(event) => {
+      event.preventDefault();
+      onSkip();
+    }}>
     <div className="tutorial-blocker" aria-hidden="true" />
     {spotlight ? <div className="tutorial-spotlight" style={spotlight} aria-hidden="true" /> : null}
-    <section ref={dialogRef} className="tutorial-card" style={position} role="dialog" aria-modal="true" aria-labelledby="tutorial-title" tabIndex="-1">
+    <section ref={cardRef} className="tutorial-card" style={position} tabIndex={-1}>
       <header><span>{t("tutorialLabel")}</span><button type="button" onClick={onSkip} aria-label={t("tutorialClose")}>×</button></header>
       <div className="tutorial-step-count"><span style={{ width: `${(index + 1) / steps.length * 100}%` }} /><small>{index + 1} / {steps.length}</small></div>
       <h2 id="tutorial-title">{step.title}</h2>
       <p>{step.body}</p>
       <footer><button className="tutorial-skip" type="button" onClick={onSkip}>{t("tutorialSkip")}</button><div>{index ? <button type="button" onClick={() => setIndex((current) => current - 1)}>{t("tutorialPrevious")}</button> : null}<button className="tutorial-next" type="button" onClick={() => index === steps.length - 1 ? onComplete() : setIndex((current) => current + 1)}>{index === steps.length - 1 ? t("tutorialFinish") : t("tutorialNext")}</button></div></footer>
     </section>
-  </div>;
+  </dialog>;
 }
