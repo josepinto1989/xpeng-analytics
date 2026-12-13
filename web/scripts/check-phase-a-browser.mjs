@@ -467,6 +467,13 @@ async function compareAdvanced(browser) {
       }
       await page.locator(".dashboard-content h2, .dashboard-content article").first().waitFor();
       if (screen === "journeys") await page.locator(".journey-detail-shell:not(.is-updating) .journey-workspace").waitFor();
+      if (screen === "journeys" && label === "candidate") {
+        assert.equal(await page.locator(".workspace-heading p").first().innerText(), "1 segment");
+        const ticks = page.locator(".workspace-chart-stack .recharts-xAxis-tick-labels").first().locator(".recharts-cartesian-axis-tick-value");
+        await ticks.first().waitFor();
+        const labels = await ticks.allTextContents();
+        assert.ok(labels.length > 1 && new Set(labels).size === labels.length, "Short journeys have distinct clock ticks");
+      }
       if (screen === "charging") await page.locator(".technical-grid .recharts-line-curve").first().waitFor({ state: "attached" });
       await cdp.send("HeapProfiler.collectGarbage");
       const before = (await cdp.send("Runtime.getHeapUsage")).usedSize;
@@ -812,32 +819,45 @@ async function checkPublishedUpgrade(browser) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const version = page.locator(".sidebar-version");
-    const persisted = () => page.evaluate(() => new Promise((resolve, reject) => {
-      const deadline = setTimeout(() => reject(new Error("Timed out reading the persisted history")), 15000);
-      const open = indexedDB.open("xpeng-analytics-local", 1);
-      open.onblocked = () => reject(new Error("Blocked while reading the persisted history"));
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const request = db.transaction("history").objectStore("history").get("active");
-        request.onerror = () => reject(request.error);
-        request.onsuccess = async () => {
-          try {
-            const item = request.result;
-            if (!item) return resolve(null);
-            const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", await item.blob.arrayBuffer()));
-            resolve({ bytes: item.blob.size, historyVersion: item.historyVersion, archiveDigest: Array.from(hash).join(",") });
-          } catch (error) { reject(error); }
-          finally { clearTimeout(deadline); db.close(); }
-        };
+    const persisted = () => page.evaluate(async () => {
+      let phase = "opening the database", deadline;
+      const timeout = new Promise((_, reject) => {
+        deadline = setTimeout(() => reject(new Error("Timed out " + phase)), 15000);
+      });
+      const readHistory = async () => {
+        // Match persistent-history.js: finish the transaction before reading the Blob.
+        const item = await new Promise((resolve, reject) => {
+          const open = indexedDB.open("xpeng-analytics-local", 1);
+          open.onupgradeneeded = () => open.transaction.abort();
+          open.onblocked = () => reject(new Error("Blocked while reading the persisted history"));
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            phase = "reading the active record";
+            const tx = db.transaction("history");
+            const request = tx.objectStore("history").get("active");
+            tx.onabort = () => { db.close(); reject(tx.error); };
+            tx.oncomplete = () => { db.close(); resolve(request.result); };
+          };
+        });
+        if (!item) return null;
+        phase = "reading stored bytes";
+        const bytes = await item.blob.arrayBuffer();
+        phase = "hashing stored bytes";
+        const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        return { bytes: item.blob.size, historyVersion: item.historyVersion, archiveDigest: Array.from(hash).join(",") };
       };
-    }));
+      try { return await Promise.race([readHistory(), timeout]); }
+      finally { clearTimeout(deadline); }
+    });
     serveStable = true;
     await load(page, "/", null, sevenDays, true);
     assert.match(await version.innerText(), /v2\.8\.0/);
     await page.getByRole("button", { name: "Add more data", exact: true }).click();
     await page.getByRole("checkbox", { name: /Remember this history on this device/ }).check();
-    await page.getByRole("button", { name: "Delete saved history" }).waitFor();
+    // The disabled button is already visible before the first write. Opening a
+    // missing database from the probe would prevent the app creating its store.
+    await page.waitForFunction(() => document.querySelector(".persistent-history-panel .danger-link:enabled"));
     await page.waitForFunction(() => window.localStorage.getItem("xpeng-analytics.remember-history") === "1");
     const originalEntry = await page.locator("script[type=module][src]").first().getAttribute("src");
     const before = await persisted();
