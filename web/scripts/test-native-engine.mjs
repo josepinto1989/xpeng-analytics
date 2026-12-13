@@ -21,6 +21,15 @@ for (const version of [3, 4, 5, 6, 7, 8]) {
 assert.deepEqual(identifyHistory(Uint8Array.from([...prefix, 9])), { error: "history_version" });
 assert.deepEqual(identifyHistory(Uint8Array.from(prefix)), { error: "invalid_history" });
 
+{
+  const damaged = fixture();
+  const directory = damaged.readUInt32LE(damaged.length - 6);
+  damaged.writeUInt32LE(damaged.readUInt32LE(directory + 24) + 1, directory + 24);
+  await assert.rejects(() => importArchive(emptyState(), damaged, "mismatched-size.zip"), /invalid_archive/);
+  const truncated = fixture();
+  truncated.writeUInt32LE(12, truncated.length - 10);
+  await assert.rejects(() => importArchive(emptyState(), truncated, "truncated.zip"), /invalid_archive/);
+}
 const source = process.argv[2] ? await readFile(process.argv[2]) : fixture();
 const imported = await importArchive(emptyState(), source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength), "fixture.zip", () => {}, 2_000_000_000);
 assert.equal(imported.skipped, false);

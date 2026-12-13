@@ -160,9 +160,10 @@ async function listEntries(source) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), decoder = new TextDecoder();
   const entries = []; let offset = 0;
   for (let i = 0; i < count; i++) {
-    if (view.getUint32(offset, true) !== CENTRAL) throw new Error("invalid_archive");
+    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== CENTRAL) throw new Error("invalid_archive");
     const method = view.getUint16(offset + 10, true), compressedSize = view.getUint32(offset + 20, true), uncompressedSize = view.getUint32(offset + 24, true);
     const nameLength = view.getUint16(offset + 28, true), extraLength = view.getUint16(offset + 30, true), commentLength = view.getUint16(offset + 32, true), localOffset = view.getUint32(offset + 42, true);
+    if (offset + 46 + nameLength + extraLength + commentLength > bytes.length) throw new Error("invalid_archive");
     const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
     entries.push({ name, method, compressedSize, uncompressedSize, localOffset });
     offset += 46 + nameLength + extraLength + commentLength;
@@ -183,15 +184,25 @@ function partOrder(name) {
 async function entryStream(source, entry) {
   const header = await readSourceRange(source, entry.localOffset, entry.localOffset + 30);
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
-  if (view.getUint32(0, true) !== LOCAL) throw new Error("invalid_archive");
+  if (header.length !== 30 || view.getUint32(0, true) !== LOCAL) throw new Error("invalid_archive");
   const nameLength = view.getUint16(26, true), extraLength = view.getUint16(28, true);
   const start = entry.localOffset + 30 + nameLength + extraLength;
+  if (start + entry.compressedSize > sourceLength(source) ||
+      (entry.method === 0 && entry.compressedSize !== entry.uncompressedSize)) throw new Error("invalid_archive");
   const blob = typeof Blob !== "undefined" && source instanceof Blob
     ? source.slice(start, start + entry.compressedSize)
     : new Blob([await readSourceRange(source, start, start + entry.compressedSize)]);
   if (entry.method === 0) return blob.stream();
   if (entry.method !== 8 || typeof DecompressionStream === "undefined") throw new Error("engine_error");
-  return blob.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  let remaining = entry.uncompressedSize;
+  return blob.stream().pipeThrough(new DecompressionStream("deflate-raw")).pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      remaining -= chunk.byteLength;
+      if (remaining < 0) throw new Error("invalid_archive");
+      controller.enqueue(chunk);
+    },
+    flush() { if (remaining !== 0) throw new Error("invalid_archive"); },
+  }));
 }
 
 function keepLast(time) {
@@ -405,14 +416,18 @@ async function importGpsRaw(state, source, filename, options = {}, report = () =
     parse(filename || (lower.endsWith(".csv")?"track.csv":"track.gpx"), text);
   } else if (lower.endsWith(".zip")) {
     const candidates=(await listEntries(source)).filter((entry)=>/\.(gpx|csv)$/i.test(entry.name)&&entry.uncompressedSize<=GPX_LIMITS.maxBytes);
-    const entries=[];
-    for(const entry of candidates){if(entry.name.toLowerCase().endsWith(".gpx")){entries.push(entry);continue;}const preview=await streamText(await entryStream(source,entry));if(looksLikeGpsCsv(preview))entries.push({...entry,cachedText:preview});}
-    const totalBytes = entries.reduce((total, entry) => total + entry.uncompressedSize, 0);
-    if (!entries.length || entries.length > 500 || totalBytes > GPX_LIMITS.maxBytes * 2 || entries.some((entry) => entry.uncompressedSize > GPX_LIMITS.maxBytes)) throw new Error("invalid_gpx");
-    for (let index = 0; index < entries.length; index++) {
-      report(8 + index / entries.length * 52, "gps_parse", entries[index].name);
-      parse(entries[index].name, entries[index].cachedText??await streamText(await entryStream(source, entries[index])));
+    let totalBytes = 0, accepted = 0;
+    for (const [index, entry] of candidates.entries()) {
+      // Do not retain decoded CSV previews for the entire archive.
+      const text = await streamText(await entryStream(source, entry));
+      if (entry.name.toLowerCase().endsWith(".csv") && !looksLikeGpsCsv(text)) continue;
+      totalBytes += entry.uncompressedSize;
+      accepted++;
+      if (accepted > 500 || totalBytes > GPX_LIMITS.maxBytes * 2) throw new Error("invalid_gpx");
+      report(8 + index / candidates.length * 52, "gps_parse", entry.name);
+      parse(entry.name, text);
     }
+    if (!accepted) throw new Error("invalid_gpx");
   } else throw new Error("invalid_gpx");
   const imported = { name: filename, sha256: digest, trackCount: tracks.length, pointCount: tracks.reduce((total, track) => total + track.time.length, 0), trimMeters: Number(options.trimMeters || 0), completedAtUtc: new Date().toISOString() };
   const existingTrackIds = new Set(tracks.map((track) => track.trackId));
