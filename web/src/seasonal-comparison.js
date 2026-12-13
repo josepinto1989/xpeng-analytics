@@ -1,3 +1,4 @@
+import { consumptionForDays, efficiencyForCharges } from "./dashboard-metrics.js";
 import { consumptionValue } from "./units.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
@@ -25,15 +26,15 @@ function seasonFor(value) {
 function ensure(map, value) {
   const meta = seasonFor(value);
   if (!meta) return null;
-  if (!map.has(meta.key)) map.set(meta.key, { ...meta, dates: new Set(), distanceKm: 0, netEnergyKwh: 0, regeneratedKwh: 0, journeys: 0, gpsJourneys: 0, charges: 0, wallEnergyKwh: 0, batteryEnergyKwh: 0, temperatures: [], contexts: { urban: 0, road: 0, motorway: 0 }, contextDistanceKm: 0 });
+  if (!map.has(meta.key)) map.set(meta.key, { ...meta, dates: new Set(), distanceKm: 0, daily: [], regeneratedKwh: 0, journeys: 0, gpsJourneys: 0, charges: [], temperatures: [], contexts: { urban: 0, road: 0, motorway: 0 }, contextDistanceKm: 0 });
   return map.get(meta.key);
 }
 
 export function buildSeasonalPeriods(data) {
   const periods = new Map();
-  rows(data?.daily).forEach((row) => { const period = ensure(periods, row?.date); if (!period) return; period.dates.add(String(row.date).slice(0, 10)); period.distanceKm += Number(row.distanceKm) || 0; period.netEnergyKwh += Number(row.netEnergyKwh) || 0; period.regeneratedKwh += Number(row.regeneratedKwh) || 0; });
+  rows(data?.daily).forEach((row) => { const period = ensure(periods, row?.date); if (!period) return; period.dates.add(String(row.date).slice(0, 10)); period.distanceKm += Number(row.distanceKm) || 0; period.daily.push(row); period.regeneratedKwh += Number(row.regeneratedKwh) || 0; });
   rows(data?.journeys).forEach((row) => { const period = ensure(periods, row?.date || row?.startedAtUtc); if (!period) return; period.journeys += 1; if (rows(row?.gps?.segments).length) period.gpsJourneys += 1; });
-  rows(data?.charges).forEach((row) => { const period = ensure(periods, row?.date || row?.startedAtUtc); if (!period) return; period.charges += 1; period.wallEnergyKwh += Number(row.wallEnergyKwh) || 0; period.batteryEnergyKwh += Number(row.batteryEnergyKwh) || 0; });
+  rows(data?.charges).forEach((row) => { const period = ensure(periods, row?.date || row?.startedAtUtc); if (!period) return; period.charges.push(row); });
   rows(data?.battery?.daily).forEach((row) => { const period = ensure(periods, row?.date); if (period && finite(row?.batteryTempMaxC)) period.temperatures.push(Number(row.batteryTempMaxC)); });
   rows(data?.driving?.contexts).forEach((row) => { const period = ensure(periods, row?.date); if (!period || !Object.hasOwn(period.contexts, row?.context)) return; const seconds = Number(row.seconds) || 0; period.contexts[row.context] += seconds; period.contextDistanceKm += Number(row.distanceKm) || 0; });
   return [...periods.values()].sort((a, b) => a.order - b.order).map((period) => {
@@ -46,10 +47,10 @@ export function buildSeasonalPeriods(data) {
     return {
       key: period.key, year: period.year, season: period.season, order: period.order,
       observedDays, distanceKm: period.distanceKm, journeys: period.journeys,
-      consumptionKwh100: period.distanceKm > 0 ? period.netEnergyKwh / period.distanceKm * 100 : null,
+      consumptionKwh100: consumptionForDays(period.daily),
       regeneratedKwh: period.regeneratedKwh,
-      charges: period.charges,
-      chargingEfficiencyPct: period.wallEnergyKwh > 0 ? period.batteryEnergyKwh / period.wallEnergyKwh * 100 : null,
+      charges: period.charges.length,
+      chargingEfficiencyPct: efficiencyForCharges(period.charges),
       temperatureC: median(period.temperatures), temperatureDays: period.temperatures.length,
       gpsCoveragePct: period.journeys ? period.gpsJourneys / period.journeys * 100 : null,
       contexts: Object.fromEntries(Object.entries(period.contexts).map(([key, value]) => [key, contextSeconds ? value / contextSeconds * 100 : null])),

@@ -10,10 +10,20 @@ export function medianValue(values) {
   return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
 }
 
+// A missing measurement must not count as zero on only one side of a ratio.
+// Sum paired readings first, preserving the existing weighting and measured zeros.
+function pairedPercentage(rows, numerator, denominator) {
+  let top = 0, bottom = 0;
+  for (const row of records(rows)) {
+    if (!hasValue(row?.[numerator]) || !hasValue(row?.[denominator])) continue;
+    top += Number(row[numerator]);
+    bottom += Number(row[denominator]);
+  }
+  return bottom > 0 ? top / bottom * 100 : null;
+}
+
 export function consumptionForDays(daily) {
-  const distance = total(daily, "distanceKm");
-  return distance > 0 && records(daily).some((row) => hasValue(row.netEnergyKwh))
-    ? total(daily, "netEnergyKwh") / distance * 100 : null;
+  return pairedPercentage(daily, "netEnergyKwh", "distanceKm");
 }
 
 export function estimatedRangeFor(capacity, consumption) {
@@ -21,9 +31,7 @@ export function estimatedRangeFor(capacity, consumption) {
 }
 
 export function efficiencyForCharges(charges) {
-  const wall = total(charges, "wallEnergyKwh");
-  return wall > 0 && records(charges).some((row) => hasValue(row.batteryEnergyKwh))
-    ? total(charges, "batteryEnergyKwh") / wall * 100 : null;
+  return pairedPercentage(charges, "batteryEnergyKwh", "wallEnergyKwh");
 }
 
 export function shiftDay(day, offset) {

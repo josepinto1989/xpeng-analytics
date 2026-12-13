@@ -1,4 +1,4 @@
-import { DAY_MS } from "./dashboard-metrics.js";
+import { consumptionForDays, DAY_MS, efficiencyForCharges } from "./dashboard-metrics.js";
 import { consumptionValue } from "./units.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
@@ -40,8 +40,8 @@ export function summarisePeriod(data, start, end) {
   const journeys = rows(data?.journeys).filter((row) => inside(row?.date || row?.startedAtUtc, start, end));
   const charges = rows(data?.charges).filter((row) => inside(row?.date || row?.startedAtUtc, start, end));
   const parking = rows(data?.battery?.parking).filter((row) => inside(row?.startedAtUtc, start, end));
-  const distanceKm = sum(daily, "distanceKm"), netEnergyKwh = sum(daily, "netEnergyKwh"), wallEnergyKwh = sum(charges, "wallEnergyKwh"), batteryEnergyKwh = sum(charges, "batteryEnergyKwh");
-  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: sum(daily, "drivingHours"), consumptionKwh100: distanceKm > 0 ? netEnergyKwh / distanceKm * 100 : null, regeneratedKwh: sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: wallEnergyKwh > 0 ? batteryEnergyKwh / wallEnergyKwh * 100 : null, parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row) => ({ ...row, relativeDay: (Date.parse(row.date) - firstDay) / DAY_MS + 1 })) };
+  const distanceKm = sum(daily, "distanceKm"), wallEnergyKwh = sum(charges, "wallEnergyKwh");
+  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: sum(daily, "drivingHours"), consumptionKwh100: consumptionForDays(daily), regeneratedKwh: sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: efficiencyForCharges(charges), parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row) => ({ ...row, relativeDay: (Date.parse(row.date) - firstDay) / DAY_MS + 1 })) };
 }
 
 export function comparePeriods(data, first, second, system = "metric") {

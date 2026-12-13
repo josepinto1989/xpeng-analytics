@@ -1,14 +1,9 @@
-import { medianValue } from "./dashboard-metrics.js";
+import { consumptionForDays, efficiencyForCharges, medianValue } from "./dashboard-metrics.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 const monthOf = (value) => String(value || "").slice(0, 7);
 const sum = (items, field) => items.reduce((total, item) => total + (Number(item?.[field]) || 0), 0);
-
-function weightedRatio(items, numerator, denominator, multiplier = 1) {
-  const top = sum(items, numerator), bottom = sum(items, denominator);
-  return bottom > 0 ? top / bottom * multiplier : null;
-}
 
 function pctChange(current, previous) {
   return finite(current) && finite(previous) && Number(previous) !== 0
@@ -31,7 +26,7 @@ function buildMonth(data, month, energyPrice) {
   for (const row of source.daily) if (row?.date) observedDates.add(String(row.date).slice(0, 10));
   for (const row of source.batteryDaily) if (row?.date) observedDates.add(String(row.date).slice(0, 10));
   for (const row of source.parking) if (row?.startedAtUtc) observedDates.add(String(row.startedAtUtc).slice(0, 10));
-  const distanceKm = sum(source.daily, "distanceKm"), netEnergyKwh = sum(source.daily, "netEnergyKwh");
+  const distanceKm = sum(source.daily, "distanceKm");
   const wallEnergyKwh = sum(source.charges, "wallEnergyKwh"), batteryEnergyKwh = sum(source.charges, "batteryEnergyKwh");
   const gpsJourneys = source.journeys.filter((row) => rows(row?.gps?.segments).length > 0).length;
   const observedDays = observedDates.size;
@@ -42,13 +37,13 @@ function buildMonth(data, month, energyPrice) {
     distancePerObservedDay: observedDays ? distanceKm / observedDays : null,
     journeys: source.journeys.length,
     journeysPerObservedDay: observedDays ? source.journeys.length / observedDays : null,
-    consumptionKwh100: distanceKm > 0 ? netEnergyKwh / distanceKm * 100 : null,
+    consumptionKwh100: consumptionForDays(source.daily),
     regeneratedKwh: sum(source.daily, "regeneratedKwh"),
     charges: source.charges.length,
     wallEnergyKwh,
     wallEnergyPerObservedDay: observedDays ? wallEnergyKwh / observedDays : null,
     batteryEnergyKwh,
-    chargingEfficiencyPct: wallEnergyKwh > 0 ? batteryEnergyKwh / wallEnergyKwh * 100 : null,
+    chargingEfficiencyPct: efficiencyForCharges(source.charges),
     estimatedCost: finite(energyPrice) && Number(energyPrice) >= 0 ? wallEnergyKwh * Number(energyPrice) : null,
     parkedEnergyKwh: sum(source.parking, "energyKwh"),
     parkedLossPctPerDay: medianValue(source.parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)),

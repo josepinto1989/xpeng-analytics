@@ -1,3 +1,5 @@
+import { summarisePeriod } from "../src/period-comparison.js";
+import { buildSeasonalPeriods } from "../src/seasonal-comparison.js";
 import assert from "node:assert/strict";
 import { buildMonthlySummaries } from "../src/monthly-summary.js";
 
@@ -42,4 +44,22 @@ assert.equal(mixed.estimatedCapacityKwh, 76);
 assert.equal(mixed.relativeSohPct, 99);
 assert.equal(mixed.batteryTemperatureMaxC, 0);
 
+const incomplete = {
+  daily: [
+    { date: "2026-09-01", distanceKm: 100, netEnergyKwh: 20 },
+    { date: "2026-09-02", distanceKm: 100, netEnergyKwh: null },
+    { date: "2026-09-03", distanceKm: null, netEnergyKwh: 9 },
+  ],
+  charges: [
+    { date: "2026-09-01", wallEnergyKwh: 20, batteryEnergyKwh: 18 },
+    { date: "2026-09-02", wallEnergyKwh: 20, batteryEnergyKwh: null },
+    { date: "2026-09-03", wallEnergyKwh: null, batteryEnergyKwh: 12 },
+  ],
+};
+for (const summary of [summarisePeriod(incomplete), buildMonthlySummaries(incomplete)[0], buildSeasonalPeriods(incomplete)[0]]) {
+  assert.equal(summary.consumptionKwh100, 20);
+  assert.equal(summary.chargingEfficiencyPct, 90);
+  assert.equal(summary.distanceKm, 200);
+  assert.equal(summary.charges, 3);
+}
 console.log("Automatic monthly summary passed.");
