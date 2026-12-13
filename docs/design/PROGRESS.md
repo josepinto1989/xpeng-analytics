@@ -63,6 +63,7 @@ A beta.22 foi registada em `4209f65`. O teste local cobre a pesquisa acessível,
 - O motor de cargas tem um ensaio separado de paridade antes/depois. As capturas e os protótipos usam apenas dados sintéticos. Os ensaios de desempenho com histórico pessoal devolveram apenas tempos agregados.
 - As 12 verificações de paridade passaram após a alteração da leitura de cargas. Mediana a frio de 1.596 para 511 ms no detalhe da sessão e 1.453 para 493 ms na preparação do mês AC. O cálculo da curva já resumida ficou em cerca de 0,6 ms. As medições são locais e descrevem a amostra testada.
 - `5a19baf` regista a otimização de leitura, os filtros e os estados de carregamento. As alterações visuais foram verificadas com dados sintéticos. Fluxo energético e História do mês têm página independente. No armazenamento do mesmo perfil, mantém-se o limite de isolamento de origem documentado para staging.
+- `f117733` inclui guia, matriz, capturas e testes do candidato. `5de0490` corrige a narrativa de meses estáveis no protótipo. Quality e GitHub Pages passaram nos dois. Confirmei a beta.23 e o seletor de mês no site de staging. A última revisão acrescenta marcadores a leituras isoladas em períodos com lacunas e termina a espera dos gráficos de carga se o Worker falhar sem resposta. A falha fica apenas no estado da interface para preservar o histórico e as medições já lidas.
 
 ### Continuidade
 

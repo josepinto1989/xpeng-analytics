@@ -700,6 +700,7 @@ async function checkChargeFeedback(browser) {
         if (message.type !== "load_details" || !message.request.chargeIds.length) return super.postMessage(message, options);
         window.testChargeMessages.push({
           send: () => super.postMessage(message, options),
+          failTransport: () => this.dispatchEvent(new Event("error")),
           fail: () => this.dispatchEvent(new MessageEvent("message", { data: {
             type: "details_loaded", requestId: message.requestId, details: { charges: message.request.chargeIds.map((chargeId) => ({ chargeId, detailLoadFailed: true })) },
           } })),
@@ -730,7 +731,17 @@ async function checkChargeFeedback(browser) {
   await feedback.getByRole("status").filter({ hasText: "The readings for this session could not be opened" }).waitFor();
   assert.equal(await waiting.count(), 0);
   assert.equal(await feedback.locator(".chart-wrap").count(), 0);
-  console.log("Session loading, stale-chart removal, fixed layout, failure and reduced motion passed.");
+  await page.locator(".simple-history li button").nth(4).click();
+  await waiting.waitFor();
+  await page.waitForFunction(() => window.testChargeMessages.length === 1);
+  await page.evaluate(() => window.testChargeMessages.shift().failTransport());
+  await feedback.getByRole("status").filter({ hasText: "The readings for this session could not be opened" }).waitFor();
+  assert.equal(await waiting.count(), 0);
+
+  await page.locator(".simple-history li button").nth(5).click();
+  await feedback.getByRole("status").filter({ hasText: "The readings for this session could not be opened" }).waitFor();
+  assert.equal(await page.evaluate(() => window.testChargeMessages.length), 0);
+  console.log("Session loading, stale-chart removal, fixed layout, worker failures and reduced motion passed.");
   await context.close();
 }
 
@@ -750,6 +761,7 @@ async function checkOverviewCoverage(browser) {
   await toggle.click();
   await chart.getByText(/5 days with data/).waitFor();
   assert.equal(await page.locator(".simple-big").innerText(), total);
+  await chart.locator("circle.recharts-line-dot").nth(4).waitFor({ state: "attached" });
   await page.screenshot({ path: resolve(output, "beta23-overview-full-period.png"), animations: "disabled" });
   await toggle.click();
   await page.locator(".period-bar").getByRole("button", { name: "Custom", exact: true }).click();

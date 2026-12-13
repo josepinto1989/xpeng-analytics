@@ -154,6 +154,7 @@ export default function App() {
   const [tutorialMode, setTutorialMode] = useState(null);
   const [dashboardTutorialEligible, setDashboardTutorialEligible] = useState(null);
   const [engineReady, setEngineReady] = useState(false);
+  const [detailTransportFailed, setDetailTransportFailed] = useState(false);
   const [busy, setBusy] = useState(true);
   const [progress, setProgress] = useState({ percent: 2, phase: "runtime_load" });
   const [snapshot, setSnapshot] = useState(null);
@@ -625,6 +626,8 @@ export default function App() {
       }
     };
     const onError = () => {
+      detailRequestsRef.current.clear();
+      setDetailTransportFailed(true);
       driveRefreshQueueRef.current = null;
       exportPurposeRef.current = null;
       driveAfterPersistenceRef.current = false;
@@ -640,6 +643,8 @@ export default function App() {
       workerRef.current = worker;
       worker.addEventListener("message", onMessage);
       worker.addEventListener("error", onError);
+      detailRequestsRef.current.clear();
+      setDetailTransportFailed(false);
       setEngineReady(false);
       worker.postMessage({ type: "initialise" });
     };
@@ -1183,7 +1188,7 @@ export default function App() {
   };
 
   const requestRecordDetails = useCallback((request) => {
-    if (!workerRef.current || !snapshotRef.current?.storage?.segmented) return;
+    if (!workerRef.current || detailTransportFailed || !snapshotRef.current?.storage?.segmented) return;
     const normalized = {
       journeyIds: [...new Set(request?.journeyIds || [])],
       tripIds: [...new Set(request?.tripIds || [])],
@@ -1195,8 +1200,13 @@ export default function App() {
     const requestId = JSON.stringify(normalized);
     if (detailRequestsRef.current.has(requestId)) return;
     detailRequestsRef.current.add(requestId);
-    workerRef.current.postMessage({ type: "load_details", requestId, request: normalized });
-  }, []);
+    try {
+      workerRef.current.postMessage({ type: "load_details", requestId, request: normalized });
+    } catch {
+      detailRequestsRef.current.clear();
+      setDetailTransportFailed(true);
+    }
+  }, [detailTransportFailed]);
 
   const saveJourneyGroups = (groups) => {
     if (!snapshotRef.current || !engineReady || workerModeRef.current !== "native") return;
@@ -1265,6 +1275,7 @@ export default function App() {
       onSaveJourneyGroups={saveJourneyGroups}
       onSaveOwnership={saveOwnership}
       onRequestRecordDetails={requestRecordDetails}
+      detailTransportFailed={detailTransportFailed}
       onReset={reset}
       onCancel={cancelProcessing}
       canCancel={workerModeRef.current === "native" && !longDriveOperation}
