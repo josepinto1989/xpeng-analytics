@@ -511,6 +511,15 @@ async function compareAdvanced(browser) {
             await page.getByRole("button", { name: "Observed powertrain", exact: true, expanded: true }).waitFor();
             await checkJourneyEdits(page);
           }
+          if (destination === "Tyres") {
+            const axes = page.locator(".dashboard-content .recharts-yAxis-tick-labels");
+            for (const index of [0, 1]) {
+              const labels = axes.nth(index).locator(".recharts-cartesian-axis-tick-value");
+              await labels.first().waitFor();
+              const ticks = await labels.allTextContents();
+              assert.ok(ticks.length > 1 && new Set(ticks).size === ticks.length, "Distinct tyre labels even for a 0.01 bar imbalance");
+            }
+          }
           if (["Insights", "Compare", "Driving", "Tyres", "Quality"].includes(destination)) {
             await page.locator(".dashboard-topbar h1").waitFor();
             await page.screenshot({ path: resolve(output, `rc-${destination.toLowerCase()}.png`), animations: "disabled" });

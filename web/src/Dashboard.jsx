@@ -33,7 +33,7 @@ import { buildChargingSimulationProfile } from "./charging-simulation-export.js"
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
 import { assessDataProtection } from "./data-protection.js";
-import { buildTyreObservations } from "./tyre-observations.js";
+import { buildTyreObservations, maximumTyreImbalanceKpa, tyreReadingsKpa, withinTyreDisplayRange } from "./tyre-observations.js";
 import { aggregateBands } from "./distribution-bands.js";
 import { resolvedVehicleProfile, vehicleProfileLabel } from "./vehicle-catalog.js";
 import { consumptionForDays, dashboardPeriod, efficiencyForCharges, estimatedRangeFor, inDateRange } from "./dashboard-metrics.js";
@@ -419,7 +419,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const canCompareCosts = currentCosts.totals.size === 1 && previousCosts.totals.size === 1 &&
     currentCosts.priced === charges.length && previousCosts.priced === previousCharges.length && previousCosts.totals.has(costCurrency);
   const estimatedCost = formatChargingCostTotals(currentCosts.totals, locale);
-  const tyreRows=safe(data.battery?.tyres).filter((row)=>inPeriod(row.date,period,maxDate,customRange)),latestTyres=tyreRows.at(-1),tyreValues=[latestTyres?.frontLeftKpa,latestTyres?.frontRightKpa,latestTyres?.rearLeftKpa,latestTyres?.rearRightKpa].filter(finiteValue).map((value)=>pressureValue(value,units.pressure));
+  const tyreRows=safe(data.battery?.tyres).filter((row)=>inPeriod(row.date,period,maxDate,customRange)),latestTyres=tyreRows.at(-1),tyreKpa=tyreReadingsKpa(latestTyres),tyreValues=tyreKpa.map((value)=>pressureValue(value,units.pressure));
   const parking=safe(data.battery?.parking).filter((row)=>inPeriod(row.startedAtUtc,period,maxDate,customRange)),parkedSeconds=sum(parking,"observedSeconds"),parkedEnergy=sum(parking,"energyKwh"),parkedPerDay=parkedSeconds?parkedEnergy/(parkedSeconds/86400):null;
   const events=[...journeys.slice(0,4).map((row)=>({kind:"journey",date:row.startedAtUtc,id:row.journeyId,row})),...charges.slice(0,4).map((row)=>({kind:"charge",date:row.startedAtUtc,id:row.chargeId,row}))].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,4);
   const comparison=(value,inverse=false)=>value==null?null:{value:Math.abs(value),positive:inverse?value<=0:value>=0};
@@ -428,7 +428,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const consumptionDelta = comparison(percentageChange(consumptionValue(consumption, units.system),
     consumptionValue(previousConsumption, units.system)), units.system !== "imperial");
   const costDelta = canCompareCosts ? comparison(percentageChange(currentCosts.totals.get(costCurrency), previousCosts.totals.get(costCurrency)), true) : null;
-  const tyreHealthy=tyreValues.length===4&&tyreValues.every((value)=>units.pressure==="psi"?value>=32&&value<=42:value>=2.2&&value<=2.9);
+  const tyreHealthy=withinTyreDisplayRange(tyreKpa);
   const observation=energyUseDelta
     ? energyUseDelta.value < 1 ? t("cockpitObservationStable") : `${t(energyUseDelta.positive?"cockpitEfficiencyImproved":"cockpitEfficiencyChanged")} ${num(energyUseDelta.value,locale,0)}%`
     : t("cockpitNoComparison");
@@ -1343,20 +1343,22 @@ function Battery({ data, locale, t, period, maxDate, customRange, units, onConfi
 
 function Tyres({ data, locale, t, period, maxDate, customRange, units }) {
   const tyres=safe(data.battery?.tyres).filter((row)=>inPeriod(row.date,period,maxDate,customRange)).map((row)=>({...row,label:row.date?.slice(5)}));
-  if (!tyres.length) return <Empty t={t}/>;
-  const latest=tyres.at(-1), first=tyres[0], pressureChange=finiteValue(latest?.averageKpa)&&finiteValue(first?.averageKpa)?Number(latest.averageKpa)-Number(first.averageKpa):null;
-  const pressures=tyres.flatMap((row)=>[row.frontLeftKpa,row.frontRightKpa,row.rearLeftKpa,row.rearRightKpa]).map(Number).filter(Number.isFinite);
+  // Keep the gaps in the time series, but exclude empty days from the cards.
+  const observedDays=tyres.filter((row)=>finiteValue(row.averageKpa)||tyreReadingsKpa(row).length);
+  if (!observedDays.length) return <Empty t={t}/>;
+  const latest=observedDays.at(-1), first=observedDays[0], pressureChange=finiteValue(latest?.averageKpa)&&finiteValue(first?.averageKpa)?Number(latest.averageKpa)-Number(first.averageKpa):null;
+  const pressures=tyres.flatMap(tyreReadingsKpa);
   const pressureLabel=pressureUnitLabel(units.pressure), displayTyres=tyres.map((row)=>({...row,frontLeftKpa:pressureValue(row.frontLeftKpa,units.pressure),frontRightKpa:pressureValue(row.frontRightKpa,units.pressure),rearLeftKpa:pressureValue(row.rearLeftKpa,units.pressure),rearRightKpa:pressureValue(row.rearRightKpa,units.pressure),frontImbalanceKpa:pressureValue(row.frontImbalanceKpa,units.pressure),rearImbalanceKpa:pressureValue(row.rearImbalanceKpa,units.pressure)}));
   const displayPressures=pressures.map((value)=>pressureValue(value,units.pressure)), padding=units.pressure==="psi"?1:.1;
   const pressureMin=displayPressures.length?Math.floor(Math.min(...displayPressures)/padding)*padding-padding:1, pressureMax=displayPressures.length?Math.ceil(Math.max(...displayPressures)/padding)*padding+padding:4;
-  const maximumImbalance=maximum(tyres.flatMap((row)=>[{value:row.frontImbalanceKpa},{value:row.rearImbalanceKpa}]),"value");
+  const maximumImbalance=maximumTyreImbalanceKpa(tyres);
   const tyreObservations=buildTyreObservations(tyres);
   return <>
-    <div className="metric-grid tyres-metrics"><Metric tone="mint" label={t("currentAveragePressure")} value={num(pressureValue(latest?.averageKpa,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`} note={latest?.date}/><Metric tone="cyan" label={t("pressureChange")} value={num(pressureValue(pressureChange,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`} note={t("dailyPressureChangeNote")}/><Metric tone="amber" label={t("maximumTyreImbalance")} value={num(pressureValue(maximumImbalance,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`}/><Metric tone="violet" label={t("daysWithReadings")} value={num(tyres.length,locale,0)} note={`${num(sum(tyres,"samples"),locale,0)} ${t("samplesLower")}`}/></div>
+    <div className="metric-grid tyres-metrics"><Metric tone="mint" label={t("currentAveragePressure")} value={num(pressureValue(latest?.averageKpa,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`} note={latest?.date}/><Metric tone="cyan" label={t("pressureChange")} value={num(pressureValue(pressureChange,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`} note={t("dailyPressureChangeNote")}/><Metric tone="amber" label={t("maximumTyreImbalance")} value={num(pressureValue(maximumImbalance,units.pressure),locale,units.pressure==="bar"?2:1)} unit={` ${pressureLabel}`}/><Metric tone="violet" label={t("daysWithReadings")} value={num(observedDays.length,locale,0)} note={`${num(sum(tyres,"samples"),locale,0)} ${t("samplesLower")}`}/></div>
     {tyreObservations.observations.length?<div className="tyre-observation-list"><header><strong>{t("tyreObservations")}</strong><small>{t("tyreObservationsHelp")}</small></header>{tyreObservations.observations.map((observation)=><article key={observation.kind} className={`severity-${observation.severity}`}><span><strong>{t(`tyreObservation_${observation.kind}`)}</strong><small>{t(`tyreObservation_${observation.kind}_help`)}</small></span><b>{num(pressureValue(observation.valueKpa,units.pressure),locale,units.pressure==="bar"?2:1)} {pressureLabel}</b></article>)}<p>{t("tyreObservationDisclaimer")}</p></div>:null}
     <div className="dashboard-grid two">
-      <Panel title={t("tyrePressureTrend")} subtitle={t("tyrePressureTrendHelp")}><Chart><LineChart data={displayTyres} margin={{top:12,right:12,left:4}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis width={48} domain={[pressureMin,pressureMax]} tickFormatter={(value)=>num(value,locale,units.pressure==="bar"?1:0)} tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${pressureLabel}`}/><Legend wrapperStyle={{fontSize:11}}/><Line dataKey="frontLeftKpa" name={t("frontLeftShort")} stroke={C.mint} dot={false}/><Line dataKey="frontRightKpa" name={t("frontRightShort")} stroke={C.cyan} dot={false}/><Line dataKey="rearLeftKpa" name={t("rearLeftShort")} stroke={C.amber} dot={false}/><Line dataKey="rearRightKpa" name={t("rearRightShort")} stroke={C.coral} dot={false}/></LineChart></Chart></Panel>
-      <Panel title={t("tyreImbalanceTrend")} subtitle={t("tyreImbalanceTrendHelp")}><Chart><LineChart data={displayTyres} margin={{top:12,right:12,left:4}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis width={48} domain={[0,"auto"]} tickFormatter={(value)=>num(value,locale,units.pressure==="bar"?2:1)} tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${pressureLabel}`}/><Legend wrapperStyle={{fontSize:11}}/><Line dataKey="frontImbalanceKpa" name={t("frontAxle")} stroke={C.cyan} dot={{r:2}}/><Line dataKey="rearImbalanceKpa" name={t("rearAxle")} stroke={C.amber} dot={{r:2}}/></LineChart></Chart></Panel>
+      <Panel title={t("tyrePressureTrend")} subtitle={t("tyrePressureTrendHelp")}>{pressures.length?<Chart><LineChart data={displayTyres} margin={{top:12,right:12,left:4}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis width={48} domain={[pressureMin,pressureMax]} tickFormatter={(value)=>num(value,locale,units.pressure==="bar"?2:1)} tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${pressureLabel}`}/><Legend wrapperStyle={{fontSize:11}}/><Line dataKey="frontLeftKpa" name={t("frontLeftShort")} stroke={C.mint} dot={false}/><Line dataKey="frontRightKpa" name={t("frontRightShort")} stroke={C.cyan} dot={false}/><Line dataKey="rearLeftKpa" name={t("rearLeftShort")} stroke={C.amber} dot={false}/><Line dataKey="rearRightKpa" name={t("rearRightShort")} stroke={C.coral} dot={false}/></LineChart></Chart>:<Empty t={t}/>}</Panel>
+      <Panel title={t("tyreImbalanceTrend")} subtitle={t("tyreImbalanceTrendHelp")}>{maximumImbalance!=null?<Chart><LineChart data={displayTyres} margin={{top:12,right:12,left:4}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}}/><YAxis width={48} domain={[0,(max)=>Math.max(max,units.pressure==="bar" ? 0.04 : 0.4)]} tickFormatter={(value)=>num(value,locale,units.pressure==="bar"?2:1)} tick={{fill:"var(--muted)",fontSize:10}}/><Tip locale={locale} suffix={` ${pressureLabel}`}/><Legend wrapperStyle={{fontSize:11}}/><Line dataKey="frontImbalanceKpa" name={t("frontAxle")} stroke={C.cyan} dot={{r:2}}/><Line dataKey="rearImbalanceKpa" name={t("rearAxle")} stroke={C.amber} dot={{r:2}}/></LineChart></Chart>:<Empty t={t}/>}</Panel>
     </div>
   </>;
 }
