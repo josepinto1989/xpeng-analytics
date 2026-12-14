@@ -7,6 +7,12 @@ let lastProgressAt = 0;
 let lastProgressPercent = -1;
 let lastProgressPhase = "";
 let historyRefreshContext = null;
+let pendingVehicle;
+const confirmVehicle = (filename) => new Promise(resolve => {
+  pendingVehicle = resolve;
+  self.postMessage({ type: "confirm_vehicle", filename });
+});
+const importProfile = message => ({ ...message.processingProfile, confirmVehicle });
 
 const progress = (percent, phase, detail = "") => self.postMessage({ type: "progress", percent, phase, detail });
 const snapshotWithMetadata = (snapshot) => ({ ...snapshot, ownership: state.ownership });
@@ -23,7 +29,7 @@ const guardedProgress = (percent, phase, detail = "") => {
 
 function errorCode(error) {
   const message = String(error?.message ?? error);
-  if (["missing_raw_sources", "invalid_archive", "missing_families", "invalid_data", "invalid_gpx", "gps_trim_too_large", "out_of_memory", "history_version", "history_integrity", "csv_export_too_large", "engine_error", "cancelled"].includes(message)) return message;
+  if (["vehicle_mismatch", "missing_raw_sources", "invalid_archive", "missing_families", "invalid_data", "invalid_gpx", "gps_trim_too_large", "out_of_memory", "history_version", "history_integrity", "csv_export_too_large", "engine_error", "cancelled"].includes(message)) return message;
   if (message.includes("memory") || message.includes("allocation")) return "out_of_memory";
   return "unknown_error";
 }
@@ -104,7 +110,7 @@ async function handle(message) {
     lastProgressPhase = "";
     progress(2, "native_scan", message.filename || "XPENG ZIP");
     const source = message.file ?? message.archive;
-    const result = await importArchive(state, source, message.filename, guardedProgress, message.processingProfile ?? message.memoryBudgetBytes);
+    const result = await importArchive(state, source, message.filename, guardedProgress, importProfile(message));
     progress(72, "native_analytics", "Calculating locally");
     state = result.state;
     const snapshot = snapshotWithMetadata(buildSnapshot(state, guardedProgress));
@@ -158,7 +164,7 @@ async function handle(message) {
   if (message?.type === "refresh_history_source") {
     if (!historyRefreshContext) throw new Error("history_integrity");
     const index = Number(message.index || 0), total = Math.max(1, Number(message.total || 1));
-    historyRefreshContext = await addHistoryRebuildSource(historyRefreshContext, { file: message.file, name: message.filename }, message.kind, (percent, _phase, detail) => guardedProgress(8 + ((index + percent / 100) / total) * 82, "drive_history_refresh", `${index + 1}/${total} · ${detail || message.filename || "Source"}`), message.processingProfile || {});
+    historyRefreshContext = await addHistoryRebuildSource(historyRefreshContext, { file: message.file, name: message.filename }, message.kind, (percent, _phase, detail) => guardedProgress(8 + ((index + percent / 100) / total) * 82, "drive_history_refresh", `${index + 1}/${total} · ${detail || message.filename || "Source"}`), importProfile(message));
     self.postMessage({ type: "history_refresh_source_imported", index });
     return;
   }
@@ -196,7 +202,7 @@ async function handle(message) {
       progress(72, "gps_match", "Matching journeys");
     } else {
       progress(2, "native_scan", message.filename || "XPENG ZIP");
-      result = await importArchive(state, source, message.filename, guardedProgress, message.processingProfile || {});
+      result = await importArchive(state, source, message.filename, guardedProgress, importProfile(message));
       state = result.state;
       progress(72, "native_analytics", "Calculating locally");
     }
@@ -210,6 +216,13 @@ async function handle(message) {
 self.addEventListener("message", (event) => {
   if (event.data?.type === "cancel") {
     cancelRequested = true;
+    pendingVehicle?.(false);
+    pendingVehicle = null;
+    return;
+  }
+  if (event.data?.type === "vehicle_decision") {
+    pendingVehicle?.(event.data.accepted === true);
+    pendingVehicle = null;
     return;
   }
   queue = queue.then(() => handle(event.data)).catch((error) => {

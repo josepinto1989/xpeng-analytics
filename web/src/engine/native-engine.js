@@ -7,7 +7,7 @@ import { validateOwnershipMetadata } from "../ownership-metadata.js";
 import { mergeRawArchiveRegistry, normaliseRawArchiveRegistry, rawArchiveRecord } from "../raw-archive-registry.js";
 import { bestZeroToHundredSeconds } from "../lifetime-highlights.js";
 import { CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "../history-version.js";
-import { ExportFileBuilder, createStoredZip, csvCell } from "./csv-export.js";
+import { ExportFileBuilder, createStoredZip, csvCell, updateCrc32 } from "./csv-export.js";
 import { chargeCurveSummary } from "../charging-lab.js";
 
 const FAMILY_MARKERS = {
@@ -165,7 +165,7 @@ async function listEntries(source) {
     const nameLength = view.getUint16(offset + 28, true), extraLength = view.getUint16(offset + 30, true), commentLength = view.getUint16(offset + 32, true), localOffset = view.getUint32(offset + 42, true);
     if (offset + 46 + nameLength + extraLength + commentLength > bytes.length) throw new Error("invalid_archive");
     const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
-    entries.push({ name, method, compressedSize, uncompressedSize, localOffset });
+    entries.push({ name, expectedCrc: view.getUint32(offset + 16, true), method, compressedSize, uncompressedSize, localOffset });
     offset += 46 + nameLength + extraLength + commentLength;
   }
   return entries;
@@ -192,16 +192,20 @@ async function entryStream(source, entry) {
   const blob = typeof Blob !== "undefined" && source instanceof Blob
     ? source.slice(start, start + entry.compressedSize)
     : new Blob([await readSourceRange(source, start, start + entry.compressedSize)]);
-  if (entry.method === 0) return blob.stream();
-  if (entry.method !== 8 || typeof DecompressionStream === "undefined") throw new Error("engine_error");
-  let remaining = entry.uncompressedSize;
-  return blob.stream().pipeThrough(new DecompressionStream("deflate-raw")).pipeThrough(new TransformStream({
+  if (view.getUint16(8, true) !== entry.method ||
+      (!(view.getUint16(6, true) & 8) && view.getUint32(14, true) !== entry.expectedCrc)) throw new Error("invalid_archive");
+  let stream = blob.stream();
+  if (entry.method === 8) stream = stream.pipeThrough(new DecompressionStream("deflate-raw"));
+  else if (entry.method !== 0) throw new Error("invalid_archive");
+  let remaining = entry.uncompressedSize, crc = 0xffffffff;
+  return stream.pipeThrough(new TransformStream({
     transform(chunk, controller) {
+      crc = updateCrc32(crc, chunk);
       remaining -= chunk.byteLength;
       if (remaining < 0) throw new Error("invalid_archive");
       controller.enqueue(chunk);
     },
-    flush() { if (remaining !== 0) throw new Error("invalid_archive"); },
+    flush() { if (remaining !== 0 || ((crc ^ 0xffffffff) >>> 0) !== entry.expectedCrc) throw new Error("invalid_archive"); },
   }));
 }
 
@@ -245,6 +249,12 @@ function selectedFieldReader(header, indexes) {
   return { read, slot };
 }
 
+function compatibleModel(first, second) {
+  const a = String(first || "").trim(), b = String(second || "").trim();
+  if (a && b && a.toUpperCase() !== b.toUpperCase()) throw new Error("vehicle_mismatch");
+  return a || b;
+}
+
 async function parseFamily(source, entries, family, report, totals, profile) {
   const specs = SPECS[family], chunkRows = profile?.mode === "mobile" ? 32_768 : 131_072;
   const times = new ChunkedGrower(Uint32Array, chunkRows), builders = Object.fromEntries(specs.map(([, target]) => [target, new ChunkedGrower(Float32Array, chunkRows)]));
@@ -256,7 +266,7 @@ async function parseFamily(source, entries, family, report, totals, profile) {
       const fields = fieldReader.read(line); inputRows++;
       const timer = Number(fields[fieldReader.slot(timerIndex)]);
       if (!Number.isSafeInteger(timer) || timer < 0 || timer > 0xffffffff) { invalidTimers++; return; }
-      if (!model && modelIndex >= 0) model = fields[fieldReader.slot(modelIndex)] || "";
+      if (modelIndex >= 0) model = compatibleModel(model, fields[fieldReader.slot(modelIndex)]);
       const replaceLast = timer === lastTimer;
       if (timer < lastTimer) wasUnsorted = true;
       if (replaceLast) { times.setLast(timer); duplicates++; }
@@ -383,6 +393,7 @@ async function importArchiveRaw(state, source, filename, report, processingProfi
   report(6, "native_scan", `${(uncompressed / 1024 / 1024).toFixed(0)} MB`);
   const totals = { parsed: 0, uncompressed }, fresh = {};
   for (const family of ["operation", "energy", "status"]) fresh[family] = await parseFamily(source, entries.filter((entry) => familyForName(entry.name) === family), family, report, totals, profile);
+  Object.values(fresh).reduce((model, stream) => compatibleModel(model, stream.model), state.model);
   report(70, "native_merge", "Merging overlapping exports");
   const streams = {};
   for (const family of ["operation", "energy", "status"]) streams[family] = mergeStream(state.streams[family], fresh[family]);
@@ -1302,12 +1313,15 @@ export async function importArchive(state, source, filename, report = () => {}, 
   if (existing && archiveCoverageAlreadyAnalysed(state, existing)) return { state, skipped: true, archiveSha256: digest, totalRows: 0, sourceStartUtc: existing.sourceStartUtc || null, sourceEndUtc: existing.sourceEndUtc || null };
   if (!state.segmented && Object.keys(state.streams || {}).length) state = await toSegmentedState(state, report);
   const freshResult = await importArchiveRaw(emptyState(), source, filename, report, processingProfile, digest);
+  const model = compatibleModel(state.model, freshResult.state.model);
+  if (!existing && state.imports?.length && processingProfile?.confirmVehicle &&
+      !await processingProfile.confirmVehicle(filename)) throw new Error("cancelled");
   if (!state.segmented) {
     const segmented = await toSegmentedState(freshResult.state, report);
     return { ...freshResult, state: segmented };
   }
   const imported = freshResult.state.imports[0], metadata = { imports: [imported, ...(state.imports || []).filter((item) => item.sha256 !== imported.sha256)], rawArchives: mergeRawArchiveRegistry(state.rawArchives, freshResult.state.rawArchives), gpsImports: state.gpsImports || [], customCharts: state.customCharts || [], journeyGroups: state.journeyGroups || [], ownership: validateOwnershipMetadata(state.ownership) };
-  const base = { ...state, ...metadata };
+  const base = { ...state, model, ...metadata };
   return { ...freshResult, state: await updateSegmentedWithRaw(base, freshResult.state, report) };
 }
 
@@ -1402,6 +1416,7 @@ export async function addHistoryRebuildSource(context, source, kind, report = ()
     return { ...context, rebuilt: result.state, gpsCarried: true };
   }
   const result = await importArchive(context.rebuilt, input, filename, report, processingProfile);
+  compatibleModel(context.previous.model, result.state.model);
   return { ...context, rebuilt: result.state, xpengSourceCount: context.xpengSourceCount + 1 };
 }
 

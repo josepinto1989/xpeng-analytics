@@ -15,3 +15,7 @@ Base 5fff878 (código 86affc4, RC2 5a17993 intacta). Branch codex/critical-remed
 ## P0-03 · recuperação
 - P0-02 em 3aecb8b. recovery.html independente com transação só de leitura, cópia anterior e atual na mesma transação local, exportação v8 com campos opacos e junção por identidade. Esquecer remove as duas cópias deste ambiente. Sem downgrade ou migração de esquema.
 - test-forward-recovery com XPENG_28_ENGINE apontado para tmp/prod/web/src/engine/native-engine.js confirmou a perda em 2.8 e a conservação no caminho 3.0 com incremento e dois GPS. Repetir na interface após o ajuste WebKit. Próximo • veículo e integridade ZIP, depois calendário, energia, duração, tarifa e WebKit.
+
+## P1-01 e P1-07 · admissão dos ZIP
+- P0-03 em 4620d17. O motor valida CRC-32 por entrada lida, armazenada ou deflate, e o modelo em cada linha, família, incremento e reconstrução. Worker pede confirmação de veículo antes de juntar ZIP novo ao histórico. Sem VIN. Mesmo modelo depende da confirmação do utilizador. Os dados misturados no passado exigem reconstrução separada.
+- test-archive-guards passou (G6/G9, recusa, aceitação, correção, corrupção sem mudança de tamanho e retenção). Fixtures geradas com CRC independente, GPX, CSV, motor, XOS e traduções passaram. Próximo • corrigir resumos temporais e energéticos em native-engine.js.

@@ -71,6 +71,7 @@ const phaseKeys = {
 };
 
 const errorKeys = {
+  vehicle_mismatch: "vehicleMismatch",
   invalid_archive: "errorInvalidArchive",
   missing_families: "errorMissingFamilies",
   invalid_data: "errorInvalidData",
@@ -365,6 +366,11 @@ export default function App() {
   useEffect(() => {
     const onMessage = (event) => {
       const message = event.data ?? {};
+      if (message.type === "confirm_vehicle") {
+        const accepted = window.confirm(t("confirmSameVehicle").replace("{file}", message.filename));
+        (stagedHistoryRef.current?.worker || workerRef.current).postMessage({ type: "vehicle_decision", accepted });
+        return;
+      }
       if (message.type === "progress") {
         const exportingForDrive = exportPurposeRef.current === "drive" && ["history_export", "history_export_complete"].includes(message.phase);
         setProgress(exportingForDrive
@@ -714,7 +720,7 @@ export default function App() {
           onMessage(event);
         } else if (type === "error") {
           fail(code, detail);
-        } else if (type === "progress") {
+        } else if (type === "progress" || type === "confirm_vehicle") {
           onMessage(event);
         }
       };
