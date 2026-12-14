@@ -19,3 +19,11 @@ if (nextReminderAt("2026-10-01T10:00:00.000Z", 12) !== null) throw new Error("Un
 if (formatStoredBytes(12 * 1024 * 1024, "en") !== "12 MB") throw new Error("Stored byte formatter returned an unexpected value");
 
 console.log("Persistent history helpers passed.");
+
+import assert from "node:assert/strict";
+import { isProduction } from "../src/environment.js";
+const live = new URL("https://josepinto1989.github.io/xpeng-analytics/");
+assert(isProduction("production", live));
+for (const channel of [undefined, "", "staging", "beta"]) assert(!isProduction(channel, live));
+assert(!isProduction("production", new URL("../xpeng-analytics-staging/", live)));
+assert(!isProduction("production", new URL("https://preview.invalid/xpeng-analytics/")));

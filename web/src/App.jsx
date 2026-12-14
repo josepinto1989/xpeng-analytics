@@ -1,3 +1,4 @@
+import { staging, storageKey } from "./environment.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultLocale, translator } from "./i18n.js";
 import { initialDashboardMode, readPreference, savePreference } from "./dashboard-preferences.js";
@@ -29,12 +30,12 @@ import {
 } from "./persistent-history.js";
 
 const Dashboard = React.lazy(() => import("./Dashboard.jsx"));
-const BETA_CHANNEL = import.meta.env.VITE_RELEASE_CHANNEL === "beta";
+const BETA_CHANNEL = staging;
 const ISSUE_URL = BETA_CHANNEL ? "https://github.com/josepinto1989/xpeng-analytics-staging/issues" : "https://github.com/josepinto1989/xpeng-analytics/issues";
 
 function BetaBanner({ t }) {
   if (!BETA_CHANNEL) return null;
-  return <aside className="beta-channel-banner"><strong>{t("betaChannelTitle")}</strong><span>{t("betaChannelBody")}</span></aside>;
+  return <aside className="beta-channel-banner"><strong>Staging · {t("betaChannelTitle")}</strong><span>{t("betaChannelBody")}</span></aside>;
 }
 
 const phaseKeys = {
@@ -77,6 +78,7 @@ const errorKeys = {
   invalid_history: "errorInvalidHistory",
   history_version: "errorHistoryVersion",
   history_integrity: "errorHistoryIntegrity",
+  persistent_history_conflict: "historyConflict",
   missing_raw_sources: "driveRefreshCoverageUnavailable",
   engine_error: "errorEngine",
   unknown_error: "errorUnknown",
@@ -130,7 +132,7 @@ function processingProfile() {
   return { mode: mobile ? "mobile" : "desktop", memoryBudgetBytes };
 }
 
-const themeStorageKey = "xpeng-analytics-theme";
+const themeStorageKey = storageKey("xpeng-analytics-theme");
 const initialTheme = () => {
   try {
     const stored = globalThis.localStorage?.getItem(themeStorageKey);
@@ -490,7 +492,7 @@ export default function App() {
             historyVersion: message.metadata?.version || 0,
           };
           setPersistence((current) => ({ ...current, saving: true, error: null }));
-          savePersistentHistory(blob, metadata).then(async (record) => {
+          savePersistentHistory(blob, metadata, savedHistoryRef.current).then(async (record) => {
             const estimate = await storageEstimate();
             savedHistoryRef.current = record;
             setPersistence((current) => ({
@@ -516,8 +518,9 @@ export default function App() {
             }
           }).catch((saveError) => {
             console.error("Could not save the local history:", saveError);
+            if (saveError.message === "persistent_history_conflict") setError("persistent_history_conflict");
             driveAfterPersistenceRef.current = false;
-            setPersistence((current) => ({ ...current, saving: false, error: "persistentHistorySaveError" }));
+            setPersistence((current) => ({ ...current, saving: false, error: saveError.message === "persistent_history_conflict" ? "historyConflict" : "persistentHistorySaveError" }));
             setBusy(false);
             setProgress({ percent: 100, phase: "complete" });
           });
@@ -921,7 +924,7 @@ export default function App() {
   const forgetSavedHistory = async () => {
     if (busy || !persistence.supported || !window.confirm(t("forgetSavedHistoryConfirm"))) return;
     try {
-      await deletePersistentHistory();
+      await deletePersistentHistory(savedHistoryRef.current);
       setRememberHistoryEnabled(false);
       persistenceEnabledRef.current = false;
       savedHistoryRef.current = null;

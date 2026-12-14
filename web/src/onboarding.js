@@ -1,4 +1,5 @@
-export const TUTORIAL_STORAGE_KEY = "xpeng-analytics-tutorial-v1";
+import { storageKey } from "./environment.js";
+export const TUTORIAL_STORAGE_KEY = storageKey("xpeng-analytics-tutorial-v1");
 
 export const tutorialStates = Object.freeze({
   NEW: "new",

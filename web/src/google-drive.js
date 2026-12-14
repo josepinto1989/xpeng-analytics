@@ -1,3 +1,4 @@
+import { staging, storageKey } from "./environment.js";
 import { driveRegistryUpdates, planRawFileRetention } from "./raw-archive-registry.js";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -28,11 +29,11 @@ const GPS_ARCHIVE_PROPERTY = "xpengOriginalGps";
 const GPS_ARCHIVE_PROPERTY_VALUE = "1";
 const RECOVERY_LIMIT = 0;
 const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
-const SETTINGS_KEY = "xpeng-analytics.google-drive.v1";
+const SETTINGS_KEY = storageKey("xpeng-analytics.google-drive.v1");
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 
 const defaultStorage = typeof localStorage === "undefined" ? null : localStorage;
-const defaultClientId = typeof import.meta !== "undefined" ? (import.meta.env?.VITE_GOOGLE_CLIENT_ID || "").trim() : "";
+const defaultClientId = !staging && typeof import.meta !== "undefined" ? (import.meta.env?.VITE_GOOGLE_CLIENT_ID || "").trim() : "";
 
 function readJson(storage, key) {
   try { return JSON.parse(storage?.getItem(key) || "null") || {}; } catch { return {}; }
@@ -70,7 +71,7 @@ async function responsePayload(response) {
 }
 
 export function googleDriveConfiguration(clientId = defaultClientId) {
-  return { configured: Boolean(clientId), clientId };
+  return { configured: !staging && Boolean(clientId), clientId };
 }
 
 export function readGoogleDriveSettings(storage = defaultStorage) {
@@ -109,7 +110,7 @@ export function createGoogleDriveClient({
     return { ...settings };
   };
 
-  const configured = () => Boolean(clientId && fetchImpl);
+  const configured = () => !staging && Boolean(clientId && fetchImpl);
 
   const loadGoogleIdentity = async () => {
     if (loadIdentity) return loadIdentity();

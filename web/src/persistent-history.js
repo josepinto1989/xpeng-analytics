@@ -1,10 +1,11 @@
-const DATABASE_NAME = "xpeng-analytics-local";
+import { staging, storageKey } from "./environment.js";
+const DATABASE_NAME = storageKey("xpeng-analytics-local");
 const DATABASE_VERSION = 1;
 const HISTORY_STORE = "history";
 const ACTIVE_HISTORY_KEY = "active";
-const REMEMBER_KEY = "xpeng-analytics.remember-history";
-const REMINDER_KEY = "xpeng-analytics.import-reminder";
-const REMINDER_DAYS_KEY = "xpeng-analytics.import-reminder-days";
+const REMEMBER_KEY = storageKey("xpeng-analytics.remember-history");
+const REMINDER_KEY = storageKey("xpeng-analytics.import-reminder");
+const REMINDER_DAYS_KEY = storageKey("xpeng-analytics.import-reminder-days");
 export const IMPORT_REMINDER_DAY_OPTIONS = [7, 15, 25, 30];
 
 const hasWindow = () => typeof window !== "undefined";
@@ -111,7 +112,7 @@ export function setImportReminderDays(days) {
 
 export async function requestDurableStorage() {
   try {
-    if (!navigator.storage?.persist) return false;
+    if (staging || !navigator.storage?.persist) return false;
     return Boolean(await navigator.storage.persist());
   } catch {
     return false;
@@ -123,10 +124,34 @@ export async function readPersistentHistory() {
   return transactionRequest("readonly", (store) => store.get(ACTIVE_HISTORY_KEY));
 }
 
-export async function savePersistentHistory(payload, metadata = {}) {
+// Compare and mutate in one serialized transaction, including deletion.
+// Records written by 2.8 have no revision yet.
+function revision(record) {
+  return record ? record.revision || [record.savedAtUtc, record.byteLength, record.importCount].join("/") : null;
+}
+
+async function commit(expected, next) {
+  let conflict = false;
+  await transactionRequest("readwrite", (store) => {
+    const read = store.get(ACTIVE_HISTORY_KEY);
+    read.onsuccess = () => {
+      if (revision(read.result) !== revision(expected)) {
+        conflict = true;
+        return;
+      }
+      if (next) store.put(next);
+      else store.delete(ACTIVE_HISTORY_KEY);
+    };
+    return read;
+  });
+  if (conflict) throw new Error("persistent_history_conflict");
+}
+
+export async function savePersistentHistory(payload, metadata = {}, expected = null) {
   const blob = payload instanceof Blob ? payload : new Blob([payload], { type: "application/octet-stream" });
   const record = {
     id: ACTIVE_HISTORY_KEY,
+    revision: crypto.randomUUID(),
     blob,
     byteLength: blob.size,
     savedAtUtc: new Date().toISOString(),
@@ -134,13 +159,13 @@ export async function savePersistentHistory(payload, metadata = {}) {
     importCount: Number(metadata.importCount || 0),
     historyVersion: Number(metadata.historyVersion || 0),
   };
-  await transactionRequest("readwrite", (store) => store.put(record));
+  await commit(expected, record);
   return record;
 }
 
-export async function deletePersistentHistory() {
+export async function deletePersistentHistory(expected) {
   if (!supportsPersistentHistory()) return;
-  await transactionRequest("readwrite", (store) => store.delete(ACTIVE_HISTORY_KEY));
+  await commit(expected, null);
 }
 
 export async function storageEstimate() {

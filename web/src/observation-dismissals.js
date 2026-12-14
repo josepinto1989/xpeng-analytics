@@ -1,17 +1,18 @@
-const PREFIX = "xpeng-analytics-dismissed-v1";
+import { storageKey } from "./environment.js";
+const PREFIX = storageKey("xpeng-analytics-dismissed-v1");
 
-function storageKey(scope) { return `${PREFIX}:${scope}`; }
+function dismissalKey(scope) { return `${PREFIX}:${scope}`; }
 
 export function readDismissed(scope, storage = globalThis.localStorage) {
   try {
-    const value = JSON.parse(storage?.getItem(storageKey(scope)) || "[]");
+    const value = JSON.parse(storage?.getItem(dismissalKey(scope)) || "[]");
     return new Set(Array.isArray(value) ? value.map(String) : []);
   } catch { return new Set(); }
 }
 
 export function writeDismissed(scope, values, storage = globalThis.localStorage) {
   const rows = [...new Set(Array.from(values || [], String))];
-  try { storage?.setItem(storageKey(scope), JSON.stringify(rows)); } catch { /* Browser storage is optional. */ }
+  try { storage?.setItem(dismissalKey(scope), JSON.stringify(rows)); } catch { /* Browser storage is optional. */ }
   return new Set(rows);
 }
 
@@ -21,7 +22,7 @@ export function dismissObservation(scope, id, storage = globalThis.localStorage)
 }
 
 export function restoreObservations(scope, storage = globalThis.localStorage) {
-  try { storage?.removeItem(storageKey(scope)); } catch { /* Browser storage is optional. */ }
+  try { storage?.removeItem(dismissalKey(scope)); } catch { /* Browser storage is optional. */ }
   return new Set();
 }
 

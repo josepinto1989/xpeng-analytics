@@ -1,9 +1,10 @@
+import { staging } from "./environment.js";
 import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Area as RechartsArea, AreaChart as RechartsAreaChart, Bar as RechartsBar, BarChart, CartesianGrid, Cell, ComposedChart as RechartsComposedChart, Legend, Line as RechartsLine, LineChart as RechartsLineChart, Pie as RechartsPie, PieChart, ReferenceLine, ResponsiveContainer, Scatter as RechartsScatter, ScatterChart, Tooltip, XAxis as RechartsXAxis, YAxis, ZAxis } from "recharts";
 import "leaflet/dist/leaflet.css";
 import { APP_VERSION } from "./version.js";
 
-const ISSUE_URL = import.meta.env.VITE_RELEASE_CHANNEL === "beta" ? "https://github.com/josepinto1989/xpeng-analytics-staging/issues" : "https://github.com/josepinto1989/xpeng-analytics/issues";
+const ISSUE_URL = staging ? "https://github.com/josepinto1989/xpeng-analytics-staging/issues" : "https://github.com/josepinto1989/xpeng-analytics/issues";
 import { detectPersonalAnomalies } from "./anomaly-detection.js";
 import { assessBatteryHealth } from "./battery-health.js";
 import { buildCoverageCalendar, coverageCalendarSummary, formatTelemetryCoverage } from "./data-coverage.js";

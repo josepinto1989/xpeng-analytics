@@ -44,7 +44,7 @@ jobs:
       - name: Build static site
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com' }}
-          VITE_RELEASE_CHANNEL: ${{ github.repository == 'josepinto1989/xpeng-analytics-staging' && 'beta' || 'production' }}
+          VITE_RELEASE_CHANNEL: ${{ github.repository == 'josepinto1989/xpeng-analytics' && 'production' || 'staging' }}
         run: pnpm --dir web build
       - name: Include synthetic design experiments in staging
         if: github.repository == 'josepinto1989/xpeng-analytics-staging'

@@ -1,10 +1,11 @@
+import { storageKey } from "./environment.js";
 import { TUTORIAL_STORAGE_KEY } from "./onboarding.js";
 
 export const simplePages = ["overview", "journeys", "charging", "battery", "myCar"];
 
 export function readPreference(key, allowed, fallback, storage) {
   try {
-    const value = (storage ?? globalThis.localStorage)?.getItem(`xpeng-analytics-${key}`);
+    const value = (storage ?? globalThis.localStorage)?.getItem(storageKey(`xpeng-analytics-${key}`));
     return allowed.includes(value) ? value : fallback;
   } catch {
     return fallback;
@@ -13,7 +14,7 @@ export function readPreference(key, allowed, fallback, storage) {
 
 export function savePreference(key, value) {
   try {
-    globalThis.localStorage?.setItem(`xpeng-analytics-${key}`, value);
+    globalThis.localStorage?.setItem(storageKey(`xpeng-analytics-${key}`), value);
   } catch {
     // The preference still applies for this session.
   }
