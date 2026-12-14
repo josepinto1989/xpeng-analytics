@@ -130,4 +130,3 @@ try {
   assert.equal(records.length, 16);
   await writeFile(resolve(output, "indicators.json"), JSON.stringify({ browser: browser.version(), records }, null, 2));
 } finally { await browser.close(); }
-
