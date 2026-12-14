@@ -401,17 +401,16 @@ Treat it with the same care as the original XPENG export.
 
 Open **Data** and enable **Remember this history on this device**. This option
 is off by default. Once enabled, the application creates the same processed
-`.xpeng` payload and stores one copy in the browser's private IndexedDB
-storage. It is reopened automatically on the next visit from that browser
-profile, and successful ZIP additions replace the saved copy after
-deduplication.
+`.xpeng` payload and stores the current and previous local copies in IndexedDB.
+An outdated tab must export its changes before reloading. Confirm the same
+vehicle for each new ZIP. Use a separate profile for a different car.
 
 The Data page shows the saved size, last save, and last import. You can also
 enable a local reminder and choose an interval of 7, 15, 25, or 30 days. The
 calculated next reminder date is shown beside the interval. The reminder does
 not access the XPENG account or download anything automatically.
 
-Use **Delete saved history** to erase the stored copy. Because browsers and
+Use **Delete saved history** to erase both local copies. Because browsers and
 operating systems may clear local storage, keep an exported `.xpeng` file as a
 portable backup.
 
@@ -428,10 +427,9 @@ You can enable **Update automatically while connected**. Successful XPENG/GPX
 imports and saved My Charts then update the backup during that browser session.
 Google may require a new authorisation after the tab closes or the token
 expires. Disconnecting ends the current connection but does not delete the
-files from Drive. The app keeps only the latest processed `.xpeng` backup. The
-restore panel lets you inspect its date, size, coverage, and format before
-opening it. Recovery copies created by earlier releases are moved to Drive
-trash after the next successful save.
+files from Drive. Each save creates a new file. Older versions use space until you
+remove them. Confirm your destination and enable history, ZIP and GPS uploads
+separately after connecting. Replacing the history clears these choices.
 
 Interrupted resumable uploads are probed and continued when Google reports a
 recoverable position. Quota, rate-limit, expired-authorisation, and missing-file
@@ -440,7 +438,7 @@ errors remain explicit instead of being reported as a successful save.
 When an older Drive backup is opened, the app may offer to refresh it for the
 latest calculations. The rebuild requires explicit approval, verifies
 continuous RAW coverage, processes sources one at a time, preserves personal
-metadata and GPS, and replaces the Drive backup only after success. You may
+metadata and GPS. Review the rebuilt history before saving it to Drive. You may
 instead open the existing history without refreshing it.
 
 The Data page may also highlight long breaks between the coverage periods of
@@ -471,10 +469,8 @@ clears that temporary queue.
 This is not the same as the `.xpeng` backup. The `.xpeng` file is the compact
 working history used by the app; an original ZIP may contain the VIN and all raw
 telemetry supplied by XPENG. Original ZIPs are unencrypted and consume your
-Drive storage. The app keeps the smallest practical set spanning the complete
-observed period, preferring one day of overlap. A redundant original is moved
-to Drive trash only after its replacement has uploaded, and its provenance
-remains recorded in `.xpeng`. Files without reliable coverage are always kept.
+Drive storage. Overlapping coverage alone never removes an original.
+Check the account and the contents before removing any file.
 
 **Also archive GPX source files** is a second, independent option. It preserves
 successfully recognised `.gpx` files and GPX ZIPs unchanged in

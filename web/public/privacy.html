@@ -43,20 +43,20 @@
 
       <section>
         <h2>Local processing</h2>
-        <p>XPENG Data Act exports, portable <code>.xpeng</code> histories and GPX routes are processed on your device. By default, the data exists only in the current browser session. If you enable remembered history, one processed history is stored in that browser's private IndexedDB storage.</p>
+        <p>XPENG Data Act exports, portable <code>.xpeng</code> histories and GPX routes are processed on your device. By default, the data exists only in the current browser session. If you enable remembered history, the current and previous copies are stored in that browser's private IndexedDB storage.</p>
         <p>Vehicle histories may contain sensitive information including travel times, routes, charging behaviour and driving patterns. A portable <code>.xpeng</code> file is compressed and unencrypted. The staging and official sites share a GitHub Pages origin, so use a separate browser profile to isolate remembered history and preferences when testing.</p>
       </section>
 
       <section>
         <h2>Optional Google Drive backup</h2>
-        <p>Google Drive is optional. When you explicitly connect your account and save a backup, the browser uploads one current <code>.xpeng</code> history directly to a visible <strong>XPENG Analytics</strong> folder in your own Google Drive.</p>
+        <p>Google Drive is optional. When you explicitly connect your account and save a backup, the browser uploads a new <code>.xpeng</code> history directly to a visible <strong>XPENG Analytics</strong> folder in your own Google Drive.</p>
         <p>If you separately enable original-file archiving, the app can also create a <strong>Raw Files</strong> folder for original XPENG ZIP exports and an <strong>Original GPX files</strong> folder for imported routes. These options are off until you enable them.</p>
         <ul>
           <li><strong>Access:</strong> the app requests only the <code>drive.file</code> permission, limited to files it creates or that you explicitly open with it.</li>
           <li><strong>Use:</strong> Drive access is used only to create, update and restore your XPENG Analytics backup and, when enabled, to archive or remove the original XPENG and GPX files managed by the app.</li>
-          <li><strong>Storage:</strong> Google access tokens remain in the current tab's memory. XPENG Analytics does not store your token, password or Google email address on an application server or inside the <code>.xpeng</code> file.</li>
+          <li><strong>Storage:</strong> Google access tokens remain in the current tab's memory. The browser caches the Drive permission ID with backup identifiers to distinguish accounts. Each connection requires new consent to send files. XPENG Analytics does not store your token, password or Google email address on an application server or inside the <code>.xpeng</code> file.</li>
           <li><strong>Sharing:</strong> XPENG Analytics does not sell, share or transfer Google user data to third parties. Google stores the backup in your account under Google's own terms.</li>
-          <li><strong>Retention:</strong> the app keeps one current processed history. The app retains a set of original XPENG ZIPs spanning the known data, with a preferred one-day overlap. Redundant app-managed exports go to Drive trash. Exports with unknown coverage are retained. Original GPX files are deduplicated by content.</li>
+          <li><strong>Retention:</strong> Each save creates a separate backup. Previous files use Drive space until you remove them. ZIP and GPX originals are deduplicated by content. Overlap in dates never triggers deletion.</li>
           <li><strong>Control:</strong> disconnecting revokes the current token when possible. It does not delete your backup or archived originals; you can download or delete app-managed originals from the Data section, or permanently delete any file or folder directly in Google Drive.</li>
         </ul>
       </section>
@@ -73,7 +73,7 @@
 
       <section>
         <h2>Deleting your data</h2>
-        <p>You can reset the current session from the Data section, permanently remove remembered browser history, disconnect Google Drive and delete the Drive backup from your own account. Clearing the browser's site data also removes locally remembered application data.</p>
+        <p>You can reset the current session from the Data section, permanently remove remembered browser history, disconnect Google Drive and delete the Drive backup from your own account. Deleting local history removes both local copies for this environment. Clearing site data in browser settings affects every app on the origin. Export first.</p>
       </section>
 
       <section>

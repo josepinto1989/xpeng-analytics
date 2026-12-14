@@ -36,7 +36,7 @@ into something understandable without asking owners to upload their driving
 history to somebody else's server.
 
 The ZIP file is processed in your browser and kept in the current tab's
-temporary memory. You can optionally remember one processed history in that
+temporary memory. You can optionally keep the current and previous local copies in that
 browser, export a portable `.xpeng` backup yourself, or explicitly save that
 backup in your own Google Drive. Processing remains local; Drive is an optional
 storage destination controlled by the user.
@@ -109,11 +109,10 @@ storage destination controlled by the user.
 - Optional Google Drive backup using Google's official sign-in and the limited
   `drive.file` permission. It creates one visible XPENG Analytics folder,
   supports restore on another computer, can update the backup while the
-  current tab remains connected, and keeps only the latest processed history.
+  current tab remains connected, and preserves each save as a separate version.
 - Optional preservation of untouched XPENG source ZIPs in the Drive
   `Raw Files` folder. The `.xpeng` history records every source while Drive
-  keeps the smallest practical set of originals spanning the observed period,
-  with a preferred one-day overlap; replaced files are moved to Drive trash.
+  keeps distinct originals. Duplicate content is skipped.
 - Optional GPX route import from Android or iPhone, automatic trip-level
   timestamp matching, duplicate selection, and an OpenStreetMap journey map. Moving
   across any journey chart also highlights the corresponding route position.

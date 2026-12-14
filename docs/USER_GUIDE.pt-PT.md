@@ -417,10 +417,10 @@ Trata-o com o mesmo cuidado que a exportação original da XPENG.
 
 Abre **Dados** e ativa **Guardar este histórico neste dispositivo**. Esta opção
 está desligada por predefinição. Depois de ativada, a aplicação cria o mesmo
-histórico `.xpeng` processado e guarda uma cópia no armazenamento IndexedDB
-privado do browser. Na visita seguinte, usando o mesmo perfil do browser, o
-histórico é aberto automaticamente. Novos ZIPs substituem a cópia guardada
-apenas depois de serem processados e deduplicados com sucesso.
+histórico `.xpeng` processado e guarda as cópias atual e anterior no IndexedDB.
+Se outro separador tiver guardado entretanto, exporta as alterações antes de
+recarregar. Confirma se cada ZIP pertence ao mesmo veículo. Usa outro perfil
+para outro carro.
 
 A página Dados mostra o espaço utilizado, a última gravação e a última
 importação. Também podes ativar um lembrete local e escolher um intervalo de 7,
@@ -428,7 +428,7 @@ importação. Também podes ativar um lembrete local e escolher um intervalo de 
 intervalo. O lembrete não acede à conta XPENG nem descarrega ficheiros
 automaticamente.
 
-Usa **Eliminar histórico guardado** para apagar essa cópia. Como o browser ou o
+Usa **Eliminar histórico guardado** para apagar as duas cópias locais. Como o browser ou o
 sistema operativo podem limpar o armazenamento local, mantém um ficheiro
 `.xpeng` exportado como cópia de segurança portátil.
 
@@ -445,11 +445,10 @@ Podes ativar **Atualizar automaticamente enquanto estiver ligado**. As
 importações XPENG/GPX e os My Charts guardados passam a atualizar a cópia
 durante essa sessão do browser. A Google pode pedir nova autorização depois de
 fechares o separador ou quando o token expirar. Desligar termina a ligação atual
-mas não elimina os ficheiros do Drive. A aplicação mantém apenas a cópia
-`.xpeng` processada mais recente. O painel de restauro permite confirmar data,
-tamanho, cobertura e versão antes de a abrir. Recuperações criadas por versões
-anteriores são enviadas para o lixo do Drive depois da próxima gravação com
-sucesso.
+mas não elimina os ficheiros do Drive. Cada gravação cria um novo ficheiro.
+As versões anteriores ocupam espaço até as removeres. Confirma a conta e
+autoriza separadamente os envios de histórico, ZIP e GPS em cada ligação.
+As autorizações caducam ao substituir o histórico.
 
 Se um envio retomável for interrompido, a aplicação confirma a posição aceite
 pela Google e continua quando isso é possível. Falta de espaço, limite
@@ -459,7 +458,7 @@ mensagens claras em vez de uma falsa confirmação de sucesso.
 Ao abrir uma cópia antiga do Drive, a aplicação pode propor a atualização para
 os cálculos mais recentes. A reconstrução exige autorização explícita, confirma
 cobertura RAW contínua, processa um ficheiro de cada vez, preserva GPS e dados
-pessoais e só substitui a cópia depois de terminar com sucesso. Também podes
+pessoais. Revê o resultado antes de o guardares no Drive. Também podes
 abrir o histórico existente sem o atualizar.
 
 A página Dados também pode assinalar pausas longas entre os períodos cobertos
@@ -492,11 +491,8 @@ voltar a importá-los. Fechar ou atualizar o separador limpa essa fila temporár
 Isto não substitui a cópia `.xpeng`. O `.xpeng` é o histórico compacto usado
 pela aplicação; um ZIP original pode conter o VIN e toda a telemetria bruta
 fornecida pela XPENG. Os ZIPs originais não são encriptados e ocupam espaço no
-teu Drive. A aplicação mantém o menor conjunto prático que cobre todo o período
-observado, preferindo um dia de sobreposição. Um original redundante só é
-enviado para o lixo do Drive depois de o substituto ser carregado, e o seu
-registo permanece no `.xpeng`. Ficheiros sem cobertura fiável são sempre
-mantidos.
+teu Drive. Dois ficheiros que cobrem as mesmas datas podem conter
+dados diferentes. Os originais distintos são mantidos.
 
 **Arquivar também os ficheiros GPX** é uma segunda opção independente. Guarda
 sem alterações os `.gpx` e ZIPs de GPX reconhecidos em

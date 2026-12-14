@@ -7,9 +7,9 @@ The project does not require an application account, an application backend,
 or mandatory remote storage for vehicle data.
 
 Persistent local history is disabled by default. If the user explicitly
-enables **Remember this history on this device**, the application stores one
-processed `.xpeng` history in that browser's IndexedDB storage. It is restored
-only on the same browser profile and is never uploaded by XPENG Analytics.
+enables **Remember this history on this device**, the application keeps the current and previous
+processed copies in IndexedDB. The active history reopens in the same profile.
+Both copies are removed when the user forgets the local history.
 The **Data** page shows its size and dates and provides a permanent delete
 action. Browser or operating-system cleanup may also remove it, so a separately
 exported `.xpeng` file remains the recommended backup.
@@ -29,9 +29,10 @@ opened with it. Google access tokens remain in tab memory and are not stored;
 the user may need to authorise again after closing the tab or when the token
 expires. Disconnecting does not delete the Drive copy.
 
-The application keeps only the latest processed `.xpeng` Drive backup. Older
-app-created recovery copies from previous versions are moved to Drive trash
-after the next successful save. Backup coverage, size, format version, and
+Every Drive save creates a separate file. Existing versions consume account
+space until the owner removes them. The browser caches the Drive permission ID
+with destination identifiers. Consent applies to one session and history.
+Backup coverage, size, format version, and
 timestamps are stored as Drive file metadata. The connected Google email
 address is read only to identify the active account in the interface and is
 not saved to local storage or included in a portable history.
@@ -40,10 +41,8 @@ The separate **Archive original XPENG ZIPs** option is disabled by default.
 When explicitly enabled, each successfully recognised XPENG ZIP is uploaded
 unchanged to a **Raw Files** subfolder in the user's Drive. A SHA-256 digest
 already calculated during local import avoids duplicates. The app records the
-source coverage and retention state in `.xpeng`, then keeps the smallest
-practical set of originals spanning the observed period, preferring one day
-of overlap. Redundant files are moved to Drive trash and remain recoverable;
-exports without trustworthy coverage are always retained. These originals may
+source coverage and retention state in the history. Date overlap alone
+never removes an original. These originals may
 contain the VIN, complete raw telemetry, and other information omitted from the
 processed `.xpeng` history. They are not encrypted and use the user's quota.
 

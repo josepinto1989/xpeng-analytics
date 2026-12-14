@@ -105,7 +105,8 @@ refreshing the tab clears the session.
 
 When the user enables persistent local history, the worker exports the same
 versioned `.xpeng` payload after the import queue completes and React stores
-one Blob in IndexedDB. On a later visit, that Blob is passed back to the worker
+the active and previous copies in one revision-checked IndexedDB transaction.
+WebKit stores binary parts. On a later visit, the active Blob is passed back to the worker
 through the normal history-validation path before the dashboard opens. ZIP
 imports update the saved history only after consolidation succeeds. Consent
 and the optional reminder preference use small local preference flags; vehicle
@@ -115,10 +116,9 @@ Google Drive backup is an optional boundary layered on the same export path.
 After an explicit Google authorisation, React asks the worker for the current
 version 8 `.xpeng` Blob and uploads it directly to the Drive API using a
 resumable session. The static app requests only `drive.file`, creates one
-visible folder and one current backup. Older recovery copies created by prior
-versions are pruned after a successful upload. File app-properties
+visible folder and a new file per backup. Previous versions remain available. File app-properties
 store only role, coverage, history version, and import count. The OAuth access
-token and connected account identity remain in memory. Restore downloads the
+token remains in memory. Destination hints are keyed by Drive permission ID. Restore downloads the
 selected Blob and passes it through the normal validated history importer. No
 Google password, refresh token, account identity, or vehicle payload passes
 through an XPENG Analytics server.
@@ -129,10 +129,8 @@ successfully recognised and imported an XPENG ZIP, React retains that selected
 session is authorised, the original `File` is streamed unchanged
 to a **Raw Files** subfolder before the normal processed-history backup runs.
 The archive uses the SHA-256 digest already produced by the native importer to
-skip duplicates. A coverage-based selector keeps a small set of untouched ZIPs
-spanning the complete observed period, preferring one day of overlap. Files
-that become redundant are moved to Drive trash. They are never consolidated or
-rewritten. The `.xpeng` manifest stores lightweight provenance and retention
+skip duplicates. Only explicit removal sends an original to Drive trash.
+The `.xpeng` manifest stores lightweight provenance and retention
 records for every imported ZIP, including files no longer retained in Drive.
 
 GPX source preservation follows the same post-import queue but has its own
