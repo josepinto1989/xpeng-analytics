@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0-rc.3 — Local candidate
+
+- Separate preview storage and disable Drive in staging. Reject stale local saves and keep a previous copy.
+- Bind Drive writes to a verified account and fresh consent. Preserve earlier backup files and unique originals. Each version consumes quota.
+- Add read-only recovery, retain v8 metadata and keep the Route Planner and XOS corrections.
+- Check vehicle identity and ZIP integrity. Reconcile monthly boundaries, report missing energy, preserve midnight tariff limits, total elapsed seconds and handle WebKit persistence.
+
+See [release conditions](docs/audit/RC3_READINESS.md).
+
 ## 3.0.0-rc.2 — Staging candidate
 
 - Comparison arrows follow the displayed number. The accompanying assessment explains when a change is favourable. Unchanged values and unavailable comparisons have distinct states.
