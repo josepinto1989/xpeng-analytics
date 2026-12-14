@@ -1,0 +1,400 @@
+{
+  "date": "2026-12-14",
+  "commit": "adbd70706fca644833fe97d5e08d433d27c70442",
+  "treeWeb": "962905eb85bf1559d7df8e08c752df9380aaa2f6",
+  "docsHead": "456953e613583107efb09985585a74a889d5900f",
+  "environment": "Windows, Node 24.22.3, Chrome 159.0.8154.58 e WebKit Playwright. Perfis exclusivos, ficheiros sintéticos, OAuth simulado, sem publicação.",
+  "packages": {
+    "production": {
+      "sha256": "48bdb8d8076680cbf3a49fffd33146f976dd44a006f20d190d71cfd12744d3c0",
+      "entries": 64,
+      "changed": [],
+      "extra": [],
+      "oauthClients": 1
+    },
+    "staging": {
+      "sha256": "066ccaa26b784b638fa5e01d356ea16dbeb7fb6ddc6061cbf47a7a80670f7deb",
+      "entries": 64,
+      "changed": [],
+      "extra": [],
+      "oauthClients": 0
+    },
+    "recovery": {
+      "sha256": "0c51f626c5149d5dddad0b73e43d5946b3a99f1a8c7a8e8076657b0be8112ecb",
+      "entries": 3,
+      "changed": [],
+      "extra": [],
+      "oauthClients": 0
+    },
+    "samples": {
+      "sha256": "002522f963839fac643abd5d4f80e858e5698a105c0d1be2f4168f09e9c8612c",
+      "entries": 9,
+      "changed": [],
+      "extra": [],
+      "oauthClients": 0
+    }
+  },
+  "existing": {
+    "check-rc3-accounts": [
+      "before connection []",
+      "Inherited A preferences, B connection and cancellation: zero uploads. Manual consent: history only."
+    ],
+    "check-rc3-drive": [
+      "Chrome 159.0.8154.58",
+      "Auto-sync through UI after add and edit, same ID and corrected date",
+      "Incremental ZIP, 3 imports, Trends and My XPENG agree [",
+      "  'Days with recorded activity12',",
+      "  'Distance5.5 km5.8 km',",
+      "  'Average consumption18.2 kWh/100 km15.3 kWh/100 km'",
+      "]",
+      "Full Chrome process restart restored 12 identical rows",
+      "Fresh profile restored actual simulated Drive bytes. 3 uploads, 1 download, no re-upload."
+    ],
+    "check-rc3-isolation": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Read-only recovery of current and previous, all metadata and GPS",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "check-rc3-webkit": [
+      "WebKit restored persistent 40924 bytes, full and range hashes equal",
+      "WebKit restored ephemeral 40924 bytes, full and range hashes equal"
+    ],
+    "independent": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Standalone recovery: both versions, profile, cost, tariff, XOS, notes, chart, group, RAW registry and GPS passed",
+      "Reopened recovery download on clean origin and reexported",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "test-drive-sessions": [
+      "Drive sessions passed: A/B, denied writes, interrupted jobs, two tabs, recovery, quota, 401 and expiry."
+    ],
+    "test-forward-recovery": [
+      "2.8 read/save reproduces destructive downgrade on disposable copy",
+      "Forward recovery passed, v8, metadata, extensions, GPS and increment"
+    ],
+    "test-google-drive": [
+      "Google Drive backup client passed (83 API requests mocked)."
+    ],
+    "test-persistent-history": [
+      "Persistent history helpers passed."
+    ]
+  },
+  "relatedPassed": [
+    "test-drive-history-refresh",
+    "test-xos-history",
+    "test-archive-guards"
+  ],
+  "additional": {
+    "storage": {
+      "method": "Duas páginas com o módulo RC3 de persistência no canal staging. Revisão inicial vazia, escritas simultâneas, nova versão e eliminação com revisão antiga. Aborto deliberado no put de active. Resgate compilado antes e depois. Comparação dos bytes, das duas revisões e dos metadados após reimportar.",
+      "routes": [
+        {
+          "channel": "production",
+          "path": "https://josepinto1989.github.io/xpeng-analytics/",
+          "production": true
+        },
+        {
+          "channel": "production",
+          "path": "https://josepinto1989.github.io/xpeng-analytics-staging/",
+          "production": false
+        },
+        {
+          "channel": "production",
+          "path": "https://another.github.io/xpeng-analytics/",
+          "production": false
+        },
+        {
+          "channel": "staging",
+          "path": "https://josepinto1989.github.io/xpeng-analytics/",
+          "production": false
+        },
+        {
+          "channel": "unset",
+          "path": "https://josepinto1989.github.io/xpeng-analytics/",
+          "production": false
+        },
+        {
+          "channel": "production",
+          "path": "http://127.0.0.1:4175/",
+          "production": true
+        },
+        {
+          "channel": "production",
+          "path": "http://127.0.0.1:4175/stage/",
+          "production": false
+        },
+        {
+          "channel": "staging",
+          "path": "http://127.0.0.1:4176/",
+          "production": false
+        }
+      ],
+      "emptyDatabases": [],
+      "firstWrites": [
+        "persistent_history_conflict",
+        "saved"
+      ],
+      "staleDelete": "persistent_history_conflict",
+      "abort": "persistent_history_transaction_failed",
+      "downloads": [
+        {
+          "id": "active",
+          "sha256": "12d46f20cad59b263a3fe17c9fcfe613a97007b102cbc75373bb80605616137c",
+          "bytes": 54681,
+          "sources": 3,
+          "gps": 2,
+          "metadata": true,
+          "charts": 1,
+          "groups": 1
+        },
+        {
+          "id": "previous",
+          "sha256": "7fd5bc95715c576e614f173b784c26e777050d46d3c9790db3eecdd5009f15ce",
+          "bytes": 41889,
+          "sources": 2,
+          "gps": 2,
+          "metadata": true,
+          "charts": 1,
+          "groups": 1
+        }
+      ],
+      "unchangedAfterRead": true
+    },
+    "tabs": {
+      "method": "Com a aplicação compilada de produção, reter a entrega de history_exported para Drive em A, ligar B num segundo separador, libertar A. Autorizar automático em B, substituir o G9 pelo histórico G6. Contabilizar pedidos de escrita. Consultar a função de tradução usada pelo alerta.",
+      "promptA": true,
+      "connectedA": false,
+      "autoB": false,
+      "writesA": [],
+      "writesB": [],
+      "autoAfterReplace": false,
+      "writesAfterReplace": [],
+      "alerts": {
+        "pt-PT": [
+          "error_persistent_history_conflict",
+          "error_vehicle_mismatch",
+          "O ficheiro não é um ZIP válido.",
+          "Outro separador alterou o histórico guardado. Exporte esta cópia antes de recarregar."
+        ],
+        "en": [
+          "error_persistent_history_conflict",
+          "error_vehicle_mismatch",
+          "This file is not a valid ZIP archive.",
+          "Another tab changed the saved history. Export this copy before reloading."
+        ]
+      }
+    },
+    "drive": {
+      "method": "Cliente RC3 com transporte em memória. Mesmos IDs de conta e pasta, permissões privadas ou partilhadas, histórico anterior e autorizações independentes. folderChecks conta pedidos de campos de partilha, titular ou permissões. shared descreve a pasta do simulador. Nenhum acesso remoto a ficheiros.",
+      "controls": [
+        {
+          "shared": false,
+          "identity": "A",
+          "consent": "history, ZIP and GPS for A only",
+          "folderChecks": 0,
+          "written": [
+            {
+              "file": "xpeng-analytics-history.xpeng",
+              "parent": "XPENG Analytics",
+              "shared": false
+            },
+            {
+              "file": "A-original.zip",
+              "parent": "Raw Files",
+              "shared": false
+            },
+            {
+              "file": "A-GPS.gpx",
+              "parent": "Original GPX files",
+              "shared": false
+            }
+          ],
+          "bytes": [
+            41095,
+            99299,
+            3342
+          ]
+        },
+        {
+          "shared": true,
+          "identity": "A",
+          "consent": "history, ZIP and GPS for A only",
+          "folderChecks": 0,
+          "written": [
+            {
+              "file": "xpeng-analytics-history.xpeng",
+              "parent": "XPENG Analytics",
+              "shared": true
+            },
+            {
+              "file": "A-original.zip",
+              "parent": "Raw Files",
+              "shared": true
+            },
+            {
+              "file": "A-GPS.gpx",
+              "parent": "Original GPX files",
+              "shared": true
+            }
+          ],
+          "bytes": [
+            41095,
+            99299,
+            3342
+          ]
+        }
+      ],
+      "shareAfterConsent": {
+        "sharedAtConsent": false,
+        "sharedAtUpload": true,
+        "identity": "A",
+        "consent": "history, ZIP and GPS for A only",
+        "folderChecks": 0,
+        "written": [
+          {
+            "file": "xpeng-analytics-history.xpeng",
+            "parent": "XPENG Analytics",
+            "shared": true
+          },
+          {
+            "file": "A-original.zip",
+            "parent": "Raw Files",
+            "shared": true
+          },
+          {
+            "file": "A-GPS.gpx",
+            "parent": "Original GPX files",
+            "shared": true
+          }
+        ],
+        "bytes": [
+          41095,
+          99299,
+          3342
+        ]
+      },
+      "result": "Insuficiente. Três envios para destinos partilhados após consentimento em privado. A credencial manteve-se em A. Não se ensaiou leitura real por terceiros."
+    },
+    "rebuild": {
+      "method": "Produtor v7 histórico local, duas viagens G6 no mesmo dia. Pré-seleção por datas, reconstrução com ambas e com cada uma em falta. Em cópias de A-30, trocar um bit de Test-2 e um bit no último bloco, separadamente.",
+      "original": {
+        "version": 7,
+        "imports": 2,
+        "trips": 2,
+        "distanceKm": 6.5
+      },
+      "meta": {
+        "coverageStartUtc": "2026-12-10T08:00:00.000Z",
+        "coverageEndUtc": "2026-12-10T15:09:40.000Z",
+        "historyVersion": 7,
+        "importCount": 2,
+        "generatedAtUtc": "2026-12-14T18:35:22.597Z"
+      },
+      "scenarios": [
+        {
+          "list": [
+            0,
+            1
+          ],
+          "coverage": [
+            {
+              "coverageStartUtc": "2026-12-10T15:00:00.000Z",
+              "coverageEndUtc": "2026-12-10T15:09:40.000Z"
+            },
+            {
+              "coverageStartUtc": "2026-12-10T08:00:00.000Z",
+              "coverageEndUtc": "2026-12-10T08:09:40.000Z"
+            }
+          ],
+          "permitted": true,
+          "refused": null,
+          "rebuilt": {
+            "version": 8,
+            "imports": 2,
+            "trips": 2,
+            "distanceKm": 6.5
+          }
+        },
+        {
+          "list": [
+            0
+          ],
+          "coverage": [
+            {
+              "coverageStartUtc": "2026-12-10T08:00:00.000Z",
+              "coverageEndUtc": "2026-12-10T08:09:40.000Z"
+            }
+          ],
+          "permitted": true,
+          "refused": "missing_raw_sources",
+          "rebuilt": null
+        },
+        {
+          "list": [
+            1
+          ],
+          "coverage": [
+            {
+              "coverageStartUtc": "2026-12-10T15:00:00.000Z",
+              "coverageEndUtc": "2026-12-10T15:09:40.000Z"
+            }
+          ],
+          "permitted": true,
+          "refused": "missing_raw_sources",
+          "rebuilt": null
+        }
+      ],
+      "manifest": {
+        "before": "Test-2",
+        "after": "Test-3",
+        "bytes": 41095,
+        "payloadError": "history_integrity"
+      }
+    },
+    "local": {
+      "method": "Ligação exclusiva a 127.0.0.1. Verificação de portas, botão Drive, canal, chave de teste em localStorage e recusa do identificador de produção. Nenhum login.",
+      "testClient": "synthetic only",
+      "modes": [
+        {
+          "mode": "1",
+          "origin": "http://127.0.0.1:4176",
+          "files": 64,
+          "driveEnabled": false,
+          "staging": true
+        },
+        {
+          "mode": "2",
+          "origin": "http://127.0.0.1:4175",
+          "files": 64,
+          "driveEnabled": true,
+          "staging": false
+        },
+        {
+          "mode": "3",
+          "origin": "http://127.0.0.1:4175",
+          "files": 3
+        }
+      ],
+      "externalRequests": [],
+      "productionIdRefused": true
+    }
+  },
+  "previous": "rc3-results.json, mesmo código. P1-02/03/04/05, interrupção de processo, quota injetada e formatos históricos reutilizados.",
+  "exclusions": [
+    "Google real e acesso de outro utilizador a pastas partilhadas",
+    "Safari macOS/iOS, Android físico",
+    "zoom real a 200%, percurso completo de teclado e leitor",
+    "corte de energia físico, quota real e bytes publicados"
+  ],
+  "localScripts": {
+    "drive.mjs": "52e266b857d7286e4e7719870e90e4c15fb1228d1397a81ff062181168276436",
+    "local.mjs": "2852345a01b34f413c3c099aac2cbc17cad1f585e2d09f143c31f836c785c210",
+    "permission-change.mjs": "e5041fbd9c9e518e5d677e470634f5a2dae5303508e03e27bff15c0103b1d11a",
+    "rebuild.mjs": "aed565d29eecca392d265050fe653a50e08e9c692a582ec1bf4277fad4c1f1f3",
+    "storage.mjs": "e72e86c1816492a1025cb03676361cd0fa771d2c0fff0ad86a721de14260f759",
+    "tabs.mjs": "7f3ba9dadd1bf09a5a45099c30664e31d3da412ab71aa60c709dda9104c5c04f",
+    "verify.py": "8ab0892689ad7fcc499d9cb8db151a3adbbf812e332e0b1a3290fc3a69e56806"
+  }
+}
