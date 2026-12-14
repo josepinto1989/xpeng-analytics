@@ -958,7 +958,7 @@ async function importLegacyHistory(source, report = () => {}) {
     gpsTracks.push(track);
   }
   const imports = Array.isArray(manifest.imports) ? manifest.imports : [];
-  return { format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: manifest.version, model: manifest.model || "", imports, rawArchives: normaliseRawArchiveRegistry(manifest.rawArchives, imports), streams, gpsTracks, gpsSelectedTracks: [], gpsImports: Array.isArray(manifest.gps?.imports) ? manifest.gps.imports : [], customCharts: validateCustomCharts(manifest.version >= 5 ? manifest.customCharts : []), journeyGroups: validateJourneyGroups(manifest.version >= 6 ? manifest.journeyGroups : []), ownership: validateOwnershipMetadata(manifest.ownership) };
+  return { inputManifest: manifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: manifest.version, model: manifest.model || "", imports, rawArchives: normaliseRawArchiveRegistry(manifest.rawArchives, imports), streams, gpsTracks, gpsSelectedTracks: [], gpsImports: Array.isArray(manifest.gps?.imports) ? manifest.gps.imports : [], customCharts: validateCustomCharts(manifest.version >= 5 ? manifest.customCharts : []), journeyGroups: validateJourneyGroups(manifest.version >= 6 ? manifest.journeyGroups : []), ownership: validateOwnershipMetadata(manifest.ownership) };
 }
 
 const SEGMENTED_HISTORY_FORMAT = "xpeng-analytics-segmented-history";
@@ -1145,7 +1145,7 @@ async function toSegmentedState(rawState, report = () => {}) {
   const keys = rawMonthKeys(rawState), shards = [];
   for (let index = 0; index < keys.length; index++) { report(70 + index / Math.max(1, keys.length) * 24, "history_segment", keys[index]); shards.push(await createShard(rawState, keys[index], report)); }
   const metadata = { imports: rawState.imports || [], rawArchives: normaliseRawArchiveRegistry(rawState.rawArchives, rawState.imports), gpsImports: rawState.gpsImports || [], customCharts: rawState.customCharts || [], journeyGroups: rawState.journeyGroups || [], ownership: validateOwnershipMetadata(rawState.ownership) };
-  return { format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: rawState.sourceHistoryVersion || rawState.version || LEGACY_HISTORY_VERSION, segmented: true, model: rawState.model || "", shards, ...metadata, snapshot: combineSnapshots(shards, metadata) };
+  return { inputManifest: rawState.inputManifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: rawState.sourceHistoryVersion || rawState.version || LEGACY_HISTORY_VERSION, segmented: true, model: rawState.model || "", shards, ...metadata, snapshot: combineSnapshots(shards, metadata) };
 }
 
 async function loadShard(shard, report = () => {}) {
@@ -1415,7 +1415,25 @@ export async function finishHistoryRebuild(context, report = () => {}) {
   rebuilt = setJourneyGroups(rebuilt, previous.journeyGroups);
   rebuilt = setOwnershipMetadata(rebuilt, previous.ownership);
   report(99, "drive_history_refresh", "Finalising refreshed history");
-  return { ...rebuilt, version: HISTORY_VERSION, sourceHistoryVersion: HISTORY_VERSION };
+  return { ...rebuilt, inputManifest: previous.inputManifest, version: HISTORY_VERSION, sourceHistoryVersion: HISTORY_VERSION };
+}
+
+// Keep opaque fields out of calculations. Overlay validated edits only at the
+// serialization boundary. Match records by identity so deletions stay deleted.
+function preserveFields(previous, current) {
+  if (!previous || !current || typeof previous !== "object" || typeof current !== "object") return current;
+  if (Array.isArray(current)) {
+    if (!Array.isArray(previous)) return current;
+    const key = row => row?.id ?? row?.key ?? row?.sha256;
+    const prior = new Map(previous.map(row => [key(row), row]));
+    return current.map(row => key(row) == null ? row : preserveFields(prior.get(key(row)), row));
+  }
+  if (Array.isArray(previous)) return current;
+  const output = { ...previous };
+  for (const [field, value] of Object.entries(current)) {
+    output[field] = preserveFields(previous[field], value);
+  }
+  return output;
 }
 
 async function exportSegmentedHistory(state, report = () => {}) {
@@ -1427,7 +1445,9 @@ async function exportSegmentedHistory(state, report = () => {}) {
     shardRecords.push({ key: shard.key, rawBytes: shard.rawBytes || 0, summary: summaryRecord, payload: payloadRecord });
     report(8 + (index + 1) / Math.max(1, state.shards.length) * 88, "history_export", shard.key);
   }
-  const manifest = new TextEncoder().encode(JSON.stringify({ format: SEGMENTED_HISTORY_FORMAT, version: HISTORY_VERSION, exportedAtUtc: new Date().toISOString(), model: state.model, imports: state.imports || [], rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [], customCharts: validateCustomCharts(state.customCharts), journeyGroups: validateJourneyGroups(state.journeyGroups), ownership: validateOwnershipMetadata(state.ownership), shards: shardRecords }));
+  // Legacy stream offsets are relative to the old container.
+  const { streams, gps, ...prior } = state.inputManifest || {};
+  const manifest = new TextEncoder().encode(JSON.stringify(preserveFields(prior, { format: SEGMENTED_HISTORY_FORMAT, version: HISTORY_VERSION, exportedAtUtc: new Date().toISOString(), model: state.model, imports: state.imports || [], rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [], customCharts: validateCustomCharts(state.customCharts), journeyGroups: validateJourneyGroups(state.journeyGroups), ownership: validateOwnershipMetadata(state.ownership), shards: shardRecords })));
   const length = new Uint8Array(4); new DataView(length.buffer).setUint32(0, manifest.byteLength, false);
   return new Blob([HISTORY_MAGIC, length, manifest, ...chunks], { type: "application/octet-stream" });
 }
@@ -1452,7 +1472,7 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
   }
   const imports = Array.isArray(manifest.imports) ? manifest.imports : [];
   const metadata = { imports, rawArchives: normaliseRawArchiveRegistry(manifest.rawArchives, imports), gpsImports: Array.isArray(manifest.gpsImports) ? manifest.gpsImports : [], customCharts: validateCustomCharts(manifest.customCharts), journeyGroups: validateJourneyGroups(manifest.journeyGroups), ownership: validateOwnershipMetadata(manifest.ownership) };
-  return { format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: Number(manifest.version || HISTORY_VERSION), segmented: true, model: manifest.model || "", shards, ...metadata, snapshot: combineSnapshots(shards, metadata) };
+  return { inputManifest: manifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: Number(manifest.version || HISTORY_VERSION), segmented: true, model: manifest.model || "", shards, ...metadata, snapshot: combineSnapshots(shards, metadata) };
 }
 
 export async function exportHistory(state, report = () => {}) {

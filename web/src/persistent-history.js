@@ -3,6 +3,7 @@ const DATABASE_NAME = storageKey("xpeng-analytics-local");
 const DATABASE_VERSION = 1;
 const HISTORY_STORE = "history";
 const ACTIVE_HISTORY_KEY = "active";
+const PREVIOUS_HISTORY_KEY = "previous";
 const REMEMBER_KEY = storageKey("xpeng-analytics.remember-history");
 const REMINDER_KEY = storageKey("xpeng-analytics.import-reminder");
 const REMINDER_DAYS_KEY = storageKey("xpeng-analytics.import-reminder-days");
@@ -139,8 +140,13 @@ async function commit(expected, next) {
         conflict = true;
         return;
       }
-      if (next) store.put(next);
-      else store.delete(ACTIVE_HISTORY_KEY);
+      if (next) {
+        if (read.result) store.put({ ...read.result, id: PREVIOUS_HISTORY_KEY });
+        store.put(next);
+      } else {
+        store.delete(ACTIVE_HISTORY_KEY);
+        store.delete(PREVIOUS_HISTORY_KEY);
+      }
     };
     return read;
   });
