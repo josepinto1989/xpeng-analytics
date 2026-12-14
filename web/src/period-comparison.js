@@ -41,7 +41,7 @@ export function summarisePeriod(data, start, end) {
   const charges = rows(data?.charges).filter((row) => inside(row?.date || row?.startedAtUtc, start, end));
   const parking = rows(data?.battery?.parking).filter((row) => inside(row?.startedAtUtc, start, end));
   const distanceKm = sum(daily, "distanceKm"), wallEnergyKwh = sum(charges, "wallEnergyKwh");
-  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: sum(daily, "drivingHours"), consumptionKwh100: consumptionForDays(daily), regeneratedKwh: sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: efficiencyForCharges(charges), parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row) => ({ ...row, relativeDay: (Date.parse(row.date) - firstDay) / DAY_MS + 1 })) };
+  return { start, end, observedDays: new Set(daily.map((row) => row.date)).size, distanceKm, journeys: journeys.length, drivingHours: daily.reduce((seconds, row) => seconds + (row.drivingSeconds ?? (row.drivingHours || 0) * 3600), 0) / 3600, consumptionKwh100: consumptionForDays(daily), regeneratedKwh: daily.some(row => row.regeneratedKwh === null) ? null : sum(daily, "regeneratedKwh"), charges: charges.length, wallEnergyKwh, chargingEfficiencyPct: efficiencyForCharges(charges), parkedLossPctPerDay: median(parking.filter((row) => Number(row?.durationHours) >= 6 && finite(row?.socLossPerDay)).map((row) => row.socLossPerDay)), daily: daily.map((row) => ({ ...row, relativeDay: (Date.parse(row.date) - firstDay) / DAY_MS + 1 })) };
 }
 
 export function comparePeriods(data, first, second, system = "metric") {

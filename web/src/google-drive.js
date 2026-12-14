@@ -1,5 +1,5 @@
 import { staging, storageKey } from "./environment.js";
-import { driveRegistryUpdates, planRawFileRetention } from "./raw-archive-registry.js";
+import { driveRegistryUpdates } from "./raw-archive-registry.js";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
@@ -494,16 +494,10 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     const discovered = await listOriginalExports();
     const unique = new Map([...additionalFiles, ...discovered].filter(Boolean).map((file) => [file.id, originalMetadata(file)]));
     const allFiles = [...unique.values()];
-    const plan = planRawFileRetention(allFiles, { overlapDays: 1 });
-    const updates = driveRegistryUpdates(allFiles, plan.retired);
-    for (const file of plan.retired) {
-      await request(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trashed: true }),
-      });
-    }
-    return { originals: plan.retained, retired: plan.retired, registryUpdates: updates, overlapDays: plan.overlapDays };
+    // Overlapping dates are insufficient evidence of an identical original,
+    // especially for two cars in one account. Deduplicate by digest on upload.
+    const updates = driveRegistryUpdates(additionalFiles);
+    return { originals: allFiles, retired: [], registryUpdates: updates };
   };
 
   const uploadOriginalExport = async (file, { sha256, coverageStartUtc = null, coverageEndUtc = null, onProgress = () => {} } = {}) => {
@@ -575,6 +569,12 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
   };
 
   const deleteOriginalExport = async (fileId) => {
+    const row = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,trashed,appProperties`);
+    const file = await row.json();
+    if (file.trashed || !(file.appProperties?.[ORIGINAL_ARCHIVE_PROPERTY] === ORIGINAL_ARCHIVE_PROPERTY_VALUE ||
+        file.appProperties?.[GPS_ARCHIVE_PROPERTY] === GPS_ARCHIVE_PROPERTY_VALUE)) {
+      throw Object.assign(new Error("No matching original"), { code: "driveFileMissing" });
+    }
     await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,trashed`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

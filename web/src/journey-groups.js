@@ -6,7 +6,7 @@ const finite = (value) => Number.isFinite(Number(value));
 const cleanText = (value, limit) => String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
 const time = (value) => { const parsed = Date.parse(value); return Number.isFinite(parsed) ? parsed : NaN; };
 const rounded = (value, digits = 2) => finite(value) ? Number(Number(value).toFixed(digits)) : null;
-const total = (items, field) => rows(items).reduce((sum, item) => sum + (Number(item?.[field]) || 0), 0);
+const total = (items, field) => rows(items).reduce((sum, item) => item?.[field] === null && field.endsWith("Kwh") ? NaN : sum + (Number(item?.[field]) || 0), 0);
 
 export function validateJourneyGroups(input) {
   if (!Array.isArray(input)) return [];

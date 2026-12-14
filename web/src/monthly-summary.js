@@ -27,7 +27,7 @@ function buildMonth(data, month, energyPrice) {
   for (const row of source.batteryDaily) if (row?.date) observedDates.add(String(row.date).slice(0, 10));
   for (const row of source.parking) if (row?.startedAtUtc) observedDates.add(String(row.startedAtUtc).slice(0, 10));
   const distanceKm = sum(source.daily, "distanceKm");
-  const wallEnergyKwh = sum(source.charges, "wallEnergyKwh"), batteryEnergyKwh = sum(source.charges, "batteryEnergyKwh");
+  const wallEnergyKwh = sum(source.charges, "wallEnergyKwh"), batteryEnergyKwh = source.charges.some(row => row.batteryEnergyKwh === null) ? null : sum(source.charges, "batteryEnergyKwh");
   const gpsJourneys = source.journeys.filter((row) => rows(row?.gps?.segments).length > 0).length;
   const observedDays = observedDates.size;
   return {
