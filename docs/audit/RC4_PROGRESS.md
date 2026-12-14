@@ -10,3 +10,10 @@
 - Suites verdes. A sandbox impediu a ligação simbólica do pnpm na primeira tentativa. Execução autorizada com as dependências locais passou os 43 testes JS do script test, test:phase-a e quatro testes Python. Produção e staging compilados fora de web/dist. CSP de staging aplicada.
 - Chrome em perfis descartáveis passou aviso e revalidação, conta A/B, XOS, reinício e restauro, conflitos, abertura 2.8 e recuperação das duas cópias. WebKit Windows manteve 40 923 bytes em ambos os modos. Mesmo simulador com as três amostras e a partilha posterior ao consentimento — RC3 enviou 41 095 / 99 299 / 3 342 bytes, RC4 zero pedidos de escrita.
 - Próximo passo — fechar notas, guias, teste PT e ambiente de validação, gerar ZIP e provas ligados à revisão exata. Sem OAuth real ou publicação.
+
+## Fecho local
+
+- Candidato 304065a61ebe2bfbdc78f527b8840fa8c96d5e18, árvore web ac4ee7958ee5a3dde597df2b9acdff0bdfa498ab. Guia, configuração de staging e recuperação preparados. Aviso PT a 390 px com teclado e EN confirmados. Resgate autónomo e resposta tardia entre dois separadores passaram.
+- ZIP em tmp/rc4 verificados, 133 ficheiros. Auditoria da árvore pública passou com 348 ficheiros. Ligações locais e revisão do manifesto verificadas. Arranque em tmp/rc4-validacao-local com cliente fictício validado. Processos parados. Sem acesso real ao Drive, publicação, alterações à 2.8 ou custos.
+- [Parecer](RC4_READINESS.md) CONDITIONAL GO só para validação. Provas em evidence/rc4-results.json e evidence/rc4-builds.json.
+- Próximo passo exato — abrir a opção 1 do arranque num perfil de testes e executar W1. Preparar o cliente de testes indicado em RC4_MANUAL.md e executar D1–D6. A partilha real do D5, o equipamento físico e as autorizações de publicação continuam pendentes.

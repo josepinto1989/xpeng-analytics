@@ -1,0 +1,183 @@
+{
+  "commit": "304065a61ebe2bfbdc78f527b8840fa8c96d5e18",
+  "web": "ac4ee7958ee5a3dde597df2b9acdff0bdfa498ab",
+  "baseline": "adbd70706fca644833fe97d5e08d433d27c70442",
+  "synthetic": true,
+  "drive": "simulated only",
+  "published": false,
+  "client": "drive.file",
+  "control": [
+    "RC3 adbd707 shared after approval [ 41095, 99299, 3342 ]",
+    "RC4 shared after approval [] write requests 0"
+  ],
+  "jsCount": 43,
+  "js": [
+    "Browser processor prepared in web\\public\\processor",
+    "Translation parity passed (pt-PT, en; 1804 keys).",
+    "RC2 directions, meanings, rounding, reciprocal units, empty periods and localised observations passed.",
+    "ownership metadata and CSV: ok",
+    "Vehicle readings choose the latest valid source timestamp per field.",
+    "Usable capacity uses verified reference data and preserves estimates above 100%.",
+    "battery report PDF: ok",
+    "report PDF options: ok",
+    "Public privacy/about pages and application links passed.",
+    "Local file selection passed.",
+    "Persistent history helpers passed.",
+    "Session archive cache passed.",
+    "Raw original retention registry passed.",
+    "Google Drive backup client passed (424 API requests mocked).",
+    "Drive sessions passed: A/B, denied writes, interrupted jobs, two tabs, recovery, quota, 401 and expiry.",
+    "Zero write requests across three payloads in each case: user, link, group, domain, inherited, sharedFlag, sharedFile, sharedDrive, moved, movedChild, shortcut, ownerMismatch, ambiguous, missingOwner, missingFlag, incompleteList, missingACL, nextPage, repeatedPage, filePage, forbidden, offline",
+    "Private again after explicit consent, confirmed bytes [ 41095, 99299, 3342 ]",
+    "Privacy changed start bytes dispatched []",
+    "Privacy changed chunk bytes dispatched [ 8388608 ]",
+    "Privacy changed resume bytes dispatched [ 8388608 ]",
+    "Privacy changed after bytes dispatched [ 41095 ]",
+    "Account switch, expiry, 401, delayed ACL and concurrent writes passed.",
+    "2.8 read/save reproduces destructive downgrade on disposable copy",
+    "Forward recovery passed, v8, metadata, extensions, GPS and increment",
+    "Vehicle mismatch, consent, correction, CRC stored/deflated and state retention passed",
+    "Europe/Lisbon month, year, record details and charging passed",
+    "UTC month, year, record details and charging passed",
+    "Asia/Kathmandu month, year, record details and charging passed",
+    "America/St_Johns month, year, record details and charging passed",
+    "Missing, partial, measured zero, DST, 20 h/30 days, partial period and midnight round trip passed",
+    "Drive history refresh coverage tests passed.",
+    "First-use tutorial state passed.",
+    "Custom chart validation and calculations passed.",
+    "Manual journey grouping passed.",
+    "Telemetry coverage range passed.",
+    "Battery health confidence passed.",
+    "Personal anomaly detection passed.",
+    "Automatic monthly summary passed.",
+    "Seasonal comparison passed.",
+    "Global search passed.",
+    "Privacy-safe insight cards passed.",
+    "Dismissible observations passed.",
+    "Lifetime highlights passed.",
+    "{\"androidPoints\":181,\"iphonePoints\":46,\"selected\":\"android.gpx\",\"historyBytes\":14983}",
+    "Journey chart-to-map synchronisation passed.",
+    "{\"timelinePoints\":4,\"replayDurationMs\":30000,\"activeDates\":2,\"vehicleAssetBytes\":1239543}",
+    "Driving personality estimates passed.",
+    "Driving distribution bands passed.",
+    "Consolidated CSV export passed.",
+    "Routing confidence, constraints and availability passed.",
+    "XOS dates, intervals, GPS, incremental ZIP, previous file, RAW rebuild and v8 round-trip passed.",
+    "Phase 18 analytics tests passed.",
+    "Phase 20 route, tyre and battery intelligence passed.",
+    "{\"rows\":1083,\"trips\":1,\"charges\":1,\"distanceKm\":2.5,\"netEnergyKwh\":0.4,\"wallEnergyKwh\":0.24,\"historyBytes\":20540}",
+    "Browser runtime passed: {\"firstSkipped\": false, \"secondSkipped\": true, \"validation\": true, \"trips\": 1, \"imports\": 1, \"dashboardFormat\": \"xpeng-analytics-dashboard/v1\", \"dashboardTrips\": 1, \"dashboardCharges\": 1, \"historyFormat\": \"xpeng-analytics-history\", \"historyVersion\": 2, \"duplicateAfterRestore\": true, \"restoredValidation\": true, \"restoredTrips\": 1}"
+  ],
+  "python": [
+    "test_import_is_idempotent_and_does_not_store_the_vin (test_pipeline.PipelineTest.test_import_is_idempotent_and_does_not_store_the_vin) ... ok",
+    "test_overlaps_update_without_duplicates_and_rebuild_cleanly (test_pipeline.PipelineTest.test_overlaps_update_without_duplicates_and_rebuild_cleanly) ... ok",
+    "test_portable_history_restores_deduplication_state (test_pipeline.PipelineTest.test_portable_history_restores_deduplication_state) ... ok",
+    "test_schema_contains_only_xpeng_sources (test_pipeline.PipelineTest.test_schema_contains_only_xpeng_sources) ... ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 4 tests in 0.542s",
+    "",
+    "OK"
+  ],
+  "simple": [
+    "$ node scripts/test-simple-mode.mjs",
+    "Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed."
+  ],
+  "chrome": {
+    "check-accounts": [
+      "before connection []",
+      "Could not save the Google Drive backup: Error: Drive privacy check failed",
+      "Inherited A preferences, B connection and cancellation: zero uploads. Manual consent: history only."
+    ],
+    "check-drive": [
+      "Chrome 159.0.8154.58",
+      "Auto-sync through UI after add and edit, same ID and corrected date",
+      "Incremental ZIP, 3 imports, Trends and My XPENG agree [",
+      "  'Days with recorded activity12',",
+      "  'Distance5.5 km5.8 km',",
+      "  'Average consumption18.2 kWh/100 km15.3 kWh/100 km'",
+      "]",
+      "Full Chrome process restart restored 12 identical rows",
+      "Fresh profile restored actual simulated Drive bytes. 3 uploads, 1 download, no re-upload."
+    ],
+    "check-isolation": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Read-only recovery of current and previous, all metadata and GPS",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "rescue": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Standalone recovery: both versions, profile, cost, tariff, XOS, notes, chart, group, RAW registry and GPS passed",
+      "Reopened recovery download on clean origin and reexported",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "pt": [
+      "before connection []",
+      "Could not save the Google Drive backup: Error: Drive privacy check failed",
+      "PT alert and keyboard, narrow screen, auto disabled and no writes",
+      "Inherited A preferences, B connection and cancellation: zero uploads. Manual consent: history only."
+    ],
+    "expectedError": "Drive privacy check failed is the deliberate denial before reauthorising.",
+    "tabs": {
+      "promptA": true,
+      "connectedA": false,
+      "autoB": false,
+      "writesA": [],
+      "writesB": [],
+      "autoAfterReplace": false,
+      "writesAfterReplace": [],
+      "alerts": {
+        "pt-PT": [
+          "error_persistent_history_conflict",
+          "error_vehicle_mismatch",
+          "O ficheiro não é um ZIP válido.",
+          "Outro separador alterou o histórico guardado. Exporte esta cópia antes de recarregar."
+        ],
+        "en": [
+          "error_persistent_history_conflict",
+          "error_vehicle_mismatch",
+          "This file is not a valid ZIP archive.",
+          "Another tab changed the saved history. Export this copy before reloading."
+        ]
+      }
+    }
+  },
+  "webkit": [
+    "WebKit restored persistent 40923 bytes, full and range hashes equal",
+    "WebKit restored ephemeral 40923 bytes, full and range hashes equal"
+  ],
+  "local": {
+    "testClient": "synthetic only",
+    "modes": [
+      {
+        "mode": "1",
+        "origin": "http://127.0.0.1:4176",
+        "files": 64,
+        "driveEnabled": false,
+        "staging": true
+      },
+      {
+        "mode": "2",
+        "origin": "http://127.0.0.1:4175",
+        "files": 64,
+        "driveEnabled": true,
+        "staging": false
+      },
+      {
+        "mode": "3",
+        "origin": "http://127.0.0.1:4175",
+        "files": 3
+      }
+    ],
+    "externalRequests": [],
+    "productionIdRefused": true
+  },
+  "pending": [
+    "Google OAuth and real sharing",
+    "Windows manual and accessibility",
+    "Android and Safari devices",
+    "independent Pages origin, retirement and release approvals"
+  ]
+}
