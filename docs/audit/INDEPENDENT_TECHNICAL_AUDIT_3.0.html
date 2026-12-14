@@ -1,0 +1,530 @@
+<!doctype html><html lang="pt-PT"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>XPENG Analytics 3.0 · Parecer técnico independente</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:22px}body{margin:0;background:#f3f6f5;color:#19352e;font:16px/1.65 'Segoe UI',system-ui,sans-serif}
+a,.link{color:#00634e;text-underline-offset:3px}a:hover,.link:hover{color:#9e342b}
+button,summary{font:inherit;cursor:pointer}button{border:none}button:focus-visible,a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid #1977b4;outline-offset:3px}
+#skip{position:absolute;left:8px;top:-100px;background:white;padding:10px;z-index:5}#skip:focus{top:5px}
+.wrap{width:min(1360px,100%);margin:auto;display:grid;grid-template-columns:244px minmax(0,1fr);gap:clamp(25px,4vw,70px);padding:36px 4vw 100px}
+aside{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 45px);overflow:auto;padding:5px}
+aside strong{display:block;font-size:17px;line-height:1.28;margin:0 0 7px}aside small{font-weight:600;letter-spacing:.08em;color:#546961}
+nav{display:grid;gap:3px;margin:20px 0}nav a{font-size:14px;text-decoration:none;padding:7px 10px;display:flex;gap:14px;border-radius:7px;color:#23483f;font-weight:600}
+nav span{color:#567166;font-weight:400;font-variant-numeric:tabular-nums}nav a[aria-current],nav a:hover{background:#dcece5;color:#104938}aside .aux{display:flex;flex-wrap:wrap;gap:14px;font-size:14px}
+main{min-width:0}header{background:#123a32;color:#fff;padding:clamp(23px,4vw,52px);border-radius:18px}
+header .meta{font-weight:600;font-size:13px;letter-spacing:.09em;color:#b5dbca}h1{font-size:clamp(30px,4.2vw,56px);line-height:1.08;letter-spacing:-.04em;margin:26px 0 16px}
+header p{max-width:70ch;color:#e3f3ec;margin:14px 0}header p strong{color:white}
+.pill{display:inline-block;background:#ffe4db;color:#842e1d;padding:5px 12px;border-radius:6px;font-size:14px;font-weight:750;letter-spacing:.04em}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:27px;border-top:1px solid #53746a;padding-top:20px}
+.counts a{color:white;text-decoration:none;font-size:14px;line-height:1.35}.counts b{display:block;font-size:30px;font-weight:600}
+section{margin-top:24px;background:white;border-radius:14px;border:1px solid #dae5e0;padding:clamp(19px,3vw,40px);overflow-wrap:anywhere;scroll-margin-top:15px}
+h2{display:flex;align-items:baseline;gap:14px;line-height:1.18;font-weight:680;letter-spacing:-.025em;font-size:clamp(23px,2.4vw,33px);margin:0 0 24px}h2 span{font-size:15px;letter-spacing:0;color:#34715b;font-weight:600}
+h3{line-height:1.3;margin:30px 0 12px}p{margin:14px 0}li{margin:10px 0}ul,ol{padding-left:22px}code{background:#ecf3f0;color:#1a493d;border-radius:3px;padding:.1em .2em;font: .88em/1.45 Consolas,monospace;overflow-wrap:anywhere}
+.scroll{overflow:auto;max-width:100%;margin:24px 0;border:1px solid #d5e0da;border-radius:10px}table{border-collapse:collapse;font-size:14px;line-height:1.53;min-width:580px;width:100%}td,th{padding:13px 15px;vertical-align:top;text-align:left;border-bottom:1px solid #dbe5e1}th{background:#e8f2ed;color:#1b5043;font-weight:650}td:first-child{font-weight:600;min-width:128px}tr:last-child td{border-bottom:0}tr:nth-child(even){background:#f8faf9}td code{word-break:break-all}#cap-10 td{white-space:nowrap;font-variant-numeric:tabular-nums}
+.shot{display:grid;gap:8px;width:100%;padding:12px;border:1px solid #d0e0d9;background:#f8fbfa;color:#245646;text-align:left;font-size:14px;border-radius:10px}.shot img{width:100%;border-radius:4px}.link{background:none;text-decoration:underline;padding:4px 0}
+.key{color:#48635a;font-size:14px}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.filters button,.close{background:#e9f2ee;color:#143d34;border-radius:6px;padding:8px 12px;font-size:14px;font-weight:600}.filters button[aria-pressed=true],.close{background:#155946;color:white}
+.issue{border-top:1px solid #d4e2db;scroll-margin-top:18px}.issue[open]{margin-bottom:20px}.issue>div{padding:0 4px}summary{display:flex;gap:13px;align-items:baseline;padding:16px 3px;line-height:1.4;font-weight:650}summary::-webkit-details-marker{display:none}summary:after{content:'+';font-size:20px;font-weight:400;margin-left:auto}details[open] summary:after{content:'−'}
+.grade{white-space:nowrap;font:600 13px/1.65 Consolas,monospace;background:#e4ede8;color:#305c4b;padding:2px 6px;border-radius:5px}[data-grade=P0] .grade{color:#962b22;background:#ffe9e5}[data-grade=P1] .grade{color:#744400;background:#fff0d6}
+#cap-13 ul{list-style:none;padding-left:0}.pending{border-top:1px solid #dae5df;padding:14px 0}.pending span{color:#315d50;font-weight:bold}
+dialog{max-width:96vw;max-height:95vh;overflow:auto;border:0;border-radius:12px;padding:20px;color:#19352e}dialog::backdrop{background:#061e19df}dialog div{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:12px}dialog img{max-width:100%;display:block;margin:auto;max-height:76vh;object-fit:contain}
+footer{margin-top:24px;color:#51655c;font-size:14px;display:flex;justify-content:space-between;gap:20px}
+@media(max-width:900px){.wrap{display:block;padding:18px 4vw 60px}aside{position:relative;max-height:none;top:0;margin-bottom:18px}nav{display:flex;overflow:auto;gap:4px;margin:10px 0}nav a{white-space:nowrap;background:#e5eee9}aside small{display:none}aside .aux{font-size:13px}html{scroll-padding-top:4px}}
+@media(max-width:520px){header .meta{font-size:11px;letter-spacing:.045em}body{font-size:15px}.counts{gap:9px}.counts a{font-size:12px}section{border-radius:11px;padding:17px}.filters button{padding:8px 9px}h2{gap:8px}summary{gap:8px}.wrap{padding-inline:12px}}
+@media print{body{background:white;color:black;font-size:10pt}.wrap{display:block;padding:0}aside,.filters,dialog,.aux,#skip{display:none}header,header p,header p strong,.counts a{color:black;background:white}header,section{padding:10px;border:none}.scroll{overflow:visible}table{min-width:0;font-size:8pt}td,th{padding:5px}tr,h2,summary,.shot{break-inside:avoid}h2{break-after:avoid}.issue{break-inside:avoid}}
+</style></head>
+<body><a id="skip" href="#parecer">Ir para o parecer</a><div class="wrap"><aside><strong>XPENG Analytics 3.0</strong><small>ÍNDICE DO RELATÓRIO</small>
+<nav aria-label="Capítulos"><a href="#cap-01"><span>01</span>Decisão</a><a href="#cap-02"><span>02</span>Código auditado</a><a href="#cap-03"><span>03</span>Planeador de rotas</a><a href="#cap-04"><span>04</span>Histórico XOS</a><a href="#cap-05"><span>05</span>Isolamento</a><a href="#cap-06"><span>06</span>Problemas abertos</a><a href="#cap-07"><span>07</span>Cálculos</a><a href="#cap-08"><span>08</span>Históricos antigos</a><a href="#cap-09"><span>09</span>Drive e privacidade</a><a href="#cap-10"><span>10</span>Desempenho</a><a href="#cap-11"><span>11</span>Testes e limites</a><a href="#cap-12"><span>12</span>Publicação e reversão</a><a href="#cap-13"><span>13</span>Lista de verificação</a></nav><div class="aux"><a href="INDEPENDENT_TECHNICAL_AUDIT_3.0.md">Markdown</a><a href="evidence/results.json">Evidências</a><a href="#parecer">Início ↑</a></div></aside>
+<main id="parecer"><header><div class="meta">AUDITORIA INDEPENDENTE &nbsp; · &nbsp; 14 DEZ 2026</div>
+<h1>XPENG Analytics 3.0</h1><span class="pill">NO-GO</span><p><strong>Não publicar.</strong> O staging pode substituir o histórico da produção. Um utilizador que mude de conta Google pode enviar os dados para a conta errada ao ligar o Drive. Voltar à 2.8 e guardar de novo pode apagar alterações feitas na 3.0. Os três cenários foram reproduzidos localmente com dados sintéticos, o segundo com um serviço Google simulado.</p>
+
+<div class="counts"><a href="#cap-06" data-jump="P0"><b>3</b>Bloqueios críticos</a><a href="#cap-06" data-jump="P1"><b>7</b>Problemas P1</a><a href="#cap-03"><b>2</b>Correções locais</a></div></header>
+<section id="cap-01"><h2><span>01</span>Decisão e próximos passos</h2><p><strong>As duas alterações pedidas estão implementadas localmente.</strong> O planeador mostra os valores válidos com a confiança disponível. A edição XOS recalcula a comparação com os limites das versões vizinhas. A exportação e a reabertura conservaram os 12 indicadores em Chrome, Edge e Firefox. A fiabilidade da comparação continua dependente da qualidade da telemetria, do agrupamento diário e da utilização de um histórico por veículo.</p>
+<p><strong>Prioridade imediata.</strong> Até haver isolamento, evitar abrir o staging no perfil do navegador usado em produção e evitar ligar nele a conta Drive de produção. Para testar, usar outro perfil, uma conta exclusivamente de testes e cópias sintéticas. Não apagar o armazenamento do staging no perfil habitual. A operação também pode apagar o histórico de produção.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Ordem</th>
+<th>Condição para GO</th>
+<th>Prova a exigir</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Proteger histórico, conta e recuperação</td>
+<td>P0-01 a P0-03 fechados. Dois separadores, dois ambientes e duas contas sem escritas cruzadas. Reversão sem perda de edições.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Corrigir os resultados errados e as falhas de integridade</td>
+<td>P1-01 a P1-07 resolvidos nos casos descritos abaixo. Para WebKit, esclarecer a falha com Safari real e garantir recuperação nas plataformas suportadas.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Congelar uma única versão</td>
+<td>Identificar o novo commit e artefacto, repetir as regressões afetadas, concluir o ensaio Drive e a verificação de dispositivos críticos. Obter autorização separada para publicação.</td>
+</tr>
+</tbody></table></div>
+<p>O desenho mantém a aprovação. Os P2 e P3 não condicionam o lançamento. Não foi preparada uma RC3, nem alterada a numeração. Não houve publicação, autenticação Google real, migração ou acesso a históricos do proprietário. O backlog de 3.1 continua reservado, incluindo Your Year in Motion, Story of the Day, stories mensais e anuais, fluxos energéticos, mobile e acessibilidade.</p>
+</section><section id="cap-02"><h2><span>02</span>Código e artefactos verificados</h2><div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Âmbito</th>
+<th>Identificação</th>
+<th>Verificação</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://josepinto1989.github.io/xpeng-analytics/">Produção</a> · 2.8.0</td>
+<td><a href="https://github.com/josepinto1989/xpeng-analytics/commit/c1a8d4e94630c985a7588d706d5a8552710da491">c1a8d4e94630c985a7588d706d5a8552710da491</a></td>
+<td>main, <a href="https://github.com/josepinto1989/xpeng-analytics/actions/runs/41820356211">Quality</a> e <a href="https://github.com/josepinto1989/xpeng-analytics/actions/runs/41820356027">Pages</a> com sucesso.</td>
+</tr>
+<tr>
+<td><a href="https://josepinto1989.github.io/xpeng-analytics-staging/">Staging</a> · 3.0.0-rc.2</td>
+<td><a href="https://github.com/josepinto1989/xpeng-analytics-staging/commit/5a179936450a207e51922650d7cdef11da64b552">5a179936450a207e51922650d7cdef11da64b552</a></td>
+<td>main, <a href="https://github.com/josepinto1989/xpeng-analytics-staging/actions/runs/49284743826">Quality</a> e <a href="https://github.com/josepinto1989/xpeng-analytics-staging/actions/runs/49284743585">Pages</a> com sucesso. Árvore RC2 original limpa.</td>
+</tr>
+<tr>
+<td>Correção do planeador</td>
+<td><code>f9335efd299572b42c40acbce4377e65470c08b2</code></td>
+<td>Primeiro commit isolado com testes.</td>
+</tr>
+<tr>
+<td><strong>Código final auditado</strong></td>
+<td><code>86affc45ef48990bf76512f394ab2e96f15c997c</code></td>
+<td>Segundo commit, XOS e regressões. Clone local <code>technical-audit</code>, branch <code>codex/independent-technical-audit-3</code>. Documentação posterior separada.</td>
+</tr>
+</tbody></table></div>
+<p>Verifiquei a ponta de ambas as branches duas vezes. As páginas e os JavaScript principais responderam HTTP 200. Recompilei as duas árvores com os respetivos lockfiles, canal e configuração pública. Os ficheiros principais publicados coincidiram byte a byte com os locais por SHA-256. A versão da 2.8 é declarada em <code>version.js</code> e fica num módulo separado. A comparação de entrada e os registos de publicação não certificam individualmente todos os recursos remotos.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Produção · <code>index-CJkFfrAx.js</code></td>
+<td><code>73046382b75d3ce3a7c80f48fa05d88f96dd15142e422bbb1d2fb97d6092326b</code></td>
+</tr>
+<tr>
+<td>Staging · <code>index-DO1QU1_r.js</code></td>
+<td><code>cb877cd18f5163bacad3ca73f18c6a0312cf2c765a50efe1e612a5fe333f9200</code></td>
+</tr>
+<tr>
+<td>Local, canal production · <code>index-DMlfX9Lh.js</code></td>
+<td><code>41e722d776b92a04fbdf1d2a539ccc606f174d8299e0e41926bc65e6dee63623</code></td>
+</tr>
+<tr>
+<td><a href="evidence/build.sha256">Manifesto dos 61 ficheiros locais</a></td>
+<td><code>ea03a849a3aa87a92db850a6dbbbdf9c695922fb27b0a9cd68e4527cd759ea79</code></td>
+</tr>
+</tbody></table></div>
+<p>Primeiro registei a leitura independente de App, worker, formatos, comunicações e curvas. Depois confrontei-a com AGENTS, README, roadmap, sistema de design, arquitetura de experiência, matriz, validação da candidata, notas de versão, privacidade e staging. Recuperei a auditoria final e o plano de promoção no worktree 3.0-product-design, os relatórios visuais e de progresso na raiz e os produtores antigos em rc-compat. Reutilizei o trabalho visual já aprovado. <a href="INDEPENDENT_TECHNICAL_AUDIT_PROGRESS.md">Diário e retoma</a> · <a href="evidence/results.json">Resultados locais selecionados</a>.</p>
+</section><section id="cap-03"><h2><span>03</span>Route Planner</h2><p>A RC2 descartava explicitamente a confiança baixa em <code>web/src/curve-export.js</code>. A alteração mantém a seleção por período, terreno plano e velocidade muito estável. O filtro exploratório do gráfico continua independente. A origem é telemetria com altitude GPS. ABRP é uma estimativa de referência a 105–115 km/h. HERE e TomTom são cálculos de consumo por faixa. Nenhum destes três campos é uma medição direta, um valor manual ou uma referência do fabricante.</p>
+<ul>
+<li>Critérios preservados em <code>consumption-curve.js</code>. Pelo menos 5 viagens e 20 km dão confiança elevada. Pelo menos 3 viagens e 5 km dão moderada. As outras amostras válidas têm confiança reduzida. Cinzento marca indisponibilidade, com motivo.</li>
+<li>Nas tabelas com várias faixas, a legenda identifica o nível mais baixo presente e mostra uma amostra desse nível. Esta escolha de apresentação evita atribuir uma confiança nova ao conjunto. Uma tabela TomTom que ficaria inválida com pontos adicionais mantém a seleção anterior válida. Sem dois pontos válidos não se inventa uma tabela.</li>
+<li>Verificação independente da referência com 0,9944 kWh em 5,4694 km. O quociente vezes 100 dá 18,1812 kWh/100 km, apresentado como 18,2 ou também 3,42 mi/kWh. Os campos para copiar mantêm as unidades exigidas pelo formato. A linha HERE usa kWh/km, TomTom usa kWh/100 km.</li>
+<li>Chrome validou faixas com 1, 3 e 7 viagens, 7 dias e tudo, mudança de declive no gráfico, G6, G9 e perfil personalizado. Teste de função até 200 viagens por faixa. Ausência de altitude nos históricos densos deixou os três valores vazios. Testei os formatos localmente sem pedidos às APIs dos planeadores.</li>
+</ul>
+<p><button class="shot" data-src="evidence/route-before-pt-PT-1440.png"><img loading="lazy" data-asset="evidence/route-before-pt-PT-1440.png" alt="Antes · RC2 oculta três resultados válidos"><span>Antes · RC2 oculta três resultados válidos ↗</span></button></p>
+<p><button class="shot" data-src="evidence/route-after-pt-PT-1440.png"><img loading="lazy" data-asset="evidence/route-after-pt-PT-1440.png" alt="Depois · valores, unidades, amostra e confiança reduzida"><span>Depois · valores, unidades, amostra e confiança reduzida ↗</span></button></p>
+<p><button class="link" data-src="evidence/route-medium.png">Moderada ↗</button> · <button class="link" data-src="evidence/route-high.png">Elevada ↗</button> · <button class="link" data-src="evidence/route-before-pt-PT-360.png">360 px PT antes ↗</button> · <button class="link" data-src="evidence/route-after-pt-PT-360.png">360 px PT depois ↗</button> · <button class="link" data-src="evidence/route-before-en-360.png">360 px EN imperial antes ↗</button> · <button class="link" data-src="evidence/route-after-en-360.png">360 px EN imperial depois ↗</button> · <button class="link" data-src="evidence/route-before-en-1440.png">EN escuro antes ↗</button> · <button class="link" data-src="evidence/route-after-en-1440.png">EN escuro depois ↗</button>.</p>
+</section><section id="cap-04"><h2><span>04</span>XOS e persistência</h2><p><strong>Diagnóstico.</strong> Na RC2 uma primeira adição simples atualizou logo a tabela. Não reproduzi um atraso universal. O formulário só criava e removia entradas. Aceitava dois registos na mesma data. O cálculo recebia a data selecionada e uma janela fixa sem considerar outras instalações, pelo que a introdução retroativa de uma versão não corrigia as fronteiras das restantes. Não encontrei uma cache de XOS desatualizada nem gráficos independentes que consumam estes registos. Tendências abre a mesma tabela de impacto.</p>
+<p><strong>Alteração.</strong> <code>PersonalEvPanels.jsx</code> conserva o identificador ao editar, seleciona o registo guardado, impede a segunda submissão enquanto aguarda a resposta e acusa duplicados e o limite de 250 entradas. Os antigos duplicados continuam legíveis para correção. <code>personal-ev-analytics.js</code> delimita os dois períodos pelas versões adjacentes e exclui dias de instalação por falta de hora. Mantive 7, 14 ou 30 dias como máximos de cada lado. Duas instalações em dias consecutivos deixam um intervalo vazio, assinalado por um travessão.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Operação no mesmo ecrã</th>
+<th>Antes</th>
+<th>Depois</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Registo a 11 de dezembro de 2026</td>
+<td>1 dia, 5,5 km, 18,2 kWh/100 km</td>
+<td>1 dia, 3,25 km, 14,8 kWh/100 km</td>
+</tr>
+<tr>
+<td>Editar para dia 9</td>
+<td>0 dias com atividade</td>
+<td>2 dias, 8,75 km e 16,9 kWh/100 km</td>
+</tr>
+<tr>
+<td>Mudar só o nome da versão</td>
+<td>Identificador conservado</td>
+<td>Métricas iguais para a mesma data</td>
+</tr>
+<tr>
+<td>Eliminar a única versão</td>
+<td>Seleção removida</td>
+<td>Tabela desaparece</td>
+</tr>
+<tr>
+<td>Inserir dia 11 e depois dia 9, selecionar dia 9</td>
+<td>Sem atividade anterior</td>
+<td>Apenas dia 10, com 5,5 km. A RC2 incluía também dia 12.</td>
+</tr>
+</tbody></table></div>
+<p><button class="link" data-src="evidence/rc2-xos.png">RC2 ↗</button> · <button class="link" data-src="evidence/xos-add.png">Adicionar ↗</button> · <button class="link" data-src="evidence/xos-edit.png">Editar a data ↗</button> · <button class="link" data-src="evidence/xos-neighbours.png">Duas versões fora de ordem ↗</button> · <button class="link" data-src="evidence/xos-restore.png">Reabrir a exportação ↗</button>.</p>
+<p>O worker serializa mensagens. <code>set_ownership</code> substitui os metadados e o resumo associado, mantendo os blocos de telemetria. <code>ownership_updated</code> substitui a referência em App e o painel volta a calcular com os novos dados, data, janela e capacidade. A persistência ainda serializa o ficheiro completo. As alterações manuais permanecem em <code>ownership.softwareUpdates</code> do histórico v8. Os ZIP, os ficheiros antigos e as datas originais de telemetria ficam intactos.</p>
+<p><strong>Prova de recuperação.</strong> Os testes importaram um v8 sem XOS, editaram e apagaram entradas, exportaram pela interface, fecharam o separador, reabriram e importaram os bytes descarregados noutro contexto sem retenção. As duas versões e as 12 linhas coincidiram. No motor passaram também ZIP incremental e repetido, GPS, reconstrução com RAW e histórico anterior, datas inválidas, ano bissexto, limite superior e identificadores repetidos. O simulador Drive guardou os bytes enviados e devolveu-os a um cliente novo.</p>
+<p><strong>Teste de ponta a ponta.</strong> Num perfil temporário de Chrome, ativei a gravação local e a sincronização simulada. A adição, a edição de data e versão com o mesmo identificador e o ZIP incremental produziram três backups. A entrada por Tendências coincidiu com O meu XPENG. Fechei o processo do navegador, relancei-o com esse perfil e confirmei os 12 indicadores. Noutro perfil vazio, a opção de abrir do Drive recuperou o mesmo resultado com uma transferência e sem novo envio. <a href="evidence/check-xos-persistence.mjs">Teste reproduzível</a>. No tema escuro em português e milhas, verifiquei as janelas de 7, 14 e 30 dias, a exclusão de um dia com viagem, o bloqueio de data vazia e o cancelamento.</p>
+<p><strong>Limites.</strong> Os RAW sozinhos não contêm os metadados manuais. O modelo atual pressupõe um veículo por histórico. Ver P1-01 e P1-02 antes de confiar em agregados mistos ou de fronteira mensal.</p>
+</section><section id="cap-05"><h2><span>05</span>Isolamento entre staging e produção</h2><p>Os dois caminhos no GitHub Pages usam HTTPS, o mesmo nome de servidor e a mesma porta. O caminho não separa o armazenamento do navegador, como explica a <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy">política de mesma origem da MDN</a>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>Resultado</th>
+<th>Consequência</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IndexedDB</td>
+<td><code>xpeng-analytics-local</code>, versão 1, loja <code>history</code>, chave <code>active</code></td>
+<td>Um só ficheiro para ambos. Contém histórico, referências RAW, GPS, grupos, notas, gráficos e metadados. O restauro é automático se autorizado.</td>
+</tr>
+<tr>
+<td>localStorage</td>
+<td><code>xpeng-analytics.remember-history</code>, lembrete, definição de tema, idioma, unidades, guia e preferências</td>
+<td>O lembrete alterado no staging ficou imediatamente legível em produção. O estado React de um separador já aberto não acompanha automaticamente a gravação no outro.</td>
+</tr>
+<tr>
+<td>sessionStorage, Cache Storage e service workers</td>
+<td>Nenhum uso aplicacional identificado. No controlo de outra origem, zero entradas, caches ou registos.</td>
+<td>A cache HTTP de recursos estáticos versionados é distinta do histórico persistente.</td>
+</tr>
+<tr>
+<td>Autenticação</td>
+<td>Token OAuth em memória por cliente. <code>xpeng-analytics.google-drive.v1</code> guarda opções e identificadores comuns.</td>
+<td>Não observei cópia do token entre separadores. A preferência de enviar originais pode atravessar uma mudança de conta.</td>
+</tr>
+<tr>
+<td>Drive, RAW e GPS</td>
+<td>Mesmo cliente OAuth nos dois JavaScript publicados. Mesma pasta XPENG Analytics, ficheiro atual, marcadores de pesquisa, Raw Files e Original GPX files.</td>
+<td>Com autorização para a mesma conta, os ambientes procuram os mesmos objetos. O risco remoto foi simulado. Não consultei backups reais.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Ensaio com dois separadores.</strong> Usei cópias das builds locais em caminhos diferentes de uma mesma origem de teste. A 2.8 gravou dois ZIP e dois GPX. A RC2 abriu-os sem importação, acrescentou o dia 13 e gravou três fontes. A 2.8 ainda aberta acrescentou o dia 14 e gravou três em vez de quatro. A 3.0 voltou a abrir os dias iniciais e o dia 14, sem o 13. A ação de esquecer eliminou a entrada visível em produção. Outra porta começou sem base ou preferências. Durante a simulação só ocorreram pedidos locais.</p>
+<p><strong>Solução de menor risco.</strong> Manter o endereço, a base, as chaves e o acesso Drive existentes em produção para que a 3.0 reconheça a 2.8. Retirar a aplicação ativa do caminho antigo de staging após autorização e servir ali apenas um aviso estático que não leia nem apague dados. Instalar o staging numa origem independente, com sincronização desligada por defeito, projeto OAuth de testes separado, conta de teste e marcadores e pastas diferentes. Restringir as origens permitidas. Verificar no Google Cloud as configurações que não são observáveis no cliente. Um segundo cliente no mesmo projeto ou outra pasta por si só não provam isolamento. Usar nomes separados de base e chaves como defesa adicional. Nunca copiar ou limpar automaticamente o armazenamento da origem antiga. Mesmo com origens separadas, proteger gravações concorrentes dentro da produção.</p>
+</section><section id="cap-06"><h2><span>06</span>Problemas por gravidade</h2><p>Os dois pedidos do proprietário estão nos capítulos 03 e 04. Os problemas seguintes permanecem abertos. As propostas não foram aplicadas. Os caminhos de código são relativos a <code>web/src</code>, salvo indicação. A complexidade estima o trabalho de resolução. O risco estima a possibilidade de regressão.</p>
+<p class="key">P0 · Crítico &nbsp; P1 · Corrigir ou esclarecer antes da publicação &nbsp; P2 · Recomendado &nbsp; P3 · Manutenção</p><div class="filters" aria-label="Gravidade"><button data-filter="Todos" aria-pressed="true">Todos · 14</button><button data-filter="P0" aria-pressed="false">P0 · 3</button><button data-filter="P1" aria-pressed="false">P1 · 7</button><button data-filter="P2" aria-pressed="false">P2 · 3</button><button data-filter="P3" aria-pressed="false">P3 · 1</button><button id="expand">Abrir todos</button></div><details class="issue" data-grade="P0" id="P0-01" open><summary><span class="grade">P0-01</span><span>Uma gravação pode eliminar o trabalho de outro separador</span></summary><div><p><strong>Confirmado.</strong> <code>persistent-history.js:1–55</code> e <code>App.jsx:287–325,485–522,922–942</code> usam a mesma chave e uma escrita sem verificar a revisão de origem. Repetir a sequência do capítulo 05. O dia 13 desapareceu e esquecer removeu o histórico partilhado. A transação individual é atómica, mas o último separador a guardar pode substituir uma versão mais recente. Evidência em <code>isolation</code>.</p>
+<p><strong>Correção e aceitação.</strong> Separar o staging e comparar a revisão esperada dentro da transação de escrita. Oferecer recuperação ou exportação ao detetar conflito. Validar que adicionar 13 e 14 conserva ambos ou interrompe a segunda gravação com aviso, e que esquecer no staging deixa o hash da produção intacto. Complexidade alta, risco alto.</p>
+</div></details><details class="issue" data-grade="P0" id="P0-02" ><summary><span class="grade">P0-02</span><span>Mudança de conta pode enviar originais sem nova confirmação</span></summary><div><p><strong>Confirmado em simulação.</strong> <code>google-drive.js:76–109</code> e <code>App.jsx:175–189,720–771,1003–1038</code>. Reabrir com sincronização e arquivo de originais anteriormente ativos, importar um ZIP e escolher outra conta ao ligar. O substituto local da API recebeu o ZIP de 65 374 bytes e o histórico de 20 161 bytes logo após a ligação. Nenhum envio antes da ligação. O botão explícito de desligar repõe as opções, mas mudar de conta após reabrir não exige passar por ele. Risco de enviar dados privados a um destino diferente. O mesmo desenho inclui uma opção GPS, sem ensaio de transferência GPS entre contas. Evidência em <code>account</code> e <code>drive</code>.</p>
+<p><strong>Correção e aceitação.</strong> Associar preferências e identificadores ao destino confirmado e ao ambiente. Suspender a fila e pedir consentimento para cada tipo de envio se a conta mudar ou não puder ser comprovada. Testar duas contas fictícias e duas contas reais de teste. Antes da escolha explícita do destino deve haver zero operações de escrita. Complexidade média, risco alto.</p>
+</div></details><details class="issue" data-grade="P0" id="P0-03" ><summary><span class="grade">P0-03</span><span>A 2.8 elimina metadados da 3.0 ao voltar a guardar</span></summary><div><p><strong>Confirmado.</strong> O validador <code>ownership-metadata.js</code> da 2.8 só devolve os campos antigos. Abrir em 2.8 um v8 novo com XOS, configuração, perfil, custos, tarifa e GPS, reexportar e abrir em 3.0. Restaram a tarifa e os dois percursos GPS. Perderam-se a versão XOS, a configuração, os custos e a variante. Abrir sem escrever preservou os bytes. Um backup posterior pode tornar a perda permanente. Evidência em <code>math</code> e <code>ui</code>.</p>
+<p><strong>Correção e aceitação.</strong> Preparar e testar um caminho de recuperação que retenha campos desconhecidos ou bloqueie escritas de uma versão antiga. Preservar cópias independentes antes e depois da atualização. Ensaiar guardar localmente e no simulador Drive em ambas as direções e comparar os metadados completos. Complexidade alta, risco alto.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-01" ><summary><span class="grade">P1-01</span><span>Mistura de veículos no histórico ativo</span></summary><div><p><strong>Confirmado.</strong> <code>engine/native-engine.js:1274–1312</code> junta fontes por tempo e conteúdo sem validar a identidade do veículo. Adicionar um ZIP identificado como G9 ao G6 com atualização XOS manual. O histórico continuou identificado como G6 e a comparação absorveu 35 km do G9. O registo continua no seu ficheiro, mas as métricas são de dois veículos. Evidência em <code>math</code>.</p>
+<p><strong>Correção e aceitação.</strong> Detetar incompatibilidades antes da união e oferecer um histórico separado. Se o modelo coincidir e não houver identificador inequívoco, deixar o proprietário confirmar o veículo sem recolher um novo identificador pessoal. Testar G6/G9, dois veículos iguais e uma correção do mesmo veículo. Nenhum quilómetro do segundo deve entrar no primeiro. Complexidade alta, risco alto.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-02" ><summary><span class="grade">P1-02</span><span>A passagem de mês pode omitir viagens dos totais</span></summary><div><p><strong>Confirmado.</strong> <code>engine/native-engine.js:473–480,969–1028,1071–1075,1094–1101</code>. O motor separa blocos por mês UTC, agrupa os dias no fuso local e conserva apenas a última linha por data. Em Lisboa, importar 3 km às 23h10 UTC de 30 de abril e 4 km às 10h UTC de 1 de maio de 2026. A lista soma 7 km, mas o dia 1 e o XOS somam 4. Em UTC o controlo soma 7. Uma viagem única de três minutos a atravessar a meia-noite UTC fragmentou-se em duas e somou 2,98 em vez de 3 km. Evidência em <code>calendar</code>.</p>
+<p><strong>Correção e aceitação.</strong> Reconciliar fronteiras temporais antes de construir os totais locais. Preservar continuidade da viagem, carga e identificação de registos, recalcular rácios com numeradores e denominadores válidos. Testar mês, ano, mudanças de hora e fusos fracionários. A lista, os resumos, o XOS e a exportação devem concordar. Complexidade alta, risco alto.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-03" ><summary><span class="grade">P1-03</span><span>Falta de corrente apresentada como energia zero</span></summary><div><p><strong>Confirmado.</strong> <code>engine/native-engine.js:645–675,715–725,817–821</code>. Remover a corrente mantendo velocidade, tensão e potência de carregamento. Os acumuladores começam em zero e não distinguem ausência de pares válidos. Duas viagens de 15 e 20 km indicaram 0 kWh e consumo zero. Duas sessões indicaram 0 kWh na bateria e eficiência de 0%. Contamina comparações e estimativas. Evidência em <code>math</code>.</p>
+<p><strong>Correção e aceitação.</strong> Registar cobertura e propagar indisponibilidade até às agregações. Exibir a energia da rede quando observada. Testar corrente ausente, parcial e zero efetivamente medido, sem confundir os três. Complexidade alta, risco alto.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-04" ><summary><span class="grade">P1-04</span><span>As tarifas não conservam a meia-noite</span></summary><div><p><strong>Confirmado.</strong> <code>ownership-metadata.js:51,91–102</code> aplica valores por defeito quando a hora numérica é zero. Guardar ponta das 00h às 06h a 0,30 €/kWh e vazio a 0,10 €. A ponta passa a começar às 17h. Uma sessão de 10 kWh às 20h custou 3 € em vez de 1 €. Também o fim às 00h pode passar às 22h. Evidência em <code>math</code>.</p>
+<p><strong>Correção e aceitação.</strong> Aplicar a predefinição apenas a horas ausentes ou inválidas. Validar 00–06, 18–00, fronteiras exatas, ciclo de exportação e custo de propriedade. Não alterar retroativamente tarifas ambíguas sem confirmação. Complexidade baixa, risco médio.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-05" ><summary><span class="grade">P1-05</span><span>A duração agregada acumula arredondamentos</span></summary><div><p><strong>Confirmado.</strong> <code>engine/native-engine.js:817–819</code> arredonda cada dia a décimas de hora, <code>period-comparison.js:44</code> soma os dias. Com 30 dias de duas viagens de 20 minutos, a soma das viagens é 20 horas e a comparação indica 21. Evidência em <code>calendar</code> e <code>perf</code>.</p>
+<p><strong>Correção e aceitação.</strong> Acumular segundos ou minutos antes de arredondar a apresentação. Verificar 20 horas no exemplo, períodos parciais e históricos anteriores com detalhe disponível. Complexidade média, risco médio.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-06" ><summary><span class="grade">P1-06</span><span>Restauro local falha em WebKit para Windows</span></summary><div><p><strong>Falha confirmada no ambiente de teste. Causa por isolar.</strong> <code>persistent-history.js</code> grava o Blob, <code>engine/native-engine.js:1436–1473</code> valida-o ao abrir. Com perfil efémero o motor recusou armazenar o Blob. Com perfil persistente temporário a gravação indicou 40 889 bytes. Depois de fechar o separador, a reabertura deu <code>history_integrity</code>, tanto na RC2 como no código local. A exportação manual aberta pelo motor Node passou. O mesmo fluxo de armazenamento passou nos outros três navegadores. Evidência em <code>storage</code>. Não há demonstração de corrupção em Safari.</p>
+<p><strong>Correção e aceitação.</strong> Distinguir falha da implementação Windows, do transporte de Blob e da leitura de segmentos, comparando hashes antes e após reabrir. Validar Safari macOS e iOS, com e sem retenção e uma cópia externa recuperável. Se for exclusivo do ambiente de ensaio, registar a prova e encerrar. Complexidade incerta, risco alto.</p>
+</div></details><details class="issue" data-grade="P1" id="P1-07" ><summary><span class="grade">P1-07</span><span>ZIP corrompido pode ser aceite</span></summary><div><p><strong>Confirmado.</strong> <code>engine/native-engine.js:155–205</code> verifica estrutura e tamanho, sem verificar o CRC declarado. Num ZIP sintético sem compressão, alterar um byte da corrente sem mudar o tamanho. A verificação independente do ZIP detetou erro em <code>driving_power_energy.csv</code>. O motor importou-o e a energia mudou de 3,333 para 3,334 kWh. O SHA-256 do ficheiro recebido identifica a nova sequência, mas não deteta este dano anterior à receção. Evidência em <code>crc</code>.</p>
+<p><strong>Correção e aceitação.</strong> Validar CRC por entrada durante a leitura, antes de adotar o novo estado. Testar entradas armazenadas e comprimidas, ZIP íntegro e corrompido, mantendo a última cópia válida. As fixtures ZIP antigas do projeto têm CRC fictício e exigem atualização no mesmo trabalho. Complexidade média, risco médio.</p>
+</div></details><details class="issue" data-grade="P2" id="P2-01" ><summary><span class="grade">P2-01</span><span>A mensagem secundária de ZIP é pouco legível</span></summary><div><p><strong>Confirmado.</strong> Com ZIP inválido no tema claro, <code>styles.css:76</code> dá 1,44 para 1 a 13 px. A mesma mensagem surge por cima com 13,50 para 1 e o seletor volta a funcionar. <button class="link" data-src="evidence/error-new.png">Captura local ↗</button> · <button class="link" data-src="evidence/error-rc2.png">RC2 ↗</button> · <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">WCAG 2.2, contraste mínimo</a>.</p>
+<p><strong>Correção e aceitação.</strong> Recomendo corrigir antes da publicação por ser uma instrução de recuperação, sem a tornar condição isolada de GO. Usar o token de erro adequado e verificar pelo menos 4,5 para 1 nos dois temas, com teclado e leitor de ecrã. Complexidade e risco baixos.</p>
+</div></details><details class="issue" data-grade="P2" id="P2-02" ><summary><span class="grade">P2-02</span><span>Cobertura incompleta da integridade e dos limites de memória</span></summary><div><p><strong>Parte confirmada, risco de exaustão não demonstrado.</strong> Em <code>engine/native-engine.js:247–280,1429–1473</code>, mudar apenas o texto de uma versão no manifesto mantendo o comprimento foi aceite. As somas cobrem os blocos, não todo o manifesto. O limite de manifesto é 64 milhões de bytes. O modo móvel reduz o tamanho dos blocos de alocação, sem aplicar o orçamento global indicado ao motor. O teste com orçamento de um byte passar não prova limitação. Evidência em <code>math</code> e leitura do código.</p>
+<p><strong>Correção e aceitação.</strong> Avaliar integridade global compatível, limites de expansão e cancelamento com ficheiros sintéticos de tamanho controlado. Um checksum permite detetar dano acidental, sem autenticar o autor. Não alterar o formato neste trabalho. Complexidade média a alta, risco médio.</p>
+</div></details><details class="issue" data-grade="P2" id="P2-03" ><summary><span class="grade">P2-03</span><span>Um token revogado continua a parecer válido ao cliente</span></summary><div><p><strong>Confirmado no cliente simulado.</strong> Em <code>google-drive.js:162–171,587–591</code>, devolver HTTP 401 durante a validade temporal. O pedido falha com erro de autorização, mas <code>isAuthorised()</code> ainda devolve verdadeiro. Alguns caminhos da interface desligam o estado visual. Pode haver novas tentativas com o mesmo token. Evidência em <code>drive</code>.</p>
+<p><strong>Correção e aceitação.</strong> Invalidar o token local após 401 e exigir nova autorização. Manter quota e limitação de pedidos como erros distintos. Ensaiar revogação durante upload e retoma. Complexidade baixa, risco médio.</p>
+</div></details><details class="issue" data-grade="P3" id="P3-01" ><summary><span class="grade">P3-01</span><span>A validação automática de atualização ainda espera RC1</span></summary><div><p><strong>Confirmado por inspeção.</strong> Em <code>web/scripts/check-phase-a-browser.mjs:882</code>, ativar o percurso com <code>XPENG_STABLE_DIST</code> leva a uma asserção fixa da RC1. Usei uma cópia temporária com a versão correta. O teste de atualização passou com essa alteração. A rotina não faz parte de <code>pnpm test</code>.</p>
+<p><strong>Correção e aceitação.</strong> Ler a versão de uma referência imutável do ensaio e verificar os dois canais com o script original, incluindo alterações produzidas após o upgrade. Complexidade baixa, risco baixo.</p>
+</div></details></section><section id="cap-07"><h2><span>07</span>Auditoria matemática</h2><p>Defini valores esperados fora das funções da aplicação e gerei ZIP com relógio, velocidade, tensão e corrente controlados. O ensaio independente <code>math</code> produziu <strong>63 correspondências e 3 divergências</strong>. As divergências foram a tarifa e duas leituras sem corrente. Os ensaios de calendário, mistura de veículos, integridade e reversão são adicionais. A primeira referência de teste do G6 confundia capacidade bruta com útil. Corrigi o valor esperado depois de verificar a ficha oficial e testei as duas grandezas separadamente.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th>Controlo e leitura</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Distância, tempo, velocidade e energia</td>
+<td>20 minutos a 60 km/h dão 20 km. 400 V × 30 A dão 12 kW e 4 kWh, ou 20 kWh/100 km. Uma segunda viagem de 10 minutos a 90 km/h e −10 A recuperou 0,667 kWh. O caso de 20 minutos atravessou a mudança de março em Lisboa.</td>
+</tr>
+<tr>
+<td>Carregamento</td>
+<td>Meia hora AC a 11 kW deu 5,5 kWh de rede e 5 kWh na bateria. Meia hora DC a 100 kW deu 50 e 45 kWh, perdas de 5 kWh e eficiência de 90%. A etiqueta AC/DC é uma inferência pelo pico de 20 kW, não uma leitura do conector.</td>
+</tr>
+<tr>
+<td>Agregação</td>
+<td>2 kWh/10 km e 9 kWh/90 km deram 11 kWh/100 km. Uma linha sem energia foi ignorada no teste de pares. Eficiência ponderada de 81%. Mediana de 5, 10, 20, 50 e um nulo igual a 15. Denominador zero sem resultado. Ver os casos em que o motor já entrega zero em vez de nulo.</td>
+</tr>
+<tr>
+<td>Bateria e exposição</td>
+<td>45 kWh por 60 pontos de SOC estimam 75 kWh úteis. 50 kWh carregados equivalem a 2/3 de ciclo. Em 5 400 segundos válidos, 1 200 s a SOC ≤10% e temperatura ≤0 °C, 600 s a SOC ≥90% e temperatura ≥40 °C. Mede cobertura observada, não o tempo entre importações.</td>
+</tr>
+<tr>
+<td>Curva pessoal de carga</td>
+<td>Para potências 10, 20 e 30, média e mediana de 20 kW, P10 de 12, P90 de 28. O marcador de 30% é a regra de três sessões × 10 do motor, sem significado de intervalo estatístico. Uma faixa interior interpolou 25 kW. Nenhuma extrapolação na extremidade.</td>
+</tr>
+<tr>
+<td>Calculadora e autonomia</td>
+<td>15 pontos de 80 kWh a 80% de eficiência dão 12 kWh úteis, 15 kWh de rede, 3 de perda, 3,75 € a 0,25 €/kWh e 37 minutos a 20, 25 e 30 kW por intervalos iguais de energia. Simulação de 90 a 15%, 80 kWh, 20 kWh/100 km e acréscimo de 20% deu 250 km.</td>
+</tr>
+<tr>
+<td>Otimização, custos e perfis</td>
+<td>Duas sessões de 45 kWh/30 min, consumo 15, dão 10 km por minuto e índice 100 face ao próprio grupo. Depreciação 30 € mais 3 € de energia em 100 km deu 0,33 €/km sem somar a compra. Categoria gratuita, valor manual e configuração temporal passaram.</td>
+</tr>
+<tr>
+<td>Imperial e benchmarks</td>
+<td>100 km deram 62,1371 mi. Passar de 20 para 15 kWh/100 km representa +33,33% em mi/kWh. A razão é inversa. Testados zero, campos em falta, valor infinito no planeador, duplicados e ano bissexto.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Referências verificadas.</strong> <a href="https://s-cdn.xpeng.com/commoncms/prod/2025-05-21/206396d2a8934ed588fbd6218d333533.pdf#page=3">G6 2024</a> Long Range com 87,5 kWh úteis. <a href="https://s-cdn.xpeng.com/commoncms/prod/2026-02-17/1e59f0f585b946bab92a490f63db1d8c.pdf#page=3">G6 2025</a> Long Range com 80 úteis e 80,8 brutos. <a href="https://s-cdn.xpeng.com/commoncms/prod/2026-02-17/29c223a7813c40d5976fd1717282436a.pdf#page=3">G9 2025</a> Long Range com 92,2 úteis. O perfil personalizado de 78 kWh foi tratado como valor do proprietário. Não validei cada mercado e variante. O ensaio de precisão não certifica sensores, química ou degradação real.</p>
+</section><section id="cap-08"><h2><span>08</span>Integridade e compatibilidade</h2><div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Versões</th>
+<th>Nível da prova</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>v1 gzip e v2</td>
+<td>Amostras sintéticas legadas identificadas em rc-compat, reabertas em Chrome</td>
+<td>Restauro e viagem visível. O processador antigo não suporta a edição XOS do motor nativo. Não demonstrei conversão integral destas versões com novos metadados.</td>
+</tr>
+<tr>
+<td>v3, v4, v5</td>
+<td>Produção sintética repetida com os motores históricos arquivados</td>
+<td>Abertura, séries de viagem e carga, exportação e reabertura com distância preservada.</td>
+</tr>
+<tr>
+<td>v6</td>
+<td>Reconstruída a partir de um bloco mensal v6 produzido pelo escritor v7</td>
+<td>Versão reconhecida e uma viagem validada. Não localizei um produtor autónomo ou uma amostra sintética independente v6.</td>
+</tr>
+<tr>
+<td>v7 e v8</td>
+<td>Produtores históricos e testes do motor em uso</td>
+<td>Abertura, detalhe, ida e volta. A 2.8 e a 3.0 usam v8 com conjuntos diferentes de campos.</td>
+</tr>
+<tr>
+<td>v9 e futuras</td>
+<td>Sem escritor posterior identificado</td>
+<td>O cabeçalho v9 sintético foi rejeitado conservando a sessão. Compatibilidade futura não comprovada.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Falhas e recuperação.</strong> ZIP truncado, comprimento incorreto, histórico ilegível, v2 incompleto, versão desconhecida e alteração de um byte num bloco protegido deram erro. O ensaio Chrome manteve a viagem da sessão válida e aceitou o incremento seguinte. Injetei falha de quota ao guardar, abortei a transação e fechei o separador com uma escrita pendente. Em Chrome o hash da última cópia terminou igual nos três casos. Isto não garante a persistência de edições ainda por concluir nem cobre corte físico de energia, despejo por falta de espaço ou dois editores concorrentes.</p>
+<p>Verifiquei deduplicação por conteúdo, GPX pendente e posterior associação, cortes de privacidade, recuperação com arquivos originais e reconstrução incompleta recusada. Os testes cobrem tarifas, classificações, notas, lembretes, grupos, gráficos e perfis em percursos específicos. Preferências do navegador e ficheiro portátil são armazenamentos distintos. Não se deve contar com a exportação para transferir sessão Google ou tema. Os formatos antigos não foram todos exercitados em todas as combinações.</p>
+</section><section id="cap-09"><h2><span>09</span>Google Drive, segurança e privacidade</h2><ul>
+<li><strong>Autorização.</strong> O identificador público compilado é igual nos dois canais, com impressão SHA-256 <code>02aae617804f95a0d21a31b4ac978571afa33ff824f5f21430b7572286736052</code>. A aplicação pede <a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">drive.file</a>, que restringe o acesso aos ficheiros criados ou autorizados para a aplicação. O identificador público não é uma credencial privada. O registo efetivo das origens, o consentimento apresentado pelo Google e as políticas do projeto exigem acesso administrativo fora desta auditoria.</li>
+<li><strong>99 pedidos simulados.</strong> São operações HTTP internas ao teste, não 99 cenários. Cobrem descoberta, pasta, cópia atual, substituição, nova sessão, identificador obsoleto, novo dispositivo, duplicados por digest, RAW e GPX, transferência, eliminação e interrupção. O novo teste substitui o pequeno cabeçalho fictício por um v8 sintético e lê os bytes efetivamente recebidos pelo simulador.</li>
+<li><strong>Ensaios adicionais.</strong> Token expirado exige reconexão, 403 de quota e 429 distinguem-se. Um 308 parcial retomou no byte 100. Falha de rede permanente interrompeu o envio. Dois clientes simulados chegaram ao mesmo ficheiro, sem prova de resolução de conflitos pelo servidor. A revogação real e as quotas Google não foram exercidas. P0-02 e P2-03 detalham os riscos.</li>
+<li><strong>Recuperação.</strong> <code>RECOVERY_LIMIT = 0</code> em <code>google-drive.js:29–31,505–559</code>. A cópia atual é substituída e uma recuperação antiga de teste foi enviada para o lixo após sucesso, conforme <code>PRIVACY.md</code>. Uma asserção de zero recuperações pode passar sem haver qualquer cópia de segurança adicional. Conservar cópias independentes antes de testar ou reverter.</li>
+<li><strong>Rede.</strong> Não encontrei backend de telemetria, tracking, upload obrigatório ou computação remota das análises. Fontes do sistema e recursos locais. Nas navegações densas sem mapas apareceram apenas GET locais. Abrir uma viagem com GPS gerou 26 tentativas de mosaicos OpenStreetMap em cada ensaio, bloqueadas no navegador de teste. Os índices dos mosaicos, o zoom e o endereço IP podem revelar a zona visualizada. Não observei envio do traçado GPX para o fornecedor. A página de privacidade descreve mapa e replay. Convém explicitar também o risco de origem partilhada e a reconfirmação da conta. O Drive autorizado pode enviar telemetria e originais automaticamente.</li>
+<li><strong>Entradas e saídas.</strong> Revistos o escape de texto React, o XML dos SVG, CSV consolidado e de propriedade, JSON de benchmark e leitura GPX. Sem uso direto de <code>dangerouslySetInnerHTML</code>, <code>innerHTML</code> ou execução dinâmica encontrado nos percursos pesquisados. Células iniciadas pelos operadores usuais recebem proteção. O teste benigno de texto com sinal de igualdade e o escape de caracteres XML passaram. Não certifiquei todos os leitores de CSV, espaços de controlo, nem imunidade a XSS ou poluição de protótipos. GPX tem limites de 50 MiB e um milhão de pontos. Não executei cargas destrutivas ou testes ofensivos.</li>
+<li><strong>Dependências e publicação.</strong> <code>pnpm audit</code> indicou zero avisos conhecidos na consulta, 98 dependências reportadas. Nenhum cabeçalho CSP nas duas páginas verificadas. Avaliar uma política compatível com workers, WebAssembly, GIS e mapas primeiro em ensaio. Workflows limitam a leitura do repositório, com escrita Pages e token de identidade no job de publicação. Actions usam etiquetas de versão mutáveis. Fixar por SHA é uma melhoria de manutenção.</li>
+<li><strong>Árvore pública.</strong> O script <code>audit_public_tree.py</code> passou na árvore final. Examinei 1 165 objetos de texto e 71 imagens históricas alcançáveis pelos 126 commits até ao código auditado, procurei extensões de dados, padrões de segredo, identificadores e metadados fotográficos. Os alertas históricos encontrados eram termos de infraestrutura antiga e do próprio scanner. Revi em miniatura as 59 imagens versionadas e as 17 novas. A build local não contém históricos, GPX, CSV pessoais, chaves ou mapas de código. Não detetei telemetria pessoal nos materiais revistos. Há autoria pública declarada e metadados normais de Git. A triagem não permite prometer ausência absoluta de dados pessoais em todos os pixels, objetos antigos ou sistemas externos.</li>
+</ul>
+</section><section id="cap-10"><h2><span>10</span>Desempenho medido</h2><p>Windows 10.0.26300, Intel Core i7-8565U, 8 processadores lógicos, 15,8 GiB de RAM. Node 24.22.3, pnpm 11.25.0, Chrome 159.0.8154.58. Uma passagem local, sem isolamento de carga do sistema. Dois percursos diários de 20 minutos e uma carga de 30 minutos por cada três dias, três famílias a 1 Hz durante a atividade. ZIP comprimidos por lotes de até 30 dias. Não há amostragem contínua em estacionamento nem GPS denso.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Dias</th>
+<th align="right">Linhas</th>
+<th align="right">Viagens / cargas</th>
+<th align="right">ZIP acumulado</th>
+<th align="right">Abrir v8</th>
+<th align="right">Exportar</th>
+<th align="right">v8 MiB</th>
+<th align="right">Pico RSS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>30</td>
+<td align="right">270 210</td>
+<td align="right">60 / 10</td>
+<td align="right">2,03 s</td>
+<td align="right">44 ms</td>
+<td align="right">32 ms</td>
+<td align="right">1,17</td>
+<td align="right">169 MiB</td>
+</tr>
+<tr>
+<td>182</td>
+<td align="right">1 635 672</td>
+<td align="right">364 / 60</td>
+<td align="right">15,95 s</td>
+<td align="right">232 ms</td>
+<td align="right">256 ms</td>
+<td align="right">7,07</td>
+<td align="right">341 MiB</td>
+</tr>
+<tr>
+<td>365</td>
+<td align="right">3 283 953</td>
+<td align="right">730 / 121</td>
+<td align="right">32,54 s</td>
+<td align="right">818 ms</td>
+<td align="right">759 ms</td>
+<td align="right">14,03</td>
+<td align="right">414 MiB</td>
+</tr>
+<tr>
+<td>730</td>
+<td align="right">6 573 309</td>
+<td align="right">1 460 / 243</td>
+<td align="right">68,17 s</td>
+<td align="right">714 ms</td>
+<td align="right">1 155 ms</td>
+<td align="right">27,91</td>
+<td align="right">531 MiB</td>
+</tr>
+<tr>
+<td>1 095</td>
+<td align="right">9 862 665</td>
+<td align="right">2 190 / 365</td>
+<td align="right">100,51 s</td>
+<td align="right">1 600 ms</td>
+<td align="right">2 099 ms</td>
+<td align="right">41,85</td>
+<td align="right">581 MiB</td>
+</tr>
+</tbody></table></div>
+<p>A leitura ZIP exclui gerar os ficheiros. RSS é o máximo cumulativo do processo Node. O detalhe de uma viagem exigiu 0,73–2,53 s. A curva de consumo com duas faixas levou 2,6–33,6 ms, a de carga 0,4–1,3 ms. O recálculo XOS no motor ficou em 0,42–2,25 ms, média de 20 operações por tamanho, sem regravação. A exportação integral pode dominar o tempo de guardar. Os tempos não são limites garantidos.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Interação no Chrome</th>
+<th align="right">30 dias</th>
+<th align="right">730 dias</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Abrir ficheiro até painel</td>
+<td align="right">903 ms</td>
+<td align="right">1 682 ms</td>
+</tr>
+<tr>
+<td>Filtrar 7 dias</td>
+<td align="right">100 ms</td>
+<td align="right">117 ms</td>
+</tr>
+<tr>
+<td>Abrir Replay e chegar aos primeiros controlos</td>
+<td align="right">492 ms</td>
+<td align="right">483 ms</td>
+</tr>
+<tr>
+<td>Entrar em My Charts</td>
+<td align="right">126 ms</td>
+<td align="right">135 ms</td>
+</tr>
+<tr>
+<td>Abrir curva e parâmetros</td>
+<td align="right">189 ms</td>
+<td align="right">302 ms</td>
+</tr>
+<tr>
+<td>Abrir simulador de autonomia</td>
+<td align="right">84 ms</td>
+<td align="right">117 ms</td>
+</tr>
+<tr>
+<td>XOS até à tabela, sem retenção</td>
+<td align="right">94 ms</td>
+<td align="right">94 ms</td>
+</tr>
+<tr>
+<td>Passar a Simples / voltar a Avançado</td>
+<td align="right">400 / 66 ms</td>
+<td align="right">400 / 83 ms</td>
+</tr>
+</tbody></table></div>
+<p>Os tempos de interação incluem a automação e dois ciclos de desenho do navegador. A mudança para Avançado e a navegação não esperam pela conclusão de todo o processamento diferido. Os parâmetros de rota estavam indisponíveis nestes históricos sem GPS. No ensaio separado com GPS e dois trajetos, a abertura demorou 167 ms. Reutilizei o intervalo anterior de 199–200 ms para a primeira estimativa AC com oito ZIP e 50 ms para a edição manual, sem o extrapolar. Não medi memória total do navegador, fluidez prolongada de replay, reconstrução RAW densa ou dispositivos físicos.</p>
+</section><section id="cap-11"><h2><span>11</span>Cobertura funcional e suites</h2><p>Revistos os <strong>58 contratos</strong> da <a href="../design/FEATURE_PRESERVATION_MATRIX.md">matriz existente</a>. A secção <code>contracts</code> dos <a href="evidence/results.json">resultados</a> identifica a evidência utilizada para cada contrato, incluindo os percursos com cobertura anterior. A navegação e os testes não revelaram destinos removidos. Várias funcionalidades têm condições de fiabilidade por resolver. Não atribuo aprovação integral às 58.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Contratos</th>
+<th>Evidência combinada</th>
+<th>Limite</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NAV 01–05 e OVR 01–07</td>
+<td>Modos, pesquisa, preferências, estado, períodos, comparações, cartões e destaques</td>
+<td>Agregações afetadas nas fronteiras e em campos incompletos</td>
+</tr>
+<tr>
+<td>DRV 01–11</td>
+<td>Viagens, grupos, anotações, mapa, telemetria, CSV, condução, curva, comparação e replay</td>
+<td>Mosaicos bloqueados de propósito. Sem ensaio prolongado.</td>
+</tr>
+<tr>
+<td>CHG 01–10</td>
+<td>AC/DC, detalhe e filtros, custos, comparação, curvas pessoais, exportação, cálculo e estratégias</td>
+<td>Tarifa à meia-noite, telemetria incompleta e APIs externas não validadas ao vivo</td>
+</tr>
+<tr>
+<td>BAT 01–07 e OWN 01–06</td>
+<td>Capacidade, saúde, exposições, estacionamento, simulação, PDF, pneus, XOS, tarifas, lembretes, configurações e custos</td>
+<td>Referências por amostragem. Mistura de modelos e rollback</td>
+</tr>
+<tr>
+<td>ANA 01–02 e DAT 01–08</td>
+<td>Gráficos, relatório, importação, histórico, armazenamento, qualidade, exportação consolidada, RAW e Drive</td>
+<td>Concorrência, integridade, WebKit e Drive real</td>
+</tr>
+<tr>
+<td>SYS 01–02</td>
+<td>Entrada, erros, recuperação e pedidos externos</td>
+<td>Contraste, consentimento e isolamento</td>
+</tr>
+</tbody></table></div>
+<p><strong>Executado no código resultante.</strong> Quatro testes Python, 38 scripts de <code>pnpm --dir web test</code> incluindo as novas regressões e o processador Pyodide, <code>test:phase-a</code>, compilações dos canais beta e production, auditorias de dependências e árvore pública. Verificação de diferenças Git sem erros. A repetição isolada da fase 18 passou. A fase 20 já integra o comando principal.</p>
+<p><strong>Navegadores.</strong> As duas correções passaram em Chrome 159.0.8154.58, Edge 159.0.4402.55 e Firefox Playwright 153.0. Português claro métrico e inglês escuro imperial, 360 e 1 440 px no planeador. Fluxo XOS em inglês nos três, também em português no Chrome. Chrome repetiu o fluxo no canal de produção. WebKit 26.5 para Windows apresentou parâmetros, edições e exportação, mas falhou na reabertura local. Sem retenção, um ensaio adicional em WebKit passou a reimportação isolada com os 12 indicadores iguais. A interceção de pedidos de teste foi adaptada para permitir leituras locais de Blob. O ensaio não equivale a Safari.</p>
+<p><strong>Qualidade da suite.</strong> A passagem do teste XOS anterior só exigia um cabeçalho. Agora verificam-se valores, limites e os resultados após o transporte. O simulador Drive usa os bytes enviados. O teste de persistência original concentra-se em lembretes e formatação. A simulação de falhas de IndexedDB complementou-o. Os testes do navegador permanecem fora do comando principal. O percurso Chrome adicional foi executado a partir de uma cópia temporária do script de interface, atualizando a versão esperada e omitindo a comparação de design antiga e a repetição visual de larguras. Passaram desktop e largura móvel, falhas do worker, carregamento, movimento reduzido, navegação avançada, edições e atualização com cache. Não executei o script original completo sem adaptações nem a paridade que exige um histórico externo.</p>
+</section><section id="cap-12"><h2><span>12</span>Publicação e reversão</h2><h3>Promoção futura sujeita a autorização</h3>
+<ol>
+<li>Manter a produção em 2.8 e isolar o staging com autorização própria. O workflow atual publica automaticamente ao receber um push em main e também permite execução manual. Não fazer merge ou push enquanto houver bloqueios.</li>
+<li>Corrigir apenas os problemas aprovados. Aplicar a numeração definitiva, changelog e notas antes da última validação. As notas atuais e a aplicação dizem RC2. Identificar os dois commits locais e todas as diferenças em relação à 2.8. Nenhum ficheiro das cópias com alterações pendentes entra automaticamente.</li>
+<li>Proteger a branch e o ambiente Pages, restringir a origem e o SHA de execução, conservar o identificador da execução e o manifesto do artefacto aprovado. Se mudar o SHA, a configuração, o lockfile ou o conteúdo, interromper a promoção e rever o delta. A compilação local usou Node 24 e os workflows usam Node 22. Repetir no ambiente de entrega e aprovar os bytes efetivos.</li>
+<li>Num ambiente isolado, restaurar a 2.8, criar alterações 3.0, exportar, recuperar e simular rollback. Exigir revisão da conta Drive, consentimentos, prova de retenção e checklist crítica. O material de design experimental fica exclusivamente no staging.</li>
+<li>Só com autorização explícita promover o artefacto revisto. Verificar endereço, versão, recursos, ausência da faixa beta, configuração OAuth, importação sintética, persistência optativa e exportação. Parar perante discrepâncias. Nenhum destes passos de publicação foi executado.</li>
+</ol>
+<h3>Recuperação sem destruir edições</h3>
+<ol>
+<li>Arquivar o artefacto 2.8 identificado acima e o futuro artefacto 3.0. Antes de qualquer atualização, conservar um ficheiro independente do estado anterior. Depois de haver edições 3.0, guardar separadamente o estado mais recente e confirmar o restauro numa origem isolada.</li>
+<li>Perante risco de perda, suspender novas escritas e sincronização. Se não existir modo seguro para tal, preferir uma página temporária sem acesso ao histórico. Não apagar a base, não escolher «Esquecer», não regravar o único backup com a 2.8.</li>
+<li>Repor o artefacto antigo apenas quando nenhuma gravação nova estiver em risco ou quando existir uma versão de recuperação testada que preserve os campos. Restaurar o serviço por artefacto imutável ou reversão revista, sem reescrever o histórico Git.</li>
+<li>Comparar hashes dos originais e inventário semântico das cópias recuperadas, incluindo viagens, GPS, grupos, notas, tarifas, gráficos, perfil, configurações, custos e XOS. Manter ambos os ficheiros até confirmação. Se faltar algum campo, preservar a cópia 3.0 e recuperar numa versão compatível. Reativar sincronização só depois de confirmar a conta e a direção correta.</li>
+</ol>
+</section><section id="cap-13"><h2><span>13</span>Verificações manuais por concluir</h2><p>Executar com dados sintéticos e contas exclusivamente de teste. Registar versão, dispositivo, resultado e captura de qualquer falha. Os controlos abaixo estão por concluir.</p>
+<ul>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Drive real</strong> · Conferir projeto, origens e consentimento para drive.file. Recusar, voltar a ligar, confirmar a conta, gravar e descarregar um v8 com XOS. Comparar bytes e indicadores.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Duas contas</strong> · Ativar separadamente sincronização, RAW e GPS em A. Reabrir e ligar B. Confirmar que não há qualquer envio antes de nova autorização. Revogar e expirar a sessão. Testar falha de rede, quota e retoma com duas janelas.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Recuperação Drive</strong> · Usar um destino descartável, verificar duplicação, ficheiro atual, conteúdo do lixo e política de retenção. Repor o histórico e reconstruir com e sem GPX, incluindo falha de cobertura RAW.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Safari macOS</strong> · Comparar o hash guardado antes e depois do fecho completo. Importar v8, editar XOS, reabrir, exportar e repetir sem retenção. Cobrir navegação privada e armazenamento limitado.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>iPhone e iPad</strong> · Testar o seletor Ficheiros, rotação e ecrã dividido, edição de datas, teclado, curvas, suspensão, regresso, download e restauro. Confirmar que não há perda ao trocar de aplicação.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Android físico</strong> · Abrir ZIP e v8 com memória limitada, alternar modos, usar o mapa com rede indisponível e recuperar após interrupção ou encerramento.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Leitores de ecrã</strong> · NVDA, VoiceOver e TalkBack. Verificar navegação por títulos, foco, campos de unidade e confiança, motivo de indisponibilidade, datas repetidas, atualização da tabela e mensagem de erro de ZIP.</li>
+<li class="pending"><span aria-hidden="true">□</span> <strong>Ampliação real a 200%</strong> · Confirmar foco visível, ausência de recortes, consulta e cópia dos parâmetros, controlos de edição e possibilidade de percorrer as tabelas em ambos os temas.</li>
+</ul>
+<p>Uma revisão adicional com raciocínio Ultra só se justifica se a resolução das fronteiras mensais e a preservação dos identificadores de viagens exigirem uma nova estratégia de agregação. A dificuldade é reunir blocos sem duplicar amostras, invalidar notas ou quebrar o rollback. Não é condição autónoma de lançamento.</p>
+</section><footer><span>Versão local auditada · 86affc4</span><a href="#parecer">Voltar ao início ↑</a></footer></main></div>
+<dialog aria-labelledby="caption"><div><strong id="caption"></strong><button class="close" type="button">Fechar</button></div><img alt=""></dialog>
+<script type="application/json" id="photos">{"evidence/route-before-pt-PT-1440.png":"evidence/route-before-pt-PT-1440.png","evidence/route-after-pt-PT-1440.png":"evidence/route-after-pt-PT-1440.png","evidence/route-medium.png":"evidence/route-medium.png","evidence/route-high.png":"evidence/route-high.png","evidence/route-before-pt-PT-360.png":"evidence/route-before-pt-PT-360.png","evidence/route-after-pt-PT-360.png":"evidence/route-after-pt-PT-360.png","evidence/route-before-en-360.png":"evidence/route-before-en-360.png","evidence/route-after-en-360.png":"evidence/route-after-en-360.png","evidence/route-before-en-1440.png":"evidence/route-before-en-1440.png","evidence/route-after-en-1440.png":"evidence/route-after-en-1440.png","evidence/rc2-xos.png":"evidence/rc2-xos.png","evidence/xos-add.png":"evidence/xos-add.png","evidence/xos-edit.png":"evidence/xos-edit.png","evidence/xos-neighbours.png":"evidence/xos-neighbours.png","evidence/xos-restore.png":"evidence/xos-restore.png","evidence/error-new.png":"evidence/error-new.png","evidence/error-rc2.png":"evidence/error-rc2.png"}</script>
+<script>
+const all=s=>Array.from(document.querySelectorAll(s)),get=s=>document.querySelector(s),photos=JSON.parse(get('#photos').textContent);
+const src=k=>photos[k];
+all('[data-asset]').forEach(i=>i.src=src(i.dataset.asset));
+const d=get('dialog');all('[data-src]').forEach(b=>b.onclick=()=>{get('#caption').textContent=b.innerText.replace('↗','');get('dialog img').src=src(b.dataset.src);get('dialog img').alt=get('#caption').textContent;d.showModal()});
+get('.close').onclick=()=>d.close();
+const filter=g=>{all('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===g)));all('.issue').forEach(el=>{el.hidden=g!=='Todos'&&el.dataset.grade!==g});get('#expand').textContent='Abrir todos'};
+all('[data-filter]').forEach(b=>b.onclick=()=>filter(b.dataset.filter));all('[data-jump]').forEach(b=>b.onclick=()=>filter(b.dataset.jump));
+get('#expand').onclick=()=>{const show=get('#expand').textContent==='Abrir todos';all('.issue:not([hidden])').forEach(el=>el.open=show);get('#expand').textContent=show?'Fechar todos':'Abrir todos'};
+window.addEventListener('beforeprint',()=>{filter('Todos');all('.issue').forEach(e=>e.open=true)});
+const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){all('nav a').forEach(a=>a.removeAttribute('aria-current'));get('nav a[href="#'+e.target.id+'"]').setAttribute('aria-current','location')}},{rootMargin:'-10% 0px -70%'});all('section').forEach(s=>observer.observe(s));
+</script></body></html>

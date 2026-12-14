@@ -1,0 +1,385 @@
+{
+  "commit": "86affc45ef48990bf76512f394ab2e96f15c997c",
+  "date": "2026-12-14",
+  "synthetic": true,
+  "drive_mode": "mock only",
+  "full-session": "Chrome 159.0.8154.58\nAuto-sync through UI after add and edit, same ID and corrected date\nIncremental ZIP, 3 imports, Trends and My XPENG agree [\n  'Days with recorded activity12',\n  'Distance5.5 km5.8 km',\n  'Average consumption18.2 kWh/100 km15.3 kWh/100 km'\n]\nFull Chrome process restart restored 12 identical rows\nFresh profile restored actual simulated Drive bytes. 3 uploads, 1 download, no re-upload.",
+  "windows": "7 Antes · 2026-12-04–2026-12-10 / Depois · 2026-12-12–2026-12-18 [ '3,4 mi', '2 mi' ]\n14 Antes · 2026-11-27–2026-12-10 / Depois · 2026-12-12–2026-12-25 [ '3,4 mi', '2 mi' ]\n30 Antes · 2026-11-11–2026-12-10 / Depois · 2026-12-12–2027-01-10 [ '3,4 mi', '2 mi' ]\npt-PT dark imperial, excluded recorded day, invalid empty date and cancel OK [ 360, 345 ]",
+  "isolation": "prod {\n  n: 2,\n  x: undefined,\n  g: 2,\n  model: 'G6',\n  hash: '185.246.201.35.103.87'\n}\nRC2 auto [ 'sample-1.zip', 'sample-0.zip' ]\nseparate port [ [], 0, [], 0 ]\nRC2 add read by prod { n: 3, x: 0, g: 2, model: 'G6', hash: '111.52.194.82.249.92' }\nprod add overwrites { n: 3, x: undefined, g: 2, model: 'G6', hash: '24.224.68.165.194.15' }\nlocal upgrade [ 'day14.zip', 'sample-1.zip', 'sample-0.zip' ]\nlocal forget clears prod\nnetwork [ 'GET 127.0.0.1:4141', 'GET 127.0.0.1:4142' ] []",
+  "math": "DIFF 20h outside midnight tariff 3 expected 1\nDIFF missing current energy 0 expected null\nDIFF missing battery energy 0 expected null\nmissing current [ [ 15, 0, 0 ], [ 20, 0, 0 ] ] [ [ 0, 0 ], [ 0, 0 ] ]\nmixed G6 4 [ '2026-03-29', '2026-04-07' ]\nmixed XOS G6 [ { id: 'edit', date: '2026-12-01', version: 'manual' } ] 35\nrollback 0 0 0  1 2\nmetadata integrity alterd\n{ pass: 63, fail: 3 }",
+  "drive": "Google Drive backup client passed (99 API requests mocked).\nHTTP 403 driveQuota authorised? true\nHTTP 401 driveAuthorisation authorised? true\nHTTP 429 driveRateLimit authorised? true\nexpiry, local disconnect OK; settings retained true\nafter change backup-1 true true true\npre-existing recovery left 0\npartial range [ 'bytes 0-40806/40807', 'bytes 100-40806/40807' ]\npermanent outage rejected\ntwo clients [ 'backup-1', 'backup-1' ] 1",
+  "account": "before connection []\nafter explicit connection, no save action [\n  [ 'connect', 'https://www.googleapis.com/auth/drive.file' ],\n  [ 'session', 'demo.zip' ],\n  [ 'bytes', '/demo.zip', 65374 ],\n  [ 'session', 'xpeng-analytics-history.xpeng' ],\n  [ 'bytes', '/xpeng-analytics-history.xpeng', 20161 ]\n]",
+  "calendar": "Europe/Lisbon [ [ '2026-05-01', 4 ], [ '2026-05-01', 3 ] ] [ [ '2026-05-01', 4 ] ] 7 4\nsplit events [ [ '2026-04', '3' ], [ '2026-05', '4' ] ]\ncross-midnight [ [ '2026-05-01', 1.5, 1.5 ], [ '2026-05-01', 1.5, 1.48 ] ]\n3min 3 0.1 expected .05\nUTC [ [ '2026-05-01', 4 ], [ '2026-04-30', 3 ] ] [ [ '2026-04-30', 3 ], [ '2026-05-01', 4 ] ] 7 7\nsplit events [ [ '2026-04', '3' ], [ '2026-05', '4' ] ]\ncross-midnight [ [ '2026-05-01', 1.5, 1.5 ], [ '2026-04-30', 1.5, 1.48 ] ]\n3min 3 0.1 expected .05\n20 20.99999999999999",
+  "storage": "new ZIP [\n  [\n    'This file is not a valid ZIP archive.',\n    'rgb(24, 51, 48)',\n    [ 'rgb(255, 255, 255)', 'rgb(243, 247, 245)' ],\n    '14px'\n  ],\n  [\n    'This file is not a valid ZIP archive.',\n    'rgb(255, 192, 187)',\n    [\n      'rgba(255, 133, 125, 0.09)',\n      'rgb(255, 255, 255)',\n      'rgb(243, 247, 245)'\n    ],\n    '13px'\n  ]\n]\nchrome new stored [ 40750, 40750 ]\nquota intact Could not save the local history: QuotaExceededError: synthetic\nabort intact Could not save the local history: AbortError: The transaction was aborted, so the request cannot be \nchrome new reopen 1 errors [\n  'Could not save the local history: QuotaExceededError: synthetic',\n  'Could not save the local history: AbortError: The transaction was aborted, so the request cannot be '\n]\nforced close intact\nrc2 ZIP [\n  [\n    'This file is not a valid ZIP archive.',\n    'rgb(25, 52, 49)',\n    [\n      'rgb(255, 255, 255)',\n      'rgba(237, 243, 241, 0.765)',\n      'rgb(243, 247, 245)'\n    ],\n    '14px'\n  ],\n  [\n    'This file is not a valid ZIP archive.',\n    'rgb(255, 192, 187)',\n    [\n      'rgba(255, 133, 125, 0.09)',\n      'rgb(255, 255, 255)',\n      'rgba(237, 243, 241, 0.765)',\n      'rgb(243, 247, 245)'\n    ],\n    '13px'\n  ]\n]\nchrome rc2 stored [ 40750, 40750 ]\nquota intact Could not save the local history: QuotaExceededError: synthetic\nabort intact Could not save the local history: AbortError: The transaction was aborted, so the request cannot be \nchrome rc2 reopen 1 errors [\n  'Could not save the local history: QuotaExceededError: synthetic',\n  'Could not save the local history: AbortError: The transaction was aborted, so the request cannot be '\n]\nforced close intact\nwebkit new stored [ 40889, 40889 ]\nwebkit new reopen 0 errors [\n  'Error: history_integrity',\n  'XPENG Analytics processor error: Bn@http://127.0.0.1:4174/assets/worker-B1MNQNP9.js:10:7029'\n]\nwebkit rc2 stored [ 40889, 40889 ]\nwebkit rc2 reopen 0 errors [\n  'Error: history_integrity',\n  'XPENG Analytics processor error: Bn@http://127.0.0.1:4174/assets/worker-B1MNQNP9.js:10:7029'\n]",
+  "ui": "Published 2.8.0 → RC → 2.8.0 passed with cached assets, untouched restore, reminder and a deduplicated incremental import.\nSession loading, stale-chart removal, fixed layout, worker failures and reduced motion passed.\nchrome desktop and mobile-width dashboard checks passed.",
+  "legacy": "Legacy synthetic-legacy-v1.json.gz [ 'synthetic-legacy-source.zip' ]\nLegacy synthetic-legacy-v2.xpeng [ 'synthetic-legacy-source.zip' ]\nChromium: invalid and unsupported files preserve the working session, incremental ZIP remains operational, genuine synthetic v1 and v2 restore, and no external network requests.",
+  "compat": "Genuine historic producer format v3 opened, detailed and round-tripped.\nGenuine historic producer format v4 opened, detailed and round-tripped.\nGenuine historic producer format v5 opened, detailed and round-tripped.\nFormat v6 restored from the actual original v7 producer's months.\nGenuine historic producer format v7 opened, detailed and round-tripped.\nGenuine historic producer format v8 opened, detailed and round-tripped.",
+  "route": "3 medium [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\n3 low [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\n3 medium [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nkept g6-2025-long\nkept g9-2025-long\nmanual fields 2\nkept custom\nexternal blocked 26 [ 'tile.openstreetmap.org' ]\n7 high [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\n7 low [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\n7 high [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nkept g6-2025-long\nkept g9-2025-long\nmanual fields 2\nkept custom\nexternal blocked 26 [ 'tile.openstreetmap.org' ]",
+  "navigate": "route 30 [ '', '', '' ]\n30 {\"start\":534,\"restore\":903,\"7days\":100,\"Replay\":151,\"replayControls\":341,\"My charts\":126,\"Driving\":211,\"route\":189,\"Battery\":166,\"range\":84,\"My XPENG\":133,\"xos\":94,\"simple\":400,\"advanced\":66} { 'GET 127.0.0.1': 28 } []\nroute 730 [ '', '', '' ]\n730 {\"start\":336,\"restore\":1682,\"7days\":117,\"Replay\":150,\"replayControls\":333,\"My charts\":135,\"Driving\":249,\"route\":302,\"Battery\":165,\"range\":117,\"My XPENG\":134,\"xos\":94,\"simple\":400,\"advanced\":83} { 'GET 127.0.0.1': 28 } []\nroute 0 [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\n0 {\"start\":340,\"restore\":865,\"7days\":83,\"Replay\":150,\"replayControls\":334,\"My charts\":1499,\"Driving\":133,\"route\":167,\"Battery\":117,\"range\":67,\"My XPENG\":100,\"xos\":90,\"simple\":400,\"advanced\":66} { 'GET 127.0.0.1': 26 } []",
+  "privacy": "git Counter({'text': 1165, 'images': 71}) matches [('private object storage', 1, ['scripts/audit_public_tree.py']), ('private hosting code', 12, ['.github/workflows/pages.yml', 'CHANGELOG.md', 'PRIVACY.md', 'README.md'])]\ncommits 126 distinct author addresses 2\ndist 61 unexpected suffixes []\nmanifest ea03a849a3aa87a92db850a6dbbbdf9c695922fb27b0a9cd68e4527cd759ea79",
+  "prod-check": "chromium 159.0.8154.58 local\npt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nen [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nA 2026-12-11 96 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nA 2026-12-09 92 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nB 2026-12-09 94 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nNew 2026-12-11 108 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nOld 2026-12-09 102 ms [\n  [ 'Average consumption', '—', '18.2 kWh/100 km' ]\nXOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed.",
+  "chrome": "chromium 159.0.8154.58 local\npt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nen [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nA 2026-12-11 76 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nA 2026-12-09 91 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nB 2026-12-09 73 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nNew 2026-12-11 65 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nOld 2026-12-09 83 ms [\n  [ 'Average consumption', '—', '18.2 kWh/100 km' ]\nXOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed.",
+  "edge": "chromium 159.0.4402.55 local\npt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nen [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nA 2026-12-11 78 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nA 2026-12-09 88 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nB 2026-12-09 80 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nNew 2026-12-11 78 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nOld 2026-12-09 68 ms [\n  [ 'Average consumption', '—', '18.2 kWh/100 km' ]\nXOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed.",
+  "firefox": "firefox 153.0 local\npt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nen [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]\nA 2026-12-11 140 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nA 2026-12-09 128 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nB 2026-12-09 122 ms [\n  [ 'Average consumption', '—', '16.9 kWh/100 km' ]\nNew 2026-12-11 115 ms [\n  [ 'Average consumption', '18.2 kWh/100 km', '14.8 kWh/100 km' ]\nOld 2026-12-09 111 ms [\n  [ 'Average consumption', '—', '18.2 kWh/100 km' ]\nXOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed.",
+  "python": "test_import_is_idempotent_and_does_not_store_the_vin (test_pipeline.PipelineTest.test_import_is_idempotent_and_does_not_store_the_vin) ... ok\ntest_overlaps_update_without_duplicates_and_rebuild_cleanly (test_pipeline.PipelineTest.test_overlaps_update_without_duplicates_and_rebuild_cleanly) ... ok\ntest_portable_history_restores_deduplication_state (test_pipeline.PipelineTest.test_portable_history_restores_deduplication_state) ... ok\ntest_schema_contains_only_xpeng_sources (test_pipeline.PipelineTest.test_schema_contains_only_xpeng_sources) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.605s\n\nOK",
+  "simple": "$ node scripts/test-simple-mode.mjs\nSimple Mode preferences, navigation, shared calculations, translations and incomplete data passed.",
+  "test": "Browser processor prepared in web\\public\\processor\nTranslation parity passed (pt-PT, en; 1798 keys).\nRC2 directions, meanings, rounding, reciprocal units, empty periods and localised observations passed.\nownership metadata and CSV: ok\nVehicle readings choose the latest valid source timestamp per field.\nUsable capacity uses verified reference data and preserves estimates above 100%.\nbattery report PDF: ok\nreport PDF options: ok\nPublic privacy/about pages and application links passed.\nLocal file selection passed.\nPersistent history helpers passed.\nSession archive cache passed.\nRaw original retention registry passed.\nGoogle Drive backup client passed (99 API requests mocked).\nDrive history refresh coverage tests passed.\nFirst-use tutorial state passed.\nCustom chart validation and calculations passed.\nManual journey grouping passed.\nTelemetry coverage range passed.\nBattery health confidence passed.\nPersonal anomaly detection passed.\nAutomatic monthly summary passed.\nSeasonal comparison passed.\nGlobal search passed.\nPrivacy-safe insight cards passed.\nDismissible observations passed.\nLifetime highlights passed.\n{\"androidPoints\":181,\"iphonePoints\":46,\"selected\":\"android.gpx\",\"historyBytes\":14971}\nJourney chart-to-map synchronisation passed.\n{\"timelinePoints\":4,\"replayDurationMs\":30000,\"activeDates\":2,\"vehicleAssetBytes\":1239543}\nDriving personality estimates passed.\nDriving distribution bands passed.\nConsolidated CSV export passed.\nRouting confidence, constraints and availability passed.\nXOS dates, intervals, GPS, incremental ZIP, previous file, RAW rebuild and v8 round-trip passed.\nPhase 18 analytics tests passed.\nPhase 20 route, tyre and battery intelligence passed.\n{\"rows\":1083,\"trips\":1,\"charges\":1,\"distanceKm\":2.5,\"netEnergyKwh\":0.4,\"wallEnergyKwh\":0.24,\"historyBytes\":20502}\nBrowser runtime passed: {\"firstSkipped\": false, \"secondSkipped\": true, \"validation\": true, \"trips\": 1, \"imports\": 1, \"dashboardFormat\": \"xpeng-analytics-dashboard/v1\", \"dashboardTrips\": 1, \"dashboardCharges\": 1, \"historyFormat\": \"xpeng-analytics-history\", \"historyVersion\": 2, \"duplicateAfterRestore\": true, \"restoredValidation\": true, \"restoredTrips\": 1}",
+  "webkit-session": "XOS add/edit/delete, adjacent periods, session only, isolated v8 import and 12 metrics passed.",
+  "webkit-local": "WebKit 26.5 Windows, ephemeral storage reports UnknownError for Blob. See storage for persistent results.",
+  "contracts": {
+    "NAV-01": {
+      "name": "Navegação primária e responsiva",
+      "evidence": "UI painel e navegação móvel"
+    },
+    "NAV-02": {
+      "name": "Estado de modo, período e registo",
+      "evidence": "UI modo e período · Simple"
+    },
+    "NAV-03": {
+      "name": "Definições e guia",
+      "evidence": "UI preferências · teste de onboarding"
+    },
+    "NAV-04": {
+      "name": "Pesquisa e atalhos",
+      "evidence": "teste pesquisa · atalho na validação anterior"
+    },
+    "NAV-05": {
+      "name": "Cobertura, estado de armazenamento e versão",
+      "evidence": "UI Dados · cobertura · P0-01"
+    },
+    "OVR-01": {
+      "name": "Indicadores e tendência do período",
+      "evidence": "UI períodos · indicators · P1-02"
+    },
+    "OVR-02": {
+      "name": "Pulso, observações e eventos",
+      "evidence": "UI painel · monthly-summary"
+    },
+    "OVR-03": {
+      "name": "Balanço e métricas secundárias",
+      "evidence": "UI painel · P1-03"
+    },
+    "OVR-04": {
+      "name": "Observações, confiança e cartões",
+      "evidence": "battery-health · insight-card"
+    },
+    "OVR-05": {
+      "name": "Resumo mensal e comparação sazonal",
+      "evidence": "monthly-summary · seasonal-comparison"
+    },
+    "OVR-06": {
+      "name": "Comparação temporal independente",
+      "evidence": "UI Compare · phase18 · P1-05"
+    },
+    "OVR-07": {
+      "name": "Destaques e cartão local",
+      "evidence": "UI Highlights · download · lifetime-highlights"
+    },
+    "DRV-01": {
+      "name": "Lista, filtros e detalhe",
+      "evidence": "UI lista/detalhe · P1-02"
+    },
+    "DRV-02": {
+      "name": "Classificação, notas e sugestões",
+      "evidence": "UI notas · ownership-metadata"
+    },
+    "DRV-03": {
+      "name": "Grupos, segmentos e paragens",
+      "evidence": "journey-groups · UI editor"
+    },
+    "DRV-04": {
+      "name": "Mapa, métricas e elevação",
+      "evidence": "UI mosaicos bloqueados · GPX · route-sync"
+    },
+    "DRV-05": {
+      "name": "Telemetria da viagem",
+      "evidence": "UI telemetria · native-engine"
+    },
+    "DRV-06": {
+      "name": "CSV de viagens filtradas",
+      "evidence": "ownership-metadata e CSV · matriz anterior para percurso completo"
+    },
+    "DRV-07": {
+      "name": "Dinâmica e perfil estimado",
+      "evidence": "driving-personality · distribuição"
+    },
+    "DRV-08": {
+      "name": "Atividade e distribuições temporais",
+      "evidence": "UI Activity · distribution-bands"
+    },
+    "DRV-09": {
+      "name": "Curva pessoal de consumo e parâmetros",
+      "evidence": "UI 3 níveis e indisponível · test-routing-profile"
+    },
+    "DRV-10": {
+      "name": "Benchmark de consumo",
+      "evidence": "phase18 · cálculo imperial"
+    },
+    "DRV-11": {
+      "name": "Calendário, replay e telemetria visual",
+      "evidence": "UI abertura · replay · sem duração prolongada"
+    },
+    "CHG-01": {
+      "name": "Sessões e filtro AC/DC/categoria",
+      "evidence": "UI Charging · phase18"
+    },
+    "CHG-02": {
+      "name": "Totais, hábitos, tipos e eficiência",
+      "evidence": "phase18 · math · P1-03"
+    },
+    "CHG-03": {
+      "name": "Telemetria da sessão",
+      "evidence": "UI série e falha de worker"
+    },
+    "CHG-04": {
+      "name": "Classificar e estimar custo por carga",
+      "evidence": "UI custo · ownership-metadata · P1-04"
+    },
+    "CHG-05": {
+      "name": "CSV de cargas filtradas",
+      "evidence": "ownership-metadata e CSV · percurso anterior"
+    },
+    "CHG-06": {
+      "name": "Comparação de duas cargas",
+      "evidence": "phase18 · comparação"
+    },
+    "CHG-07": {
+      "name": "Curva pessoal AC/DC e exportações",
+      "evidence": "UI curva e filtros · phase18"
+    },
+    "CHG-08": {
+      "name": "Calculadora e janela baixa SOC",
+      "evidence": "UI cálculo manual e histórico · math"
+    },
+    "CHG-09": {
+      "name": "CSV/JSON de simulação e APIs",
+      "evidence": "UI JSON e CSV · phase18"
+    },
+    "CHG-10": {
+      "name": "Estratégias e velocidade de recuperação",
+      "evidence": "phase18 · math"
+    },
+    "BAT-01": {
+      "name": "Autonomia, capacidade, confiança e histórico",
+      "evidence": "UI capacidade · battery-health"
+    },
+    "BAT-02": {
+      "name": "Modelo/versão de veículo",
+      "evidence": "UI G6/G9/custom · battery-reference"
+    },
+    "BAT-03": {
+      "name": "Exposição observada e ciclos",
+      "evidence": "UI exposições · math"
+    },
+    "BAT-04": {
+      "name": "Temperatura, SOC, eficiência e capacidade técnica",
+      "evidence": "native-engine · math · P1-03"
+    },
+    "BAT-05": {
+      "name": "Investigação de perdas em estacionamento",
+      "evidence": "phase18 · parking"
+    },
+    "BAT-06": {
+      "name": "Simulador de autonomia",
+      "evidence": "UI simulador · math"
+    },
+    "BAT-07": {
+      "name": "Relatório PDF de bateria",
+      "evidence": "battery-report-pdf"
+    },
+    "OWN-01": {
+      "name": "Pressão e observações",
+      "evidence": "UI pneus · phase20"
+    },
+    "OWN-02": {
+      "name": "Tendências mensais e contexto de condução",
+      "evidence": "UI Trends · monthly-summary"
+    },
+    "OWN-03": {
+      "name": "Versões e impacto XOS",
+      "evidence": "UI edição, datas, reinício e Drive simulado · P1-01/02/06"
+    },
+    "OWN-04": {
+      "name": "Tarifas e categorias",
+      "evidence": "ownership-metadata · math · P1-04"
+    },
+    "OWN-05": {
+      "name": "Lembretes por data/odómetro",
+      "evidence": "UI criação, conclusão e reabertura"
+    },
+    "OWN-06": {
+      "name": "Configurações e custo de utilização",
+      "evidence": "UI configuração e custo · phase18 · P0-03"
+    },
+    "ANA-01": {
+      "name": "Estúdio de gráficos pessoais",
+      "evidence": "UI abertura · custom-charts"
+    },
+    "ANA-02": {
+      "name": "Relatório de utilização e CSV",
+      "evidence": "UI relatório · PDF · CSV"
+    },
+    "DAT-01": {
+      "name": "Entrada e importação incremental",
+      "evidence": "UI ZIP incremental · P1-01/07"
+    },
+    "DAT-02": {
+      "name": "GPX/CSV/ZIP GPS e retenção",
+      "evidence": "GPX · native-engine · GPS sintético"
+    },
+    "DAT-03": {
+      "name": "Exportação e restauro .xpeng",
+      "evidence": "UI v8 e legacy · P0-03"
+    },
+    "DAT-04": {
+      "name": "IndexedDB e lembrete de importação",
+      "evidence": "UI quota e reinício · P0-01 · P1-06"
+    },
+    "DAT-05": {
+      "name": "Drive, back up e restauro",
+      "evidence": "UI Drive simulado · P0-02"
+    },
+    "DAT-06": {
+      "name": "RAW e GPX originais em Drive",
+      "evidence": "Drive simulado · RAW rebuild"
+    },
+    "DAT-07": {
+      "name": "Qualidade, lacunas e cobertura",
+      "evidence": "UI Quality · data-coverage"
+    },
+    "DAT-08": {
+      "name": "Centro de proteção e exportação consolidada",
+      "evidence": "csv-export · phase18"
+    },
+    "SYS-01": {
+      "name": "Estado vazio, progresso e erro",
+      "evidence": "UI erro e recuperação · P2-01"
+    },
+    "SYS-02": {
+      "name": "Privacidade e comunicação externa",
+      "evidence": "privacy-page · observação de rede · P0-02"
+    }
+  },
+  "perf": [
+    {
+      "day": 30,
+      "n": 270210,
+      "zipMs": 2031.99,
+      "trips": 60,
+      "charges": 10,
+      "exportMs": 31.99,
+      "mib": 1.17,
+      "restoreMs": 43.9,
+      "openMs": 0.01,
+      "detailMs": 982.58,
+      "curveMs": 2.63,
+      "bands": 2,
+      "chargeCurveMs": 1.11,
+      "flatMs": 1.01,
+      "flat": 0,
+      "range1000": 1.96,
+      "xosMs": 0.42,
+      "maxRSSMiB": 168.76
+    },
+    {
+      "day": 182,
+      "n": 1635672,
+      "zipMs": 15951.31,
+      "trips": 364,
+      "charges": 60,
+      "exportMs": 256.05,
+      "mib": 7.07,
+      "restoreMs": 231.71,
+      "openMs": 0,
+      "detailMs": 822.17,
+      "curveMs": 3.86,
+      "bands": 2,
+      "chargeCurveMs": 0.43,
+      "flatMs": 2.37,
+      "flat": 0,
+      "range1000": 0.25,
+      "xosMs": 0.43,
+      "maxRSSMiB": 340.52
+    },
+    {
+      "day": 365,
+      "n": 3283953,
+      "zipMs": 32544.67,
+      "trips": 730,
+      "charges": 121,
+      "exportMs": 759.23,
+      "mib": 14.03,
+      "restoreMs": 817.74,
+      "openMs": 0,
+      "detailMs": 2529.67,
+      "curveMs": 33.6,
+      "bands": 2,
+      "chargeCurveMs": 1.18,
+      "flatMs": 4.98,
+      "flat": 0,
+      "range1000": 0.35,
+      "xosMs": 1.63,
+      "maxRSSMiB": 414.21
+    },
+    {
+      "day": 730,
+      "n": 6573309,
+      "zipMs": 68165.88,
+      "trips": 1460,
+      "charges": 243,
+      "exportMs": 1154.56,
+      "mib": 27.91,
+      "restoreMs": 713.88,
+      "openMs": 0,
+      "detailMs": 731.88,
+      "curveMs": 16,
+      "bands": 2,
+      "chargeCurveMs": 0.9,
+      "flatMs": 1.55,
+      "flat": 0,
+      "range1000": 0.13,
+      "xosMs": 1.15,
+      "maxRSSMiB": 530.76
+    },
+    {
+      "day": 1095,
+      "n": 9862665,
+      "zipMs": 100514.38,
+      "trips": 2190,
+      "charges": 365,
+      "exportMs": 2099.35,
+      "mib": 41.85,
+      "restoreMs": 1600.08,
+      "openMs": 0,
+      "detailMs": 996.17,
+      "curveMs": 6.59,
+      "bands": 2,
+      "chargeCurveMs": 1.27,
+      "flatMs": 2.36,
+      "flat": 0,
+      "range1000": 0.14,
+      "xosMs": 2.25,
+      "maxRSSMiB": 580.87
+    }
+  ],
+  "crc": {
+    "input": "ZIP_STORED",
+    "reference": "3.333 kWh",
+    "changed": "3.334 kWh",
+    "testzip": "driving_power_energy.csv",
+    "accepted": true
+  },
+  "pnpm_audit": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0
+    },
+    "dependencies": 52,
+    "devDependencies": 46,
+    "optionalDependencies": 33,
+    "totalDependencies": 98
+  }
+}
