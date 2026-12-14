@@ -122,7 +122,11 @@ export async function requestDurableStorage() {
 
 export async function readPersistentHistory() {
   if (!supportsPersistentHistory()) return null;
-  return transactionRequest("readonly", (store) => store.get(ACTIVE_HISTORY_KEY));
+  const record = await transactionRequest("readonly", (store) => store.get(ACTIVE_HISTORY_KEY));
+  if (!record) return record;
+  const blob = Array.isArray(record.parts) ? new Blob(record.parts) : record.blob;
+  if (!blob || (record.byteLength && blob.size !== record.byteLength)) throw new Error("history_integrity");
+  return { ...record, blob };
 }
 
 // Compare and mutate in one serialized transaction, including deletion.
@@ -155,10 +159,21 @@ async function commit(expected, next) {
 
 export async function savePersistentHistory(payload, metadata = {}, expected = null) {
   const blob = payload instanceof Blob ? payload : new Blob([payload], { type: "application/octet-stream" });
+  // WebKit can reopen a composite Blob with the wrong ranges and rejects
+  // Blob persistence in some transient contexts. Store plain buffers there.
+  const agent = navigator.userAgent;
+  const binary = /AppleWebKit/.test(agent) && !/(Chrome|Chromium|Edg)\//.test(agent);
+  const parts = [];
+  if (binary) {
+    const chunk = 4 * 1024 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunk) {
+      parts.push(await blob.slice(offset, offset + chunk).arrayBuffer());
+    }
+  }
   const record = {
     id: ACTIVE_HISTORY_KEY,
     revision: crypto.randomUUID(),
-    blob,
+    ...(binary ? { parts } : { blob }),
     byteLength: blob.size,
     savedAtUtc: new Date().toISOString(),
     lastImportAtUtc: metadata.lastImportAtUtc || null,
@@ -166,7 +181,7 @@ export async function savePersistentHistory(payload, metadata = {}, expected = n
     historyVersion: Number(metadata.historyVersion || 0),
   };
   await commit(expected, record);
-  return record;
+  return { ...record, parts: undefined, blob };
 }
 
 export async function deletePersistentHistory(expected) {

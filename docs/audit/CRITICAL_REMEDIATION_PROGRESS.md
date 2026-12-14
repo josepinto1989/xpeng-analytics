@@ -19,3 +19,7 @@ Base 5fff878 (código 86affc4, RC2 5a17993 intacta). Branch codex/critical-remed
 ## P1-01 e P1-07 · admissão dos ZIP
 - P0-03 em 4620d17. O motor valida CRC-32 por entrada lida, armazenada ou deflate, e o modelo em cada linha, família, incremento e reconstrução. Worker pede confirmação de veículo antes de juntar ZIP novo ao histórico. Sem VIN. Mesmo modelo depende da confirmação do utilizador. Os dados misturados no passado exigem reconstrução separada.
 - test-archive-guards passou (G6/G9, recusa, aceitação, correção, corrupção sem mudança de tamanho e retenção). Fixtures geradas com CRC independente, GPX, CSV, motor, XOS e traduções passaram. Próximo • corrigir resumos temporais e energéticos em native-engine.js.
+
+## P1-04 e P1-06 · meia-noite e WebKit
+- P1-01/07 em 081fc85. Em WebKit Windows, a RC2 e a build auditada devolveram um Blob de 48 929 bytes após guardar 40 890. Mudou o hash total, manteve-se o de bytes 12–299. A nova gravação usa blocos ArrayBuffer em WebKit com leitura retrocompatível. O perfil persistente devolveu 40 890 bytes, com ambos os hashes iguais, e abriu a aplicação. Sem conclusão sobre Safari. Teste permanente check-rc3-webkit.
+- ownership-metadata e test-ownership-metadata preservam 0 no início e no fim. Passaram custos e limites horários. A primeira build de produção e check-rc3-drive passaram com 12 métricas, três envios e uma transferência simulados. Próximo • reconciliação de meses e cobertura.

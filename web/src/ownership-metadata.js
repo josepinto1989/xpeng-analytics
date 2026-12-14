@@ -1,3 +1,9 @@
+function hourOr(value, fallback) {
+  const hour = Number(value);
+  return ["string", "number"].includes(typeof value) && String(value).trim() &&
+    Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : fallback;
+}
+
 const text = (value, max = 80) => String(value ?? "").trim().slice(0, max);
 const rows = (value) => Array.isArray(value) ? value : [];
 const allowedJourneyKinds = new Set(["personal", "business", "commute", "custom"]);
@@ -48,7 +54,7 @@ export function validateOwnershipMetadata(value) {
     const id = text(item?.id, 80), pricePerKwh = Number(item?.pricePerKwh);
     if (!id || !Number.isFinite(pricePerKwh) || pricePerKwh < 0 || pricePerKwh > 100) return null;
     const model = item?.model === "time" ? "time" : "flat", offPeakPricePerKwh = Number(item?.offPeakPricePerKwh);
-    const peakStartHour = Math.max(0, Math.min(23, Math.round(Number(item?.peakStartHour) || 17))), peakEndHour = Math.max(0, Math.min(23, Math.round(Number(item?.peakEndHour) || 22)));
+    const peakStartHour = hourOr(item.peakStartHour, 17), peakEndHour = hourOr(item.peakEndHour, 22);
     return { id, name: text(item?.name) || "Tariff", pricePerKwh, currency: allowedCurrencies.has(item?.currency) ? item.currency : "EUR", model, offPeakPricePerKwh: model === "time" && Number.isFinite(offPeakPricePerKwh) && offPeakPricePerKwh >= 0 && offPeakPricePerKwh <= 100 ? offPeakPricePerKwh : pricePerKwh, peakStartHour, peakEndHour, category: allowedTariffCategories.has(item?.category) ? item.category : "all" };
   }, 12);
   const activeTariffId = tariffs.some((item) => item.id === input.activeTariffId) ? input.activeTariffId : tariffs[0]?.id || "";

@@ -33,3 +33,13 @@ assert.match(chargingCsv,/soc_gain_pct/);assert.match(chargingCsv,/home/);assert
 const safeCsv=buildJourneysCsv([{journeyId:"=HYPERLINK(\"bad\")",date:"2026-10-01"}],ownership);
 assert.match(safeCsv,/"'=HYPERLINK/);
 console.log("ownership metadata and CSV: ok");
+
+const { chargeEstimatedCost: price, validateOwnershipMetadata: normalize } = await import("../src/ownership-metadata.js");
+for (const [start, end, hours] of [[0, 6, [0,5]], [18,0,[18,23]]]) {
+  const tariff = { id: "midnight", model: "time", peakStartHour: start, peakEndHour: end, pricePerKwh: 0.3, offPeakPricePerKwh: 0.1 };
+  const saved = normalize(JSON.parse(JSON.stringify(normalize({ tariffs: [tariff] })))).tariffs[0];
+  for (const hour of [start, end, ...hours, 12, 20]) {
+    const expected = hours.includes(hour) || hour === start || (start === 18 && hour === 20) ? 3 : 1;
+    if (price({ wallEnergyKwh: 10, startedAtUtc: new Date(2026, 5, 1, hour).toISOString() }, saved) !== expected) throw Error("Midnight tariff");
+  }
+}

@@ -31,8 +31,8 @@ action(pt ? "Procurar cópias locais" : "Find local copies", event => {
       const read = tx.objectStore("history").get(id);
       read.onsuccess = () => {
         const record = read.result;
-        if (!record?.blob) return;
-        const blob = new Blob([record.blob], { type: "application/octet-stream" });
+        if (!record?.blob && !record?.parts) return;
+        const blob = new Blob(record.parts || [record.blob], { type: "application/octet-stream" });
         found = true;
         const name = pt ? (id === "active" ? "Atual" : "Anterior") : id;
         action(name + " · " + record.savedAtUtc + " · " + blob.size + " B", () => {
