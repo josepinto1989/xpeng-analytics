@@ -22,6 +22,21 @@ Beta 23 addresses owner feedback on chart coverage, vehicle settings, battery
 reference, charging and dashboard dialogs. The design lab contains separate
 energy flow and monthly story experiments awaiting feedback.
 
+## 3.1 backlog
+
+The [visual audit backlog](design/BACKLOG_3.1.md) keeps the eleven P2 items
+and one optional P3 item separate from the four P1 corrections in 3.0 RC2.
+Each item retains its original evidence, proposed change, expected benefit,
+effort and regression risk.
+
+Keep the following ideas for future review under the 3.1 roadmap. They stay
+outside the 3.0 feature freeze and have no scheduled release date.
+
+- Your Year in Motion and Story of the Day.
+- Monthly and annual stories.
+- Optional energy flow visualisations.
+- Further mobile usability and accessibility improvements.
+
 ## A. Simple and Advanced
 
 Beta 10 incorporated feedback on compact charts, parked battery use,
