@@ -1485,7 +1485,7 @@ function ReminderManager({ ownership, currentOdometer, onSave, locale, t }) {
   return <div className="reminder-manager"><div className="ownership-editor-heading"><span><strong>{t("reminders")}</strong><small>{t("remindersHelp")}</small></span><small>{t("currentOdometer")}: {currentOdometer==null?"—":`${num(currentOdometer,locale,0)} km`}</small></div><div className="reminder-form"><select value={type} onChange={(event)=>setType(event.currentTarget.value)}>{REMINDER_TYPES.map((item)=><option key={item} value={item}>{t(`reminderType_${item}`)}</option>)}</select><input value={title} maxLength={120} placeholder={t("reminderTitle")} onChange={(event)=>setTitle(event.currentTarget.value)}/><input type="date" value={dueDate} aria-label={t("reminderDate")} onChange={(event)=>setDueDate(event.currentTarget.value)}/><input inputMode="numeric" value={dueOdometer} placeholder={t("reminderOdometer")} onChange={(event)=>setDueOdometer(event.currentTarget.value)}/><input value={note} maxLength={300} placeholder={t("reminderNote")} onChange={(event)=>setNote(event.currentTarget.value)}/><button type="button" className="secondary-button" onClick={add}>{t("addReminder")}</button></div><div className="reminder-list">{value.reminders.length?value.reminders.slice().sort((a,b)=>a.completed-b.completed||String(a.dueDate).localeCompare(String(b.dueDate))).map((item)=>{const state=reminderState(item,{odometerKm:currentOdometer});return <article key={item.id} className={`reminder-${state}`}><span><i>{t(`reminderType_${item.type}`)}</i><strong>{item.title}</strong><small>{[item.dueDate?dateText(`${item.dueDate}T12:00:00Z`,locale):"",item.dueOdometerKm!=null?`${num(item.dueOdometerKm,locale,0)} km`:"",item.note].filter(Boolean).join(" · ")}</small></span><b>{t(`reminderState_${state}`)}</b><button type="button" onClick={()=>toggle(item)}>{t(item.completed?"reopen":"markComplete")}</button><button type="button" className="danger-link" onClick={()=>onSave?.(removeReminder(value,item.id))}>{t("remove")}</button></article>}):<p className="ownership-empty">{t("noReminders")}</p>}</div></div>;
 }
 
-function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwnership, panel, onPanelChange }) {
+function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwnership, xosDisabled, panel, onPanelChange }) {
   const summary=useMemo(()=>ownershipCostSummary(data.charges,data.ownership),[data.charges,data.ownership]);
   const currentOdometer=useMemo(()=>{const values=safe(data.charges).map((row)=>Number(row.odometerKm)).filter(Number.isFinite);return values.length?Math.max(...values):null;},[data.charges]);
   const currency=summary.currencies.length===1?summary.currencies[0]:"";
@@ -1494,7 +1494,7 @@ function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwner
       { key: "ledger", label: t("evOwnershipLedger"), content: <Panel title={t("evOwnershipLedger")}><OwnershipLedger {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }}/></Panel> },
       { key: "reminders", label: t("reminders"), content: <Panel title={t("reminders")} subtitle={t("remindersHelp")}><ReminderManager ownership={data.ownership} currentOdometer={currentOdometer} onSave={onSaveOwnership} locale={locale} t={t}/></Panel> },
       { key: "xos", label: t("evXosImpact"), content: <Panel title={t("evXosImpact")}>
-        <SoftwareImpactPanel capacity={data.battery?.capacityKwh ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
+        <SoftwareImpactPanel disabled={xosDisabled} key={data.imports?.[0]?.sha256} capacity={data.battery?.capacityKwh ?? resolvedVehicleProfile(data.ownership?.vehicleProfile)?.usableCapacityKwh}
           {...{ data, locale, t, units, onSaveOwnership }}/>
       </Panel> },
     ]}/></div>;
@@ -2090,7 +2090,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
   else if(section==="activity")content=<ActivitySection {...shared}/>;
   else if(section==="trends")content=<TrendsSection {...shared} onOpenUpdates={() => openSection("ownership", "xos")}/>;
   else if(section==="insights")content=<InsightsSection {...shared} onOpenDetails={openInsightDetails}/>;
-  else if(section==="ownership")content=<OwnershipCentre {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }} panel={workspacePanel || "tariffs"} onPanelChange={setWorkspacePanel}/>;
+  else if(section==="ownership")content=<OwnershipCentre xosDisabled={busy || drive.busy || !canCancel} {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }} panel={workspacePanel || "tariffs"} onPanelChange={setWorkspacePanel}/>;
   else if(section==="compare")content=<PeriodComparisonSection data={data} locale={locale} t={t} minDate={minDate} maxDate={maxDate} units={units}/>;
   else if(section==="replay")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("replayLoading")}</strong></div>}><Replay data={data} locale={locale} t={t} units={units} onRequestRecordDetails={onRequestRecordDetails}/></React.Suspense>;
   else if(section==="mycharts")content=<React.Suspense fallback={<div className="section-empty"><strong>{t("loadingEngine")}</strong></div>}><MyCharts data={data} locale={locale} t={t} units={units} onSave={onSaveCustomCharts} focusId={selectedChartId}/></React.Suspense>;

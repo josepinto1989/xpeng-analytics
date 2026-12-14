@@ -21,14 +21,26 @@ export function batteryLifetime(data, range, capacity) {
 }
 
 export function softwareImpact(data, updateDate, days, capacity) {
-  const first = { start: shiftDay(updateDate, -days), end: shiftDay(updateDate, -1) };
-  const second = { start: shiftDay(updateDate, 1), end: shiftDay(updateDate, days) };
+  // There is no installation time. Exclude transition days and never cross another update.
+  const dates = records(data.ownership?.softwareUpdates).map(row => row.date).sort();
+  const previous = dates.filter(day => day < updateDate).at(-1);
+  const next = dates.find(day => day > updateDate);
+  const shift = offset => {
+    const day = shiftDay(updateDate, offset);
+    return day.startsWith("+") ? "9999-12-31" : day.startsWith("-") ? "0001-01-01" : day;
+  };
+  const first = { start: shift(-days), end: shift(-1) };
+  const second = { start: shift(1), end: shift(days) };
+  if (previous && previous >= first.start) first.start = shiftDay(previous, 1);
+  if (next && next <= second.end) second.end = shiftDay(next, -1);
   const context = (range) => {
+    if (range.start > range.end || range.start === updateDate || range.end === updateDate) return { empty: true };
     const summary = summarisePeriod(data, range.start, range.end);
-    const trips = records(data.trips).filter((row) => inDateRange(row.date, range));
-    const journeys = records(data.journeys).filter((row) => inDateRange(row.date, range));
-    const charges = records(data.charges).filter((row) => inDateRange(row.date, range));
-    const daily = records(data.daily).filter((row) => inDateRange(row.date, range));
+    const inside = row => inDateRange(row.date || row.startedAtUtc, range);
+    const trips = records(data.trips).filter(inside);
+    const journeys = records(data.journeys).filter(inside);
+    const charges = records(data.charges).filter(inside);
+    const daily = summary.daily;
     const parking = records(data.battery?.parking).filter((row) => inDateRange(row.startedAtUtc, range));
     const consumption = consumptionForDays(daily.filter((row) => hasValue(row.netEnergyKwh)));
     return { ...summary,

@@ -11,9 +11,10 @@ export const JOURNEY_LABELS = ["personal", "business", "commute", "custom"];
 export const CHARGE_CATEGORIES = ["home", "work", "public", "custom"];
 export const TARIFF_CURRENCIES = [...allowedCurrencies];
 export const REMINDER_TYPES = [...allowedReminderTypes];
+export const MAX_SOFTWARE_UPDATES = 250;
 export const OWNERSHIP_COST_TYPES = ["purchase", "depreciation", "insurance", "maintenance", "tyres", "energy", "finance"];
 export const VEHICLE_CONFIG_TYPES = ["tyres", "roofBox", "bikeRack", "trailer", "payload", "other"];
-const validDate = (value) => {
+export const validDate = (value) => {
   const date = String(value ?? "");
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date ? date : "";
@@ -64,7 +65,7 @@ export function validateOwnershipMetadata(value) {
   const softwareUpdates = unique(input.softwareUpdates, (item) => {
     const date = validDate(item?.date), version = text(item?.version, 40);
     return date && version ? { id: text(item.id, 80), date, version } : null;
-  }, 250);
+  }, MAX_SOFTWARE_UPDATES);
   const configurations = unique(input.configurations, (item) => {
     const start = validDate(item?.start), end = validDate(item?.end), name = text(item?.name);
     return start && name && (!item.end || end >= start) && VEHICLE_CONFIG_TYPES.includes(item.kind) ? { id: text(item.id, 80), start, end, name, kind: item.kind } : null;

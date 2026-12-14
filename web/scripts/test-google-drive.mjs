@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { ownerFixture } from "./owner-fixture.mjs";
+import { exportHistory, importHistory, setOwnershipMetadata } from "../src/engine/native-engine.js";
 import { createGoogleDriveClient, googleDriveConstants, googleDriveTestHelpers, readGoogleDriveSettings } from "../src/google-drive.js";
 import { buildDriveBackupMetadata, detectLikelyImportGaps, telemetryCoverage } from "../src/drive-backup-metadata.js";
 
@@ -20,7 +22,10 @@ const gpsFiles = [];
 let failNextUpload = false;
 let pendingUpload = "history";
 const calls = [];
-const backupPayload = new Blob([new Uint8Array([88, 80, 69, 78, 71, 65, 0, 5, 1, 2, 3])]);
+const { state } = await ownerFixture();
+const softwareUpdates = [{ id: "manual", version: "XOS-test", date: "2026-12-11" }];
+const backupPayload = await exportHistory(setOwnershipMetadata(state, { softwareUpdates }));
+let storedHistory;
 const originalPayload = new Blob([new Uint8Array([80, 75, 3, 4, 9, 8, 7])], { type: "application/zip" });
 Object.defineProperty(originalPayload, "name", { value: "DA20261026000000TEST.zip" });
 const gpsPayload = new Blob(["<gpx><trk/></gpx>"], { type: "application/gpx+xml" });
@@ -44,6 +49,7 @@ const fetchImpl = async (url, options = {}) => {
       throw new TypeError("Simulated interrupted upload");
     }
     backupCreated = true;
+    storedHistory = new Blob([await options.body.arrayBuffer()]);
     assert.deepEqual(new Uint8Array(await options.body.arrayBuffer()), new Uint8Array(await backupPayload.arrayBuffer()));
     return jsonResponse({ id: "backup-1", name: googleDriveConstants.HISTORY_NAME, modifiedTime: "2026-10-18T12:00:00Z", size: String(backupPayload.size), parents: ["folder-1"], appProperties: currentProperties });
   }
@@ -90,7 +96,7 @@ const fetchImpl = async (url, options = {}) => {
   }
   if (recoveryMatch && !String(url).includes("alt=media")) return jsonResponse({ ...recoveryFiles.find((file) => file.id === recoveryMatch[1]), trashed: false });
   if (recoveryMatch && String(url).includes("alt=media")) return new Response(backupPayload, { status: 200, headers: { "Content-Type": googleDriveConstants.HISTORY_MIME } });
-  if (String(url).includes("/files/backup-1?alt=media")) return new Response(backupPayload, { status: 200, headers: { "Content-Type": googleDriveConstants.HISTORY_MIME } });
+  if (String(url).includes("/files/backup-1?alt=media")) return new Response(storedHistory, { status: 200, headers: { "Content-Type": googleDriveConstants.HISTORY_MIME } });
   if (String(url).includes("/files?") && String(url).includes("application%2Fvnd.google-apps.folder")) {
     if (String(url).includes(encodeURIComponent(googleDriveConstants.GPS_FOLDER_NAME))) return jsonResponse({ files: gpsFolderCreated ? [{ id: "gps-folder-1", name: googleDriveConstants.GPS_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder", parents: ["folder-1"] }] : [] });
     if (String(url).includes(encodeURIComponent(googleDriveConstants.ORIGINAL_FOLDER_NAME))) return jsonResponse({ files: originalFolderCreated ? [{ id: "original-folder-1", name: googleDriveConstants.ORIGINAL_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder", parents: ["folder-1"] }] : [] });
@@ -140,12 +146,12 @@ assert.equal(client.isAuthorised(), true);
 const initial = await client.refreshBackup();
 assert.equal(initial.exists, false);
 assert.equal(initial.user.emailAddress, "synthetic-account");
-const metadata = { coverageStartUtc: "2026-09-01T00:00:00.000Z", coverageEndUtc: "2026-10-18T12:00:00.000Z", historyVersion: 5, importCount: 3 };
+const metadata = { coverageStartUtc: "2026-09-01T00:00:00.000Z", coverageEndUtc: "2026-10-18T12:00:00.000Z", historyVersion: 8, importCount: 3 };
 const uploadProgress = [];
 const uploaded = await client.uploadHistory(backupPayload, metadata, (value) => uploadProgress.push(value));
 assert.equal(uploaded.file.id, "backup-1");
 assert.deepEqual(uploadProgress, [0, 1]);
-assert.equal(uploaded.file.historyVersion, 5);
+assert.equal(uploaded.file.historyVersion, 8);
 assert.equal(readGoogleDriveSettings(storage).fileId, "backup-1");
 const uploadStartCall = calls.find((call) => call.method === "POST" && call.url.includes("upload/drive/v3/files"));
 assert.equal(JSON.parse(uploadStartCall.body).appProperties[googleDriveConstants.HISTORY_APP_PROPERTY], googleDriveConstants.HISTORY_APP_PROPERTY_VALUE);
@@ -194,6 +200,7 @@ const restarted = createGoogleDriveClient({ clientId: "test.apps.googleuserconte
 await restarted.authorise();
 const restoredAfterRestart = await restarted.downloadHistory();
 assert.equal(restoredAfterRestart.file.id, "backup-1");
+assert.deepEqual((await importHistory(restoredAfterRestart.blob)).ownership.softwareUpdates, softwareUpdates);
 assert.deepEqual(new Uint8Array(await restoredAfterRestart.blob.arrayBuffer()), new Uint8Array(await backupPayload.arrayBuffer()));
 
 // A different browser/device has no cached IDs and must discover the marked

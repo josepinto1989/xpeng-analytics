@@ -21,6 +21,8 @@ export async function isolatedPage(browser, options = {}, dist = process.env.XPE
   const context = await browser.newContext({ ...options, serviceWorkers: "block" });
   await context.route("**/*", (route) => {
     const request = route.request().url();
+    // WebKit exposes same-origin blob reads to request interception.
+    if (request.startsWith("blob:" + url)) return route.continue();
     if (!request.startsWith(url)) return route.abort();
     const path = resolve(root, decodeURIComponent(new URL(request).pathname.slice(1)) || "index.html");
     if (!path.startsWith(root + sep) || !existsSync(path)) return route.fulfill({ status: 404, body: "" });
