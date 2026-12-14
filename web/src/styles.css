@@ -16,7 +16,7 @@
 @media(max-width:760px){.classification-editor{grid-template-columns:1fr}.tariff-heading,.active-tariff{align-items:flex-start;flex-direction:column}.tariff-form{grid-template-columns:1fr 1fr}.report-options{grid-template-columns:1fr}.report-period .secondary-button{margin-left:0}.charge-filter-stack{align-items:flex-start}}
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(circle at 80% 5%, #12332d 0, transparent 28rem), #071014; }
+body { margin: 0; min-width: min(320px, 100%); min-height: 100vh; background: radial-gradient(circle at 80% 5%, #12332d 0, transparent 28rem), #071014; }
 button, select, input { font: inherit; }
 .app-shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .topbar { min-height: 86px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.08); }
