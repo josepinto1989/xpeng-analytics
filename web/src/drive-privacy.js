@@ -1,0 +1,190 @@
+// The only write transport. Read-only recovery never depends on a writable ACL.
+const FOLDER = "application/vnd.google-apps.folder";
+const ACL = "id,type,role,deleted,pendingOwner,view,permissionDetails(inherited,role)";
+const FIELDS = `id,name,mimeType,parents,trashed,ownedByMe,shared,owners(permissionId),driveId,shortcutDetails,appProperties,permissions(${ACL})`;
+const PATHS = {
+  folderId: ["XPENG Analytics"],
+  originalFolderId: ["Raw Files", "Original XPENG exports"],
+  gpsFolderId: ["Original GPX files"],
+};
+const HISTORY = "xpeng-analytics-history.xpeng";
+const MATCH = [
+  ...[...Object.values(PATHS).flat(), HISTORY].map(name => `name='${name}'`),
+  ...["xpengAnalyticsHistory", "xpengOriginalExport", "xpengOriginalGps"].map(key => `appProperties has { key='${key}' and value='1' }`),
+].join(" or ");
+
+function requirePrivate(ok) {
+  if (!ok) throw new Error("Unverified Drive destination");
+}
+
+const validId = id => typeof id === "string" && /^[\w-]+$/.test(id) && id !== "root";
+
+function privateOwner(permissions, owner) {
+  requirePrivate(Array.isArray(permissions) && permissions.length === 1);
+  const p = permissions[0];
+  requirePrivate(p?.type === "user" && p.id === owner && p.role === "owner" &&
+    !p.deleted && !p.pendingOwner && !p.view &&
+    (!p.permissionDetails || p.permissionDetails.every(d => d.role === "owner" && !d.inherited)));
+}
+
+function privateItem(file, parent, owner) {
+  requirePrivate(validId(file?.id) && file.trashed === false && file.shared === false &&
+    file.ownedByMe === true && !file.driveId && !file.shortcutDetails &&
+    typeof file.mimeType === "string" && file.mimeType && file.mimeType !== "application/vnd.google-apps.shortcut" &&
+    Array.isArray(file.owners) && file.owners.length === 1 && file.owners[0].permissionId === owner &&
+    Array.isArray(file.parents) && file.parents.length === 1 && file.parents[0] === parent);
+  if (file.permissions !== undefined) privateOwner(file.permissions, owner);
+}
+
+// No ACL cache. Pins identify objects, never prove their privacy.
+export function driveWriteGuard({ api, send, check, owner, settings, persist, suspend }) {
+  const read = async (path, params) => {
+    const response = await send(`${api}/files${path}?${new URLSearchParams(params)}`, { cache: "no-store" });
+    const data = await response.json();
+    check();
+    return data;
+  };
+
+  async function pages(path, key, params) {
+    const rows = [], tokens = new Set();
+    let pageToken;
+    do {
+      const page = await read(path, { ...params, ...(pageToken && { pageToken }) });
+      requirePrivate(Array.isArray(page?.[key]) && (key !== "files" || page.incompleteSearch === false));
+      rows.push(...page[key]);
+      if (!("nextPageToken" in page)) break;
+      pageToken = page.nextPageToken;
+      requirePrivate(typeof pageToken === "string" && pageToken.trim() && !tokens.has(pageToken));
+      tokens.add(pageToken);
+    } while (pageToken);
+    return rows;
+  }
+
+  async function acl(id) {
+    const list = await pages(`/${id}/permissions`, "permissions", {
+      fields: `nextPageToken,permissions(${ACL})`, includePermissionsForView: "published", pageSize: 100,
+    });
+    privateOwner(list, owner());
+  }
+
+  async function get(id) {
+    requirePrivate(validId(id));
+    const file = await read("/" + id, { fields: FIELDS });
+    requirePrivate(file?.id === id);
+    return file;
+  }
+
+  async function inspect(kind, pinned, target) {
+    const root = await read("/root", { fields: "id,mimeType" });
+    requirePrivate(validId(root?.id) && root.mimeType === FOLDER);
+    const rows = await pages("", "files", {
+      q: `trashed=false and (${MATCH})`, spaces: "drive", pageSize: 100,
+      fields: `incompleteSearch,nextPageToken,files(${FIELDS})`,
+    });
+    const pins = { ...settings() }, folders = {};
+    for (const [key, names] of Object.entries(PATHS)) {
+      const matches = rows.filter(f => names.includes(f.name));
+      requirePrivate(matches.length <= 1);
+      const id = pins[key] || matches[0]?.id;
+      if (!id && !matches.length) continue;
+      requirePrivate(!matches.length || matches[0].id === id);
+      const folder = await get(id);
+      const parent = key === "folderId" ? root.id : folders.folderId;
+      requirePrivate(parent && folder.mimeType === FOLDER && names.includes(folder.name));
+      privateItem(folder, parent, owner());
+      if (matches.length) privateItem(matches[0], parent, owner());
+      folders[key] = id;
+    }
+    const ids = new Set(Object.values(folders));
+    requirePrivate(ids.size === Object.keys(folders).length && !ids.has(root.id));
+    if (pinned) requirePrivate(folders[kind] === pinned);
+
+    // Check existing managed versions too, including a just-created or selected
+    // file which may not have reached the Drive search index yet.
+    const files = rows.filter(f => !ids.has(f.id));
+    for (const id of new Set([pins.fileId, target].filter(Boolean))) {
+      if (id === target || !files.some(f => f.id === id)) files.push(await get(id));
+    }
+    const checked = new Set();
+    for (const file of files) {
+      const props = file.appProperties || {};
+      const key = props.xpengOriginalExport === "1" ? "originalFolderId" :
+        props.xpengOriginalGps === "1" ? "gpsFolderId" : "folderId";
+      requirePrivate(folders[key] && file.mimeType !== FOLDER && (!target || file.id !== target || key === kind));
+      privateItem(file, folders[key], owner());
+      // files.permissions is the full ACL for shareable My Drive items.
+      if ((!file.permissions || file.id === target) && !checked.has(file.id)) {
+        await acl(file.id);
+        checked.add(file.id);
+      }
+    }
+    // Read effective permissions last, including every page, immediately before dispatch.
+    await Promise.all([...ids].map(acl));
+    check();
+    persist(folders);
+    return folders;
+  }
+
+  let generation = 0, writing = false;
+  const cancel = () => { generation++; };
+  async function run(kind, operation, { create = true, existing } = {}) {
+    if (writing) throw Object.assign(new Error("Drive write in progress"), { code: "driveUpload" });
+    writing = true;
+    const ticket = generation;
+    const current = () => {
+      check();
+      if (ticket !== generation) throw Object.assign(new Error("Drive operation cancelled"), { code: "driveReconnect" });
+    };
+    let dispatched = false;
+    const verify = async (key, pin, file) => {
+      current();
+      try {
+        const folders = await inspect(key, pin, file);
+        current();
+        return folders;
+      } catch (error) {
+        suspend();
+        if (["driveReconnect", "driveAuthorisation", "driveQuota", "driveRateLimit"].includes(error.code)) throw error;
+        throw Object.assign(new Error("Drive privacy check failed"), { code: dispatched ? "drivePrivacyChanged" : "drivePrivacy" });
+      }
+    };
+    try {
+      let folders = await verify(kind, null, existing);
+      for (const key of new Set(["folderId", kind])) {
+        if (folders[key]) continue;
+        requirePrivate(create);
+        const child = key !== "folderId";
+        current();
+        const response = await send(`${api}/files?fields=id,name,mimeType${child ? ",parents" : ""}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: PATHS[key][0], mimeType: FOLDER, ...(child && { parents: [folders.folderId] }) }),
+        });
+        const folder = await response.json();
+        current();
+        requirePrivate(validId(folder?.id));
+        persist({ [key]: folder.id });
+        folders = await verify(key, folder.id);
+      }
+      const id = folders[kind];
+      const write = async (url, options, allowed) => {
+        await verify(kind, id, existing);
+        current();
+        dispatched = true;
+        return send(url, options, allowed);
+      };
+      const confirm = async fileId => {
+        requirePrivate(validId(fileId));
+        await verify(kind, id, fileId);
+        current();
+      };
+      return await operation({ id, write, confirm });
+    } catch (error) {
+      if (!error.code) {
+        suspend();
+        throw Object.assign(new Error("Cannot verify Drive operation"), { code: dispatched ? "drivePrivacyChanged" : "drivePrivacy" });
+      }
+      throw error;
+    } finally { writing = false; }
+  }
+  return { run, cancel };
+}

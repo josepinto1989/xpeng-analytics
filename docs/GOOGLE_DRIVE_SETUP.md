@@ -12,12 +12,7 @@ directly; there is no XPENG Analytics backend and no client secret.
 3. Configure the OAuth consent screen for an external application. Add the
    public homepage, privacy-policy, and terms/project links.
 4. Create an **OAuth client ID** of type **Web application**.
-5. Add the development and production JavaScript origins that will actually be
-   used, for example:
-   - `http://localhost:4174`
-   - `http://127.0.0.1:4174`
-   - `http://127.0.0.1:4175`
-   - `https://josepinto1989.github.io`
+5. For production use only the production origin. For RC4 tests use a separate project, a separate Web client and only the origin `http://127.0.0.1:4175`. Never register public staging.
 6. For a consent screen still in testing, add dedicated synthetic test accounts under
    **Test users**. Publish the consent configuration before a public release.
 
@@ -85,6 +80,10 @@ same browser client ID. Only the production repository exposes it to Vite as
 - The `.xpeng` file is compressed but not encrypted. Google Drive receives and
   stores it only after the user enables this optional feature.
 
+## Destination policy
+
+Use one XPENG Analytics folder directly under My Drive. Keep Raw Files (or the legacy Original XPENG exports folder) and Original GPX files inside it. The app requires one owner matching the signed-in user and no other reader, group, domain or link. It checks managed files visible to drive.file. Moved, ambiguous, missing known folders, shortcuts and shared drives block writes. Review Manage access and retry saving after correcting access. Each upload is checked again. A request already delivered cannot be recalled.
+
 ## Validation before release
 
-Follow the [RC3 checklist](audit/RC3_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.
+Follow the [RC4 checklist](audit/RC4_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.

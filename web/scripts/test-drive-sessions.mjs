@@ -1,3 +1,4 @@
+import { privateFixture } from "./drive-private-fixture.mjs";
 import assert from "node:assert/strict";
 import { createGoogleDriveClient } from "../src/google-drive.js";
 
@@ -20,6 +21,7 @@ async function fetchImpl(url, options) {
     await gate.release.promise; // deliberately ignore signal to exercise stale responses
   }
   if (status) return jsonError(status);
+  if (options.cache === "no-store") return privateFixture(url, who, "folder-" + who, "raw-" + who, "gps-" + who);
   if (pathname.endsWith("/about")) return json({ user: { permissionId: who === "unknown" ? null : who, displayName: "Same name" } });
   if (options.method) writes.push([who, options.method, pathname]);
   if (pathname.includes("/upload/")) {

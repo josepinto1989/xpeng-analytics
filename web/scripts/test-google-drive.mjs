@@ -1,3 +1,4 @@
+import { privateFixture } from "./drive-private-fixture.mjs";
 import assert from "node:assert/strict";
 import { ownerFixture } from "./owner-fixture.mjs";
 import { exportHistory, importHistory, setOwnershipMetadata } from "../src/engine/native-engine.js";
@@ -35,6 +36,7 @@ const jsonResponse = (value, init = {}) => new Response(JSON.stringify(value), {
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url: String(url), method: options.method || "GET", authorization: options.headers?.Authorization, body: options.body });
   assert.equal(options.headers?.Authorization, "Bearer unit-test-token");
+  if (options.cache === "no-store") return privateFixture(url, "unit", folderCreated && "folder-1", originalFolderCreated && "original-folder-1", gpsFolderCreated && "gps-folder-1");
   if (String(url).includes("/about?")) return jsonResponse({ user: { permissionId: "unit", displayName: "Test Driver", emailAddress: "synthetic-account" } });
   if (String(url).includes("/upload/drive/v3/files") && ["POST", "PATCH"].includes(options.method)) {
     const metadata = JSON.parse(options.body);

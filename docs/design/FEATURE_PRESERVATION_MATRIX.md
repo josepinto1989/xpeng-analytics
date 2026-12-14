@@ -1,5 +1,9 @@
 # Matriz de preservação funcional · XPENG Analytics 3.0
 
+## 3.0.0-rc.4 · DAT-05 e DAT-06
+
+Mantêm-se os acessos. Escritas Drive exigem destino privado verificável. Leitura e exportação local continuam disponíveis. [Ensaios e limites](../audit/RC4_READINESS.md). O staging independente bloqueia mosaicos externos.
+
 ## 3.0.0-rc.3 · Validação incremental
 
 Mantêm-se os 58 identificadores e os acessos documentados. O [registo por contrato](../audit/evidence/rc3-results.json) separa evidência anterior de regressões dirigidas. Não se repetiram 58 percursos manuais. As restrições de proteção seguintes prevalecem sobre as linhas históricas.

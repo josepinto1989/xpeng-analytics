@@ -1,3 +1,4 @@
+import { privateFixture } from "./drive-private-fixture.mjs";
 // Synthetic end-to-end backup, incremental import and full browser restart.
 // Run from repository root with XPENG_PLAYWRIGHT and XPENG_CHROME_PATH set.
 import assert from "node:assert/strict";
@@ -30,7 +31,8 @@ const boot = async (directory) => {
   });
   await page.exposeFunction("syntheticInfo", () => record);
   await page.exposeFunction("syntheticDownload", () => { downloads++; return backup.toString("base64") });
-  await page.addInitScript(()=>{
+  await page.addInitScript({ content: "window.privateFixture = " + privateFixture.toString() });
+await page.addInitScript(()=>{
     localStorage.setItem("xpeng-analytics-tutorial-v1","complete");
     localStorage.setItem("xpeng-analytics-view-mode","advanced");
     localStorage.setItem("xpeng-analytics-locale","en");
@@ -43,6 +45,7 @@ const boot = async (directory) => {
       const req=new URL(target,location.href);
       if(req.origin===location.origin) return local(target,options);
       const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json",...headers}});
+      if(options.cache==="no-store")return window.privateFixture(target,"account-a","folder-test");
       if(req.pathname.includes("/about"))return json({user:{permissionId:"account-a",displayName:"Synthetic account"}});
       if(req.pathname.includes("/upload/drive/")){
         pending=JSON.parse(options.body);

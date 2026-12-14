@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'josepinto1989/xpeng-analytics' || github.repository == 'josepinto1989/xpeng-analytics-staging'
+    if: >-
+      github.repository == 'josepinto1989/xpeng-analytics' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+       github.repository_owner != 'josepinto1989' && github.repository == vars.STAGING_REPOSITORY &&
+       github.event.repository.name == format('{0}.github.io', github.repository_owner))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -46,13 +50,9 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ github.repository == 'josepinto1989/xpeng-analytics' && (vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com') || '' }}
           VITE_RELEASE_CHANNEL: ${{ github.repository == 'josepinto1989/xpeng-analytics' && 'production' || 'staging' }}
         run: pnpm --dir web build
-      - name: Include synthetic design experiments in staging
-        if: github.repository == 'josepinto1989/xpeng-analytics-staging'
-        run: |
-          mkdir -p web/dist/design-lab web/dist/web/src web/dist/web/public/assets
-          cp design-lab/owner-experiments.html design-lab/owner-experiments.css design-lab/owner-experiments.js design-lab/lab.css design-lab/demo-data.js web/dist/design-lab/
-          cp web/src/dashboard-metrics.js web/src/monthly-summary.js web/dist/web/src/
-          cp web/public/assets/xpeng-analytics-mark-96.png web/dist/web/public/assets/
+      - name: Restrict the independent preview to local resources
+        if: github.repository != 'josepinto1989/xpeng-analytics'
+        run: node web/scripts/prepare-staging.mjs web/dist
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact

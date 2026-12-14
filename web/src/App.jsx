@@ -597,6 +597,7 @@ export default function App() {
             setProgress({ percent: 100, phase: "drive_backup_saved" });
           }).catch((driveError) => {
             console.error("Could not save the Google Drive backup:", driveError);
+            clearDriveConsent();
             if (["driveReconnect", "driveAuthorisation"].includes(driveError.code)) driveConnectedRef.current = false;
             setDrive((current) => ({ ...current, connected: driveConnectedRef.current, busy: false, error: driveError.code || "driveUpload" }));
             setBusy(false);
@@ -815,6 +816,7 @@ export default function App() {
           setDrive((current) => ({ ...current, originals: archived?.originals || current.originals, gpsOriginals: archivedGps?.gpsOriginals || current.gpsOriginals, originalArchiveBusy: false, originalArchiveError: null }));
         } catch (archiveError) {
           console.error("Could not archive the original XPENG export:", archiveError);
+          clearDriveConsent();
           if (["driveReconnect", "driveAuthorisation"].includes(archiveError.code)) {
             driveConnectedRef.current = false;
             setDrive((current) => ({ ...current, connected: false, originalArchiveBusy: false, error: archiveError.code }));
@@ -1294,6 +1296,7 @@ export default function App() {
       }
       setDrive((current) => ({ ...current, originals: sources.originals, gpsOriginals: sources.gpsOriginals, originalArchiveBusy: false, originalArchiveError: null }));
     } catch (driveError) {
+      clearDriveConsent();
       setDrive((current) => ({ ...current, originalArchiveBusy: false, originalArchiveError: driveError.code || "driveOriginalDeleteError" }));
     }
   };

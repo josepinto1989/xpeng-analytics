@@ -1,10 +1,11 @@
-# XPENG Analytics 3.0.0-rc.3
+# XPENG Analytics 3.0.0-rc.4
 
-**Local candidate only.** Release remains on hold pending the [manual gates](audit/RC3_MANUAL.md) and explicit approval. Review the [technical verdict](audit/RC3_READINESS.md) and [incident plan](audit/RC3_RELEASE_PLAN.md).
+**Local candidate only.** Release remains on hold pending the [manual gates](audit/RC4_MANUAL.md) and explicit approval. Review the [technical verdict](audit/RC4_READINESS.md) and [incident plan](audit/RC4_RELEASE_PLAN.md).
 
 - The staging channel has separate storage, a visible label and no Drive access. Production retains the 2.8 database and preference names. Export before updating and after new edits.
 - The active and previous saved copies use browser space. A stale tab must export before reloading. The separate recovery page exports local bytes without running the application.
-- Drive checks the account and requires new consent. Each save uses additional quota. Distinct originals remain available until removed. Review versions before deleting anything.
+- Drive checks the account, My Drive folder hierarchy and visible backup permissions. Shared or unverifiable destinations pause automatic sync, RAW and GPS uploads. Review Manage access and save again to retry. Existing backups are not removed. Changes during or after transfer can expose previously sent data. This was reproduced with synthetic services only.
+- Drive still requires separate consent for each upload type. Each save uses additional quota. Distinct originals remain available until removed. Review versions before deleting anything.
 - ZIP validation, vehicle confirmation, calendar boundaries, energy coverage, midnight tariffs, elapsed duration and WebKit storage have regression tests.
 - Route Planner shows valid low-confidence settings. Editing XOS recomputes adjacent intervals and retains the same record in the portable file.
 

@@ -1,10 +1,10 @@
+import { driveWriteGuard } from "./drive-privacy.js";
 import { staging, storageKey } from "./environment.js";
 import { driveRegistryUpdates } from "./raw-archive-registry.js";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
-const FOLDER_MIME = "application/vnd.google-apps.folder";
 const HISTORY_MIME = "application/vnd.xpeng.analytics-history";
 const FOLDER_NAME = "XPENG Analytics";
 const HISTORY_NAME = "xpeng-analytics-history.xpeng";
@@ -241,7 +241,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     settings = readGoogleDriveSettings(storage, user.permissionId);
   };
 
-  const request = async (url, options = {}, allowedStatuses = []) => {
+  const transport = async (url, options = {}, allowedStatuses = []) => {
     check();
     let response;
     try {
@@ -253,11 +253,16 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     check();
     if (!response.ok && !allowedStatuses.includes(response.status)) {
       const error = parseDriveError(response, await responsePayload(response));
-      if (error.code === "driveAuthorisation") close();
+      if (error.code === "driveAuthorisation") {
+        if (response.status === 403 && options.cache === "no-store") error.code = "drivePrivacy";
+        else close();
+      }
       throw error;
     }
     return response;
   };
+
+  const request = url => transport(url); // Read-only outside the write guard.
 
   const uploadedBytes = (response) => {
     const range = response?.headers?.get("Range") || response?.headers?.get("range") || "";
@@ -265,7 +270,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     return match ? Number(match[1]) + 1 : 0;
   };
 
-  const resumableUpload = async (uploadUrl, blob, mimeType = HISTORY_MIME, onProgress = () => {}) => {
+  const resumableUpload = async (write, uploadUrl, blob, mimeType = HISTORY_MIME, onProgress = () => {}) => {
     if (!(blob instanceof Blob) || !blob.size) throw Object.assign(new Error("The upload is empty."), { code: "driveUpload" });
     let offset = 0;
     let lastError = null;
@@ -276,7 +281,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
           const end = Math.min(blob.size, offset + UPLOAD_CHUNK_BYTES);
           const body = blob.slice(offset, end);
           const headers = { "Content-Type": mimeType, "Content-Range": `bytes ${offset}-${end - 1}/${blob.size}` };
-          const response = await request(uploadUrl, { method: "PUT", headers, body }, [308]);
+          const response = await write(uploadUrl, { method: "PUT", headers, body }, [308]);
           if (response.ok) { onProgress(1); return response; }
           const acknowledged = uploadedBytes(response);
           if (acknowledged <= offset) throw Object.assign(new Error("Google Drive did not acknowledge the uploaded chunk."), { code: "driveNetwork" });
@@ -287,7 +292,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
         lastError = error;
         if (!["driveNetwork", "driveRateLimit"].includes(error.code)) throw error;
         try {
-          const status = await request(uploadUrl, {
+          const status = await write(uploadUrl, {
             method: "PUT",
             headers: { "Content-Length": "0", "Content-Range": `bytes */${blob.size}` },
           }, [308]);
@@ -295,6 +300,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
           offset = uploadedBytes(status);
           onProgress(Math.min(1, offset / Math.max(1, blob.size)));
         } catch (statusError) {
+          if (!["driveNetwork", "driveRateLimit"].includes(statusError.code)) throw statusError;
           lastError = statusError;
         }
       }
@@ -339,105 +345,20 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     ...(Number.isFinite(Number(metadata.importCount)) ? { [IMPORT_COUNT_PROPERTY]: String(Number(metadata.importCount)) } : {}),
   });
 
-  const findFolder = async () => {
-    if (settings.folderId) {
-      try {
-        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.folderId)}?fields=id,name,mimeType,trashed`);
-        const folder = await response.json();
-        if (!folder.trashed && folder.mimeType === FOLDER_MIME) return folder;
-      } catch (error) {
-        if (error.code !== "driveFileMissing") throw error;
-      }
-    }
-    const folders = await listFiles(`name='${escapeDriveQuery(FOLDER_NAME)}' and mimeType='${FOLDER_MIME}' and trashed=false`);
-    if (!folders.length) return null;
-    persist({ folderId: folders[0].id });
-    return folders[0];
+  const clearConsent = () => {
+    guard.cancel();
+    once = false;
+    if (settings) Object.assign(settings, { autoSync: false, archiveOriginals: false, archiveGps: false });
   };
+  const guard = driveWriteGuard({
+    api: DRIVE_API, send: transport, check, owner: () => user.permissionId,
+    settings: () => settings, persist, suspend: clearConsent,
+  });
 
-  const ensureFolder = async () => {
-    const existing = await findFolder();
-    if (existing) return existing;
-    const response = await request(`${DRIVE_API}/files?fields=id,name,mimeType`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: FOLDER_NAME, mimeType: FOLDER_MIME }),
-    });
-    const folder = await response.json();
-    persist({ folderId: folder.id });
-    return folder;
-  };
-
-  const findOriginalFolder = async () => {
-    if (settings.originalFolderId) {
-      try {
-        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.originalFolderId)}?fields=id,name,mimeType,parents,trashed`);
-        const folder = await response.json();
-        if (!folder.trashed && folder.mimeType === FOLDER_MIME) return folder;
-      } catch (error) {
-        if (error.code !== "driveFileMissing") throw error;
-        persist({ originalFolderId: null });
-      }
-    }
-    const parent = await ensureFolder();
-    let folders = await listFiles(`name='${escapeDriveQuery(ORIGINAL_FOLDER_NAME)}' and mimeType='${FOLDER_MIME}' and '${escapeDriveQuery(parent.id)}' in parents and trashed=false`);
-    if (!folders.length) folders = await listFiles(`name='${escapeDriveQuery(LEGACY_ORIGINAL_FOLDER_NAME)}' and mimeType='${FOLDER_MIME}' and '${escapeDriveQuery(parent.id)}' in parents and trashed=false`);
-    if (!folders.length) return null;
-    persist({ originalFolderId: folders[0].id });
-    return folders[0];
-  };
-
-  const ensureOriginalFolder = async () => {
-    const existing = await findOriginalFolder();
-    if (existing) return existing;
-    const parent = await ensureFolder();
-    const response = await request(`${DRIVE_API}/files?fields=id,name,mimeType,parents`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: ORIGINAL_FOLDER_NAME, mimeType: FOLDER_MIME, parents: [parent.id] }),
-    });
-    const folder = await response.json();
-    persist({ originalFolderId: folder.id });
-    return folder;
-  };
-
-  const findGpsFolder = async () => {
-    if (settings.gpsFolderId) {
-      try {
-        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.gpsFolderId)}?fields=id,name,mimeType,parents,trashed`);
-        const folder = await response.json();
-        if (!folder.trashed && folder.mimeType === FOLDER_MIME) return folder;
-      } catch (error) {
-        if (error.code !== "driveFileMissing") throw error;
-        persist({ gpsFolderId: null });
-      }
-    }
-    const parent = await ensureFolder();
-    const folders = await listFiles(`name='${escapeDriveQuery(GPS_FOLDER_NAME)}' and mimeType='${FOLDER_MIME}' and '${escapeDriveQuery(parent.id)}' in parents and trashed=false`);
-    if (!folders.length) return null;
-    persist({ gpsFolderId: folders[0].id });
-    return folders[0];
-  };
-
-  const ensureGpsFolder = async () => {
-    const existing = await findGpsFolder();
-    if (existing) return existing;
-    const parent = await ensureFolder();
-    const response = await request(`${DRIVE_API}/files?fields=id,name,mimeType,parents`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: GPS_FOLDER_NAME, mimeType: FOLDER_MIME, parents: [parent.id] }),
-    });
-    const folder = await response.json();
-    persist({ gpsFolderId: folder.id });
-    return folder;
-  };
-
-  const rememberBackup = (file, fallbackFolderId = null) => {
+  const rememberBackup = (file) => {
     if (!file) return null;
     persist({
       fileId: file.id,
-      folderId: file.parents?.[0] || fallbackFolderId || settings.folderId || null,
       modifiedTime: file.modifiedTime || null,
       size: Number(file.size || 0),
       coverageStartUtc: file.appProperties?.[COVERAGE_START_PROPERTY] || file.coverageStartUtc || null,
@@ -503,60 +424,66 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
   const uploadOriginalExport = async (file, { sha256, coverageStartUtc = null, coverageEndUtc = null, onProgress = () => {} } = {}) => {
     if (!settings.archiveOriginals) throw reconnect();
     if (!(file instanceof Blob) || !file.size || !sha256) throw Object.assign(new Error("The original XPENG export is invalid."), { code: "driveOriginalInvalid" });
-    const digest = String(sha256).toLowerCase();
-    const existing = (await listOriginalExports()).find((candidate) => candidate.digest === digest);
-    if (existing) { onProgress(1); return { skipped: true, file: existing, ...(await optimiseOriginalExports([existing])) }; }
-    const folder = await ensureOriginalFolder();
-    const appProperties = {
-      [ORIGINAL_ARCHIVE_PROPERTY]: ORIGINAL_ARCHIVE_PROPERTY_VALUE,
-      [ORIGINAL_DIGEST_PROPERTY]: digest,
-      ...(coverageStartUtc ? { [ORIGINAL_COVERAGE_START_PROPERTY]: String(coverageStartUtc) } : {}),
-      ...(coverageEndUtc ? { [ORIGINAL_COVERAGE_END_PROPERTY]: String(coverageEndUtc) } : {}),
-    };
-    const mimeType = file.type || "application/zip";
-    const metadata = { name: file.name || `xpeng-export-${new Date().toISOString().slice(0, 10)}.zip`, mimeType, parents: [folder.id], appProperties };
-    const start = await request(`${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,createdTime,size,parents,appProperties`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": mimeType,
-        "X-Upload-Content-Length": String(file.size),
-      },
-      body: JSON.stringify(metadata),
+    return guard.run("originalFolderId", async ({ id, write, confirm }) => {
+      const digest = String(sha256).toLowerCase();
+      const existing = (await listOriginalExports()).find((candidate) => candidate.digest === digest);
+      if (existing) { await confirm(existing.id); onProgress(1); return { skipped: true, file: existing, ...(await optimiseOriginalExports([existing])) }; }
+      const appProperties = {
+        [ORIGINAL_ARCHIVE_PROPERTY]: ORIGINAL_ARCHIVE_PROPERTY_VALUE,
+        [ORIGINAL_DIGEST_PROPERTY]: digest,
+        ...(coverageStartUtc ? { [ORIGINAL_COVERAGE_START_PROPERTY]: String(coverageStartUtc) } : {}),
+        ...(coverageEndUtc ? { [ORIGINAL_COVERAGE_END_PROPERTY]: String(coverageEndUtc) } : {}),
+      };
+      const mimeType = file.type || "application/zip";
+      const metadata = { name: file.name || `xpeng-export-${new Date().toISOString().slice(0, 10)}.zip`, mimeType, parents: [id], appProperties };
+      const start = await write(`${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,createdTime,size,parents,appProperties`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": mimeType,
+          "X-Upload-Content-Length": String(file.size),
+        },
+        body: JSON.stringify(metadata),
+      });
+      const uploadUrl = start.headers.get("Location");
+      if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
+      const completed = await resumableUpload(write, uploadUrl, file, mimeType, onProgress);
+      const uploaded = originalMetadata({ ...(await completed.json()), appProperties });
+      await confirm(uploaded.id);
+      if (Number(uploaded.size) !== file.size) throw Object.assign(new Error("Incomplete archive"), { code: "driveUpload" });
+      return { skipped: false, file: uploaded, ...(await optimiseOriginalExports([uploaded])) };
     });
-    const uploadUrl = start.headers.get("Location");
-    if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
-    const completed = await resumableUpload(uploadUrl, file, mimeType, onProgress);
-    const uploaded = originalMetadata({ ...(await completed.json()), appProperties });
-    return { skipped: false, file: uploaded, ...(await optimiseOriginalExports([uploaded])) };
   };
 
   const uploadGpsExport = async (file, { sha256, onProgress = () => {} } = {}) => {
     if (!settings.archiveGps) throw reconnect();
     if (!(file instanceof Blob) || !file.size || !sha256) throw Object.assign(new Error("The original GPS source is invalid."), { code: "driveGpsInvalid" });
-    const digest = String(sha256).toLowerCase();
-    const existing = (await listGpsExports()).find((candidate) => candidate.digest === digest);
-    if (existing) { onProgress(1); return { skipped: true, file: existing, gpsOriginals: await listGpsExports() }; }
-    const folder = await ensureGpsFolder();
-    const appProperties = { [GPS_ARCHIVE_PROPERTY]: GPS_ARCHIVE_PROPERTY_VALUE, [ORIGINAL_DIGEST_PROPERTY]: digest };
-    const lower = String(file.name || "").toLowerCase();
-    const mimeType = file.type || (lower.endsWith(".gpx") ? "application/gpx+xml" : lower.endsWith(".csv") ? "text/csv" : "application/zip");
-    const metadata = { name: file.name || `gps-source-${new Date().toISOString().slice(0, 10)}.gpx`, mimeType, parents: [folder.id], appProperties };
-    const start = await request(`${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,createdTime,size,parents,appProperties`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": mimeType,
-        "X-Upload-Content-Length": String(file.size),
-      },
-      body: JSON.stringify(metadata),
+    return guard.run("gpsFolderId", async ({ id, write, confirm }) => {
+      const digest = String(sha256).toLowerCase();
+      const existing = (await listGpsExports()).find((candidate) => candidate.digest === digest);
+      if (existing) { await confirm(existing.id); onProgress(1); return { skipped: true, file: existing, gpsOriginals: await listGpsExports() }; }
+      const appProperties = { [GPS_ARCHIVE_PROPERTY]: GPS_ARCHIVE_PROPERTY_VALUE, [ORIGINAL_DIGEST_PROPERTY]: digest };
+      const lower = String(file.name || "").toLowerCase();
+      const mimeType = file.type || (lower.endsWith(".gpx") ? "application/gpx+xml" : lower.endsWith(".csv") ? "text/csv" : "application/zip");
+      const metadata = { name: file.name || `gps-source-${new Date().toISOString().slice(0, 10)}.gpx`, mimeType, parents: [id], appProperties };
+      const start = await write(`${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,createdTime,size,parents,appProperties`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": mimeType,
+          "X-Upload-Content-Length": String(file.size),
+        },
+        body: JSON.stringify(metadata),
+      });
+      const uploadUrl = start.headers.get("Location");
+      if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
+      const completed = await resumableUpload(write, uploadUrl, file, mimeType, onProgress);
+      const uploaded = originalMetadata({ ...(await completed.json()), appProperties });
+      await confirm(uploaded.id);
+      if (Number(uploaded.size) !== file.size) throw Object.assign(new Error("Incomplete archive"), { code: "driveUpload" });
+      const gpsOriginals = [uploaded, ...(await listGpsExports()).filter((candidate) => candidate.id !== uploaded.id)];
+      return { skipped: false, file: uploaded, gpsOriginals };
     });
-    const uploadUrl = start.headers.get("Location");
-    if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
-    const completed = await resumableUpload(uploadUrl, file, mimeType, onProgress);
-    const uploaded = originalMetadata({ ...(await completed.json()), appProperties });
-    const gpsOriginals = [uploaded, ...(await listGpsExports()).filter((candidate) => candidate.id !== uploaded.id)];
-    return { skipped: false, file: uploaded, gpsOriginals };
   };
 
   const downloadOriginalExport = async (fileId) => {
@@ -575,13 +502,16 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
         file.appProperties?.[GPS_ARCHIVE_PROPERTY] === GPS_ARCHIVE_PROPERTY_VALUE)) {
       throw Object.assign(new Error("No matching original"), { code: "driveFileMissing" });
     }
-    await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,trashed`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ trashed: true }),
-    });
-    const [originals, gpsOriginals] = await Promise.all([listOriginalExports(), listGpsExports()]);
-    return { originals, gpsOriginals };
+    const kind = file.appProperties[GPS_ARCHIVE_PROPERTY] === GPS_ARCHIVE_PROPERTY_VALUE ? "gpsFolderId" : "originalFolderId";
+    return guard.run(kind, async ({ write }) => {
+      await write(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,trashed`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trashed: true }),
+      });
+      const [originals, gpsOriginals] = await Promise.all([listOriginalExports(), listGpsExports()]);
+      return { originals, gpsOriginals };
+    }, { create: false, existing: fileId });
   };
 
   // Append-only. A timeout, partial transfer or concurrent writer can never
@@ -589,27 +519,29 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
   const uploadHistory = async (blob, historyMetadata = {}, onProgress = () => {}) => {
     if (!once && !settings.autoSync) throw reconnect();
     once = false;
-    const folder = await ensureFolder();
-    const appProperties = backupProperties(BACKUP_ROLE_CURRENT, historyMetadata);
-    const metadata = { name: HISTORY_NAME, mimeType: HISTORY_MIME, parents: [folder.id], appProperties };
-    const endpoint = `${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,size,parents`;
-    const start = await request(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": HISTORY_MIME,
-        "X-Upload-Content-Length": String(blob.size),
-      },
-      body: JSON.stringify(metadata),
+    return guard.run("folderId", async ({ id, write, confirm }) => {
+      const appProperties = backupProperties(BACKUP_ROLE_CURRENT, historyMetadata);
+      const metadata = { name: HISTORY_NAME, mimeType: HISTORY_MIME, parents: [id], appProperties };
+      const endpoint = `${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,size,parents`;
+      const start = await write(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": HISTORY_MIME,
+          "X-Upload-Content-Length": String(blob.size),
+        },
+        body: JSON.stringify(metadata),
+      });
+      const uploadUrl = start.headers.get("Location");
+      if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
+      const completed = await resumableUpload(write, uploadUrl, blob, HISTORY_MIME, onProgress);
+      const file = await completed.json();
+      await confirm(file.id);
+      if (!file.id || Number(file.size) !== blob.size) throw Object.assign(new Error("Incomplete backup"), { code: "driveUpload" });
+      const enriched = fileMetadata({ ...file, appProperties });
+      persist({ fileId: file.id, folderId: id, modifiedTime: file.modifiedTime || new Date().toISOString(), size: Number(file.size || blob.size), coverageStartUtc: enriched.coverageStartUtc, coverageEndUtc: enriched.coverageEndUtc, historyVersion: enriched.historyVersion });
+      return { ...settings, file: enriched, backups: await listBackups() };
     });
-    const uploadUrl = start.headers.get("Location");
-    if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
-    const completed = await resumableUpload(uploadUrl, blob, HISTORY_MIME, onProgress);
-    const file = await completed.json();
-    if (!file.id || Number(file.size) !== blob.size) throw Object.assign(new Error("Incomplete backup"), { code: "driveUpload" });
-    const enriched = fileMetadata({ ...file, appProperties });
-    persist({ fileId: file.id, folderId: folder.id, modifiedTime: file.modifiedTime || new Date().toISOString(), size: Number(file.size || blob.size), coverageStartUtc: enriched.coverageStartUtc, coverageEndUtc: enriched.coverageEndUtc, historyVersion: enriched.historyVersion });
-    return { ...settings, file: enriched, backups: await listBackups() };
   };
 
   const downloadHistory = async (fileId = null) => {
@@ -638,10 +570,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     isAuthorised: () => Boolean(valid() && user?.permissionId && accessToken && Date.now() < expiresAt - 60_000),
     identity: () => ({ ...user }),
     allowNextBackup: () => { once = true; },
-    clearConsent: () => {
-      once = false;
-      if (settings) Object.assign(settings, { autoSync: false, archiveOriginals: false, archiveGps: false });
-    },
+    clearConsent,
     settings: () => ({ ...settings }),
     setAutoSync: (autoSync) => persist({ autoSync: Boolean(autoSync) }),
     setArchiveOriginals: (archiveOriginals) => persist({ archiveOriginals: Boolean(archiveOriginals) }),

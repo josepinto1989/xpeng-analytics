@@ -102,3 +102,7 @@ Only synthetic fixtures may be committed. Pull requests containing real
 vehicle data, persistent identifiers, access tokens, credentials, or private
 keys must be rejected and removed from history before publication.
 
+
+## Personal Drive and sharing
+
+With drive.file, the app checks the owner, hierarchy and permissions of visible backup destinations before writes, again before each chunk and after upload. Shared, moved or unverifiable destinations pause sync. Review Manage access on XPENG Analytics in My Drive, its folders and files. Only your account should have access. Save again to recheck and explicitly enable any automatic options you want. Local history and existing backups remain available. No sharing settings are changed. You control sharing in Drive. Changes during transfers or after a save can expose bytes already sent. Keep independent private exports.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-rc.4 — Local candidate
+
+- Pause Drive writes if ownership, hierarchy or sharing cannot be verified. Recheck before each upload chunk and after completion. Keep read-only recovery available and retain drive.file.
+- Restrict independent Pages staging to an explicitly configured organization and manual deployment. No OAuth client or external map tiles in that preview.
+
 ## 3.0.0-rc.3 — Local candidate
 
 - Separate preview storage and disable Drive in staging. Reject stale local saves and keep a previous copy.

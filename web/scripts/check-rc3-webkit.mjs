@@ -8,7 +8,7 @@ const {webkit}=createRequire(import.meta.url)(process.env.XPENG_PLAYWRIGHT);
 const sample=Buffer.from(await (await ownerFixture()).history.arrayBuffer());
 for (const persistent of [true,false]){
  const browser=persistent?{newContext:options=>webkit.launchPersistentContext("",options)}:await webkit.launch();
- const p=await isolatedPage(browser,{viewport:{width:1440,height:960}},resolve('web/dist'));
+ const p=await isolatedPage(browser,{viewport:{width:1440,height:960}},resolve(process.env.XPENG_DIST || 'web/dist'));
  const c=p.context();c.setDefaultTimeout(13000);
  const errors=[];
  c.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,100))});

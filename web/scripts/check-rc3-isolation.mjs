@@ -17,7 +17,7 @@ await ctx.route('**/*',r=>{
  const u=new URL(r.request().url()), parts=u.pathname.split('/');
  if(![origin,other].includes(u.origin)) {external.add(u.host);return r.abort()}
  requests.add(r.request().method()+' '+u.host);
- const root=resolve(parts[1]==='prod'?process.env.XPENG_STABLE_DIST || 'tmp/prod/web/dist':parts[1]==='stage'?process.env.XPENG_STAGE_DIST || 'tmp/staging3':'web/dist');
+ const root=resolve(parts[1]==='prod'?process.env.XPENG_STABLE_DIST || 'tmp/prod/web/dist':parts[1]==='stage'?process.env.XPENG_STAGE_DIST || 'tmp/staging3':process.env.XPENG_DIST || 'web/dist');
  const path=resolve(root,parts.slice(2).join('/')||'index.html');
  return path.startsWith(root+sep)&&existsSync(path)?r.fulfill({path}):r.fulfill({status:404,body:''});
 });

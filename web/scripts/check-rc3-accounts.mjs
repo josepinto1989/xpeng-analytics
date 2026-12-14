@@ -1,3 +1,4 @@
+import { privateFixture } from "./drive-private-fixture.mjs";
 import assert from "node:assert/strict";
 import {launchBrowser,isolatedPage,url} from './rc2-browser.mjs';
 import {fixture} from './synthetic-vehicle-fixture.mjs';
@@ -5,6 +6,7 @@ const b=await launchBrowser(), p=await isolatedPage(b,{viewport:{width:1440,heig
 p.setDefaultTimeout(9000);
 p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,120))});
 try{
+await p.addInitScript({ content: "window.privateFixture = " + privateFixture.toString() });
 await p.addInitScript(()=>{
  localStorage.setItem('xpeng-analytics-tutorial-v1','complete');localStorage.setItem('xpeng-analytics-view-mode','advanced');
  localStorage.setItem('xpeng-analytics.google-drive.v1',JSON.stringify({autoSync:true,archiveOriginals:true,archiveGps:true,fileId:'first-account'}));
@@ -14,6 +16,7 @@ await p.addInitScript(()=>{
  window.fetch=async (u,o={})=>{
   const v=new URL(u,location.href);if(v.origin===location.origin)return local(u,o);
   const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json',...headers}});
+  if(o.cache==="no-store")return window.privateFixture(u,"account-b","folder-b",null,null,window.shared);
   const path=v.pathname;
   if(path.includes('/about'))return json({user:{permissionId:"account-b",displayName:'Second test account',emailAddress:'account-b'}});
   if(path.endsWith('/first-account'))return json({error:{message:'not found'}},404);
@@ -32,6 +35,14 @@ await p.getByRole('button',{name:'Connect Google Drive',exact:true}).first().cli
 const automatic=p.getByRole("checkbox",{name:/Update automatically while connected/});
 await automatic.waitFor();
 assert(!await automatic.isChecked());
+await p.evaluate(()=>{window.shared=true});
+p.once("dialog", dialog=>dialog.accept());
+await automatic.check();
+p.once("dialog", dialog=>dialog.accept());
+await p.getByRole("button",{name:"Save to Drive",exact:true}).first().click();
+await p.getByRole("alert").filter({hasText:/Sync paused/}).first().waitFor();
+assert(!await automatic.isChecked());
+await p.evaluate(()=>{window.shared=false});
 assert.deepEqual(await p.evaluate(()=>events),[["connect","https://www.googleapis.com/auth/drive.file"]]);
 p.once("dialog", dialog=>dialog.dismiss());
 await p.getByRole("button",{name:"Save to Drive",exact:true}).first().click();

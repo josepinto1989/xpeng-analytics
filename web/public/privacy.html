@@ -50,6 +50,7 @@
       <section>
         <h2>Optional Google Drive backup</h2>
         <p>Google Drive is optional. When you explicitly connect your account and save a backup, the browser uploads a new <code>.xpeng</code> history directly to a visible <strong>XPENG Analytics</strong> folder in your own Google Drive.</p>
+        <p>Before writing to your personal Google Drive, the app checks ownership, folder locations and access to visible backup files. If access is shared or cannot be verified, sync pauses. In Drive, use Manage access to check the folder, subfolders and files, then retry saving. The app does not change sharing settings. You control later sharing. Changes during a transfer can expose data already sent, and later sharing can expose existing copies.</p>
         <p>If you separately enable original-file archiving, the app can also create a <strong>Raw Files</strong> folder for original XPENG ZIP exports and an <strong>Original GPX files</strong> folder for imported routes. These options are off until you enable them.</p>
         <ul>
           <li><strong>Access:</strong> the app requests only the <code>drive.file</code> permission, limited to files it creates or that you explicitly open with it.</li>
