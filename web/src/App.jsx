@@ -6,7 +6,7 @@ import { APP_VERSION } from "./version.js";
 import { classifyLocalFiles, createImportPlan } from "./file-selection.js";
 import TutorialOverlay from "./TutorialOverlay.jsx";
 import { completeTutorialMode, nextTutorialMode, readTutorialState, shouldShowDashboardTutorialForHistory, tutorialStates, writeTutorialState } from "./onboarding.js";
-import { createGoogleDriveClient, googleDriveConfiguration, readGoogleDriveSettings } from "./google-drive.js";
+import { driveSessionKey, createGoogleDriveClient, googleDriveConfiguration, readGoogleDriveSettings } from "./google-drive.js";
 import { buildDriveBackupMetadata } from "./drive-backup-metadata.js";
 import { rawSourcesCoverBackup } from "./drive-history-refresh.js";
 import { mergeRawArchiveRegistry } from "./raw-archive-registry.js";
@@ -227,6 +227,37 @@ export default function App() {
   const restoringDriveRef = useRef(false);
   const driveRefreshQueueRef = useRef(null);
   const processDriveRefreshNextRef = useRef(null);
+  const driveExportRef = useRef(null);
+  const driveReadRef = useRef(null);
+  const clearDriveConsent = () => {
+    driveClientRef.current.clearConsent();
+    driveAutoSyncRef.current = driveArchiveOriginalsRef.current = driveArchiveGpsRef.current = false;
+    driveAfterPersistenceRef.current = false;
+    driveExportRef.current = null;
+    setDrive((current) => ({ ...current, autoSync: false, archiveOriginals: false, archiveGps: false }));
+  };
+  const suspendDrive = () => {
+    clearDriveConsent();
+    driveConnectedRef.current = false;
+    setDriveRefreshPrompt(null);
+    setDrive((current) => ({
+      ...current, connected: false, account: null, hasBackup: false, modifiedTime: null,
+      historyVersion: 0, byteLength: 0, coverageStartUtc: null, coverageEndUtc: null,
+      busy: false, backups: [], originals: [], gpsOriginals: [], originalArchiveBusy: false, originalArchiveError: null, error: null,
+    }));
+  };
+  useEffect(() => {
+    const changed = (event) => {
+      if ((event.key === driveSessionKey || event.key === null) && !driveClientRef.current.isAuthorised() && driveConnectedRef.current) {
+        driveClientRef.current.invalidate();
+        suspendDrive();
+        if (driveReadRef.current) stagedHistoryRef.current?.cancel();
+      }
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+
   const tutorialAutoStartedRef = useRef({ landing: false, dashboard: false });
   const detailRequestsRef = useRef(new Set());
   const t = useMemo(() => translator(locale), [locale]);
@@ -360,6 +391,9 @@ export default function App() {
         }, ...current]);
         requestAnimationFrame(() => setTimeout(processNext, 0));
       } else if (message.type === "history_imported") {
+        clearDriveConsent();
+        pendingOriginalArchivesRef.current = [];
+        driveReadRef.current = null;
         const sourceHistoryVersion = Number(message.metadata?.sourceVersion ?? message.metadata?.version ?? 0);
         setDashboardTutorialEligible(shouldShowDashboardTutorialForHistory(sourceHistoryVersion));
         snapshotRef.current = message.snapshot;
@@ -388,16 +422,17 @@ export default function App() {
         processDriveRefreshNextRef.current?.();
       } else if (message.type === "history_refreshed") {
         driveRefreshQueueRef.current = null;
+        driveReadRef.current = null;
+        pendingOriginalArchivesRef.current = [];
+        clearDriveConsent();
         setDashboardTutorialEligible(false);
         snapshotRef.current = message.snapshot;
         setSnapshot(message.snapshot);
         setHistory([{ name: activeFileRef.current?.name ?? "Google Drive", status: "historyRefreshed", rows: message.snapshot?.overview?.tripCount ?? 0 }]);
         activeFileRef.current = null;
-        setDrive((current) => ({ ...current, historyVersion: Number(message.metadata?.version || CURRENT_HISTORY_VERSION), busy: true, error: null }));
-        if (persistenceEnabledRef.current) {
-          driveAfterPersistenceRef.current = true;
-          queuePersistentSave();
-        } else queueDriveSave(false);
+        setDrive((current) => ({ ...current, historyVersion: Number(message.metadata?.version || CURRENT_HISTORY_VERSION), busy: false, error: null }));
+        if (persistenceEnabledRef.current) queuePersistentSave();
+        else setBusy(false);
       } else if (message.type === "additional_imported") {
         const importedFile = activeFileRef.current;
         if (message.kind !== "gps" && importedFile?.name?.toLowerCase().endsWith(".zip")) pendingOriginalArchivesRef.current = rememberSessionArchive(pendingOriginalArchivesRef.current, { kind: "xpeng", file: importedFile, sha256: message.result?.archiveSha256, coverageStartUtc: message.result?.sourceStartUtc, coverageEndUtc: message.result?.sourceEndUtc });
@@ -527,6 +562,12 @@ export default function App() {
           return;
         }
         if (purpose === "drive") {
+          if (!driveExportRef.current || driveExportRef.current !== driveClientRef.current.context()) {
+            suspendDrive();
+            setBusy(false);
+            return;
+          }
+          driveExportRef.current = null;
           const backupMetadata = buildDriveBackupMetadata(snapshotRef.current, message.metadata?.version || 0);
           setDrive((current) => ({ ...current, busy: true, error: null }));
           driveClientRef.current.uploadHistory(blob, backupMetadata, (value) => setProgress({ percent: 68 + Math.round(value * 31), phase: "drive_backup_save", detail: "" })).then((result) => {
@@ -578,6 +619,7 @@ export default function App() {
         setBusy(false);
         setProgress({ percent: 100, phase: "csv_export_complete" });
       } else if (message.type === "reset_complete") {
+        clearDriveConsent();
         additionalQueueRef.current = [];
         pendingOriginalArchivesRef.current = [];
         driveAfterPersistenceRef.current = false;
@@ -641,6 +683,7 @@ export default function App() {
       setDetailTransportFailed(false);
     };
     stageHistoryWorkerRef.current = (mode, pending) => {
+      const session = driveReadRef.current;
       const worker = mode === "legacy" ? createLegacyWorker() : createWorker();
       const stop = () => {
         worker.removeEventListener("message", onCandidateMessage);
@@ -649,19 +692,23 @@ export default function App() {
       };
       const fail = (code, detail) => {
         stop();
+        driveReadRef.current = null;
         worker.terminate();
         onMessage({ data: { type: "error", code, detail } });
       };
       const onCandidateError = () => fail("engine_error");
       const onCandidateMessage = (event) => {
         const { type, code, detail } = event.data || {};
+        if (session && driveClientRef.current.context() !== session) return fail("cancelled");
         if (type === "ready") {
           try {
             worker.postMessage(pending, pending.archive ? [pending.archive] : []);
           } catch {
             fail("engine_error");
           }
-        } else if (type === "history_imported") {
+        } else if (type === "history_refresh_ready" || type === "history_refresh_source_imported") {
+          onMessage(event);
+        } else if (type === "history_imported" || type === "history_refreshed") {
           stop();
           attach(worker, mode);
           onMessage(event);
@@ -713,6 +760,7 @@ export default function App() {
       setProgress({ percent: 100, phase: "complete" });
       return;
     }
+    driveExportRef.current = driveClientRef.current.context();
     exportPurposeRef.current = "drive";
     setBusy(true);
     setError(null);
@@ -842,6 +890,7 @@ export default function App() {
   const importHistoryFile = (selected, followupArchives = [], options = {}) => {
     if (!selected || busy || !engineReady) return;
     if (snapshotRef.current && !options.skipConfirm && !window.confirm(t("replaceWithHistoryConfirm"))) return;
+    if (!restoringDriveRef.current) driveReadRef.current = null;
     historyFollowupQueueRef.current = followupArchives;
     activeFileRef.current = selected;
     cancelRequestedRef.current = false;
@@ -869,7 +918,7 @@ export default function App() {
       }
       if (mode === "native") {
         const message = { type: "import_history", filename: selected.name, file: selected };
-        if (workerModeRef.current === mode) workerRef.current.postMessage(message);
+        if (workerModeRef.current === mode && !restoringDriveRef.current) workerRef.current.postMessage(message);
         else stageHistoryWorkerRef.current(mode, message);
         return;
       }
@@ -1004,12 +1053,13 @@ export default function App() {
   };
 
   const authoriseGoogleDrive = async ({ prompt = "select_account" } = {}) => {
-    if (!drive.configured || drive.busy) return false;
+    if (!drive.configured || drive.busy || busy) return false;
+    suspendDrive();
     setDrive((current) => ({ ...current, busy: true, error: null }));
     try {
       await driveClientRef.current.authorise({ prompt });
-      driveConnectedRef.current = true;
       const backup = await driveClientRef.current.refreshBackup();
+      driveConnectedRef.current = true;
       setDrive((current) => ({
         ...current,
         connected: true,
@@ -1035,26 +1085,42 @@ export default function App() {
     }
   };
 
-  const connectGoogleDrive = async () => {
-    const connected = await authoriseGoogleDrive({ prompt: "select_account" });
-    if (connected && sessionArchivesToUpload(pendingOriginalArchivesRef.current, { archiveOriginals: driveArchiveOriginalsRef.current, archiveGps: driveArchiveGpsRef.current }).length) await completeDataChange();
-    return connected;
+  const connectGoogleDrive = () => authoriseGoogleDrive({ prompt: "select_account" });
+
+  const confirmDestination = (kind) => {
+    const client = driveClientRef.current;
+    const session = client.context();
+    if (!session) { suspendDrive(); return false; }
+    const account = client.identity();
+    const label = account.emailAddress || account.permissionId;
+    const accepted = window.confirm(t("driveConfirmDestination").replace("{kind}", t(kind)).replace("{account}", label));
+    if (client.context() !== session) { suspendDrive(); return false; }
+    return accepted;
   };
 
   const saveGoogleDrive = async () => {
     if (!snapshotRef.current || busy || drive.busy) return;
     const authorised = driveClientRef.current.isAuthorised() || await authoriseGoogleDrive({ prompt: "select_account" });
-    if (authorised) queueDriveSave(false);
+    if (authorised && confirmDestination("driveSave")) {
+      driveClientRef.current.allowNextBackup();
+      queueDriveSave(false);
+    }
   };
 
   const importDriveHistory = (metadata, blob) => {
     setDriveRefreshPrompt(null);
+    if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) {
+      suspendDrive();
+      setBusy(false);
+      return;
+    }
     restoringDriveRef.current = true;
     const file = new File([blob], metadata.name || "xpeng-analytics-history.xpeng", { type: "application/octet-stream" });
     importHistoryFile(file, [], { skipConfirm: true });
   };
 
   const failDriveHistoryRefresh = (driveError) => {
+    stagedHistoryRef.current?.cancel();
     console.error("Could not refresh the Google Drive history:", driveError);
     driveRefreshQueueRef.current = null;
     if (["driveReconnect", "driveAuthorisation"].includes(driveError.code)) driveConnectedRef.current = false;
@@ -1067,7 +1133,7 @@ export default function App() {
     const queue = driveRefreshQueueRef.current;
     if (!queue || queue.downloading) return;
     if (queue.index >= queue.sources.length) {
-      workerRef.current.postMessage({ type: "refresh_history_finish" });
+      stagedHistoryRef.current.worker.postMessage({ type: "refresh_history_finish" });
       return;
     }
     const index = queue.index, source = queue.sources[index];
@@ -1079,7 +1145,7 @@ export default function App() {
       queue.index += 1;
       queue.downloading = false;
       const file = new File([result.blob], result.file.name || source.name, { type: result.file.mimeType || result.blob.type || "application/octet-stream" });
-      workerRef.current.postMessage({ type: "refresh_history_source", kind: source.kind, file, filename: file.name, index, total: queue.sources.length, processingProfile: processingProfile() });
+      stagedHistoryRef.current.worker.postMessage({ type: "refresh_history_source", kind: source.kind, file, filename: file.name, index, total: queue.sources.length, processingProfile: processingProfile() });
     } catch (driveError) {
       failDriveHistoryRefresh(driveError);
     }
@@ -1088,6 +1154,7 @@ export default function App() {
   const refreshDriveHistory = async () => {
     const pending = driveRefreshPrompt;
     if (!pending?.canRefresh || busy) return;
+    if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) return suspendDrive();
     setDriveRefreshPrompt(null);
     setDrive((current) => ({ ...current, busy: true, error: null }));
     setBusy(true);
@@ -1100,7 +1167,7 @@ export default function App() {
       ];
       activeFileRef.current = new File([pending.blob], pending.metadata.name || "xpeng-analytics-history.xpeng", { type: "application/octet-stream" });
       driveRefreshQueueRef.current = { sources, index: 0, downloading: false };
-      workerRef.current.postMessage({ type: "refresh_history_begin", history: pending.blob });
+      stageHistoryWorkerRef.current("native", { type: "refresh_history_begin", history: pending.blob });
     } catch (driveError) {
       failDriveHistoryRefresh(driveError);
     }
@@ -1109,12 +1176,14 @@ export default function App() {
   const openGoogleDrive = async (backupId = null) => {
     if (busy || drive.busy || !engineReady) return;
     if (snapshotRef.current && !window.confirm(t("replaceWithHistoryConfirm"))) return;
-    const authorised = driveClientRef.current.isAuthorised() || await authoriseGoogleDrive({ prompt: "select_account" });
-    if (!authorised) return;
+    if (!driveClientRef.current.isAuthorised()) {
+      if (!await authoriseGoogleDrive({ prompt: "select_account" }) || backupId) return;
+    }
     setDrive((current) => ({ ...current, busy: true, error: null }));
     setBusy(true);
     setProgress({ percent: 5, phase: "drive_backup_open" });
     try {
+      driveReadRef.current = driveClientRef.current.context();
       const { file: metadata, blob } = await driveClientRef.current.downloadHistory(backupId);
       setDrive((current) => ({
         ...current,
@@ -1147,25 +1216,20 @@ export default function App() {
 
   const disconnectGoogleDrive = () => {
     driveClientRef.current.disconnect();
-    driveClientRef.current.setAutoSync(false);
-    driveClientRef.current.setArchiveOriginals(false);
-    driveClientRef.current.setArchiveGps(false);
-    driveConnectedRef.current = false;
-    driveAutoSyncRef.current = false;
-    driveArchiveOriginalsRef.current = false;
-    driveArchiveGpsRef.current = false;
-    setDrive((current) => ({ ...current, connected: false, busy: false, autoSync: false, archiveOriginals: false, archiveGps: false, account: null, backups: [], originals: [], gpsOriginals: [], originalArchiveBusy: false, originalArchiveError: null, error: null }));
+    suspendDrive();
   };
 
   const toggleGoogleDriveAutoSync = (enabled) => {
-    const next = Boolean(enabled && driveConnectedRef.current);
+    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
+    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveAutoSync"));
     driveClientRef.current.setAutoSync(next);
     driveAutoSyncRef.current = next;
     setDrive((current) => ({ ...current, autoSync: next, error: null }));
   };
 
   const toggleGoogleDriveOriginalArchive = (enabled) => {
-    const next = Boolean(enabled && driveConnectedRef.current);
+    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
+    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveOriginalArchive"));
     driveClientRef.current.setArchiveOriginals(next);
     driveArchiveOriginalsRef.current = next;
     setDrive((current) => ({ ...current, archiveOriginals: next, originalArchiveError: null, error: null }));
@@ -1173,7 +1237,8 @@ export default function App() {
   };
 
   const toggleGoogleDriveGpsArchive = (enabled) => {
-    const next = Boolean(enabled && driveConnectedRef.current);
+    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
+    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveGpsArchive"));
     driveClientRef.current.setArchiveGps(next);
     driveArchiveGpsRef.current = next;
     setDrive((current) => ({ ...current, archiveGps: next, originalArchiveError: null, error: null }));

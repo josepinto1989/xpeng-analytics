@@ -27,9 +27,9 @@ const ORIGINAL_COVERAGE_END_PROPERTY = "sourceCoverageEnd";
 const GPS_FOLDER_NAME = "Original GPX files";
 const GPS_ARCHIVE_PROPERTY = "xpengOriginalGps";
 const GPS_ARCHIVE_PROPERTY_VALUE = "1";
-const RECOVERY_LIMIT = 0;
+const SESSION_KEY = storageKey("xpeng-analytics.drive-session.v2");
 const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
-const SETTINGS_KEY = storageKey("xpeng-analytics.google-drive.v1");
+const SETTINGS_KEY = storageKey("xpeng-analytics.google-drive.v2");
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 
 const defaultStorage = typeof localStorage === "undefined" ? null : localStorage;
@@ -74,12 +74,13 @@ export function googleDriveConfiguration(clientId = defaultClientId) {
   return { configured: !staging && Boolean(clientId), clientId };
 }
 
-export function readGoogleDriveSettings(storage = defaultStorage) {
-  const stored = readJson(storage, SETTINGS_KEY);
+export function readGoogleDriveSettings(storage = defaultStorage, permissionId = null) {
+  const cached = permissionId && readJson(storage, SETTINGS_KEY);
+  const stored = cached && cached.permissionId === permissionId ? cached : {};
   return {
-    autoSync: stored.autoSync === true,
-    archiveOriginals: stored.archiveOriginals === true,
-    archiveGps: stored.archiveGps === true,
+    autoSync: false,
+    archiveOriginals: false,
+    archiveGps: false,
     folderId: typeof stored.folderId === "string" ? stored.folderId : null,
     originalFolderId: typeof stored.originalFolderId === "string" ? stored.originalFolderId : null,
     gpsFolderId: typeof stored.gpsFolderId === "string" ? stored.gpsFolderId : null,
@@ -98,19 +99,95 @@ export function createGoogleDriveClient({
   storage = defaultStorage,
   loadIdentity = null,
 } = {}) {
-  let accessToken = null;
-  let expiresAt = 0;
-  let tokenClient = null;
-  let identityPromise = null;
-  let settings = readGoogleDriveSettings(storage);
-
-  const persist = (updates) => {
-    settings = { ...settings, ...updates };
-    writeJson(storage, SETTINGS_KEY, settings);
-    return { ...settings };
+  let session;
+  const configured = () => !staging && Boolean(clientId && fetchImpl);
+  const required = () => {
+    if (!session?.isAuthorised()) throw reconnect();
+    return session;
+  };
+  const disconnect = () => {
+    session?.close(true);
+    session = null;
+  };
+  // Each attempt owns its token, signal and destination. Never install a
+  // replacement token in a closure reachable by an earlier asynchronous task.
+  const authorise = async (options) => {
+    if (!configured()) throw Object.assign(new Error("Drive unavailable"), { code: "driveNotConfigured" });
+    session?.close();
+    const id = crypto.randomUUID();
+    try {
+      storage.setItem(SESSION_KEY, id);
+    } catch { throw reconnect(); }
+    const attempt = createSession({ clientId, fetchImpl, storage, loadIdentity, id });
+    session = attempt;
+    try {
+      await attempt.authorise(options);
+      if (required() !== attempt) throw reconnect();
+      return true;
+    } catch (error) {
+      attempt.close();
+      throw error;
+    }
   };
 
-  const configured = () => !staging && Boolean(clientId && fetchImpl);
+  const invoke = (method) => async (...args) => {
+    const current = required();
+    const result = await current[method](...args);
+    if (required() !== current) throw reconnect();
+    return result;
+  };
+  return {
+    configured, authorise, disconnect,
+    invalidate: () => session?.close(),
+    isAuthorised: () => Boolean(session?.isAuthorised()),
+    context: () => session?.isAuthorised() ? session : null,
+    identity: () => required().identity(),
+    settings: () => required().settings(),
+    clearConsent: () => session?.clearConsent(),
+    allowNextBackup: () => required().allowNextBackup(),
+    setAutoSync: (value) => required().setAutoSync(value),
+    setArchiveOriginals: (value) => required().setArchiveOriginals(value),
+    setArchiveGps: (value) => required().setArchiveGps(value),
+    refreshBackup: invoke("refreshBackup"),
+    listBackups: invoke("listBackups"),
+    listOriginalExports: invoke("listOriginalExports"),
+    listGpsExports: invoke("listGpsExports"),
+    uploadOriginalExport: invoke("uploadOriginalExport"),
+    uploadGpsExport: invoke("uploadGpsExport"),
+    downloadOriginalExport: invoke("downloadOriginalExport"),
+    deleteOriginalExport: invoke("deleteOriginalExport"),
+    uploadHistory: invoke("uploadHistory"),
+    downloadHistory: invoke("downloadHistory"),
+  };
+}
+
+export const driveSessionKey = SESSION_KEY;
+const reconnect = () => Object.assign(new Error("Drive session changed"), { code: "driveReconnect" });
+
+function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
+  const controller = new AbortController();
+  let accessToken, expiresAt, user, identityPromise, settings, once = false;
+  const valid = () => {
+    try {
+      return !controller.signal.aborted && storage.getItem(SESSION_KEY) === id;
+    } catch { return false; }
+  };
+  const check = () => {
+    if (!valid() || !accessToken || !(Date.now() < expiresAt - 60_000)) throw reconnect();
+  };
+  const close = (revoke = false) => {
+    const token = accessToken;
+    controller.abort();
+    accessToken = null;
+    if (token && revoke) globalThis.google?.accounts?.oauth2?.revoke?.(token, () => {});
+  };
+  const persist = (updates) => {
+    check();
+    settings = { ...settings, ...updates };
+    const { autoSync, archiveOriginals, archiveGps, ...destination } = settings;
+    writeJson(storage, SETTINGS_KEY, { ...destination, permissionId: user.permissionId });
+    return { ...settings };
+  };
 
   const loadGoogleIdentity = async () => {
     if (loadIdentity) return loadIdentity();
@@ -134,10 +211,9 @@ export function createGoogleDriveClient({
   };
 
   const authorise = async ({ prompt = "select_account" } = {}) => {
-    if (!configured()) throw Object.assign(new Error("Google Drive is not configured."), { code: "driveNotConfigured" });
-    if (accessToken && Date.now() < expiresAt - 60_000) return true;
     const googleApi = await loadGoogleIdentity();
-    return new Promise((resolve, reject) => {
+    if (!valid()) throw reconnect();
+    await new Promise((resolve, reject) => {
       let settled = false;
       const callback = (response) => {
         if (settled) return;
@@ -146,6 +222,7 @@ export function createGoogleDriveClient({
           reject(Object.assign(new Error(response?.error_description || response?.error || "Google authorisation was not completed."), { code: response?.error === "access_denied" ? "driveAccessDenied" : "driveAuthorisation" }));
           return;
         }
+        if (!valid()) return reject(reconnect());
         accessToken = response.access_token;
         expiresAt = Date.now() + Math.max(60, Number(response.expires_in || 3600)) * 1000;
         resolve(true);
@@ -155,20 +232,30 @@ export function createGoogleDriveClient({
         settled = true;
         reject(Object.assign(new Error(response?.message || response?.type || "Google authorisation was not completed."), { code: response?.type === "popup_closed" ? "driveAccessDenied" : "driveAuthorisation" }));
       };
-      tokenClient = googleApi.accounts.oauth2.initTokenClient({ client_id: clientId, scope: DRIVE_SCOPE, callback, error_callback });
+      const tokenClient = googleApi.accounts.oauth2.initTokenClient({ client_id: clientId, scope: DRIVE_SCOPE, callback, error_callback });
       tokenClient.requestAccessToken({ prompt });
     });
+    user = await account();
+    check();
+    if (typeof user?.permissionId !== "string" || !user.permissionId.trim()) throw reconnect();
+    settings = readGoogleDriveSettings(storage, user.permissionId);
   };
 
   const request = async (url, options = {}, allowedStatuses = []) => {
-    if (!accessToken || Date.now() >= expiresAt - 60_000) throw Object.assign(new Error("Google Drive needs to be reconnected."), { code: "driveReconnect" });
+    check();
     let response;
     try {
-      response = await fetchImpl(url, { ...options, headers: { Authorization: `Bearer ${accessToken}`, ...(options.headers || {}) } });
+      response = await fetchImpl(url, { ...options, signal: controller.signal, headers: { Authorization: `Bearer ${accessToken}`, ...(options.headers || {}) } });
     } catch (cause) {
+      check();
       throw Object.assign(new Error("Google Drive could not be reached.", { cause }), { code: "driveNetwork" });
     }
-    if (!response.ok && !allowedStatuses.includes(response.status)) throw parseDriveError(response, await responsePayload(response));
+    check();
+    if (!response.ok && !allowedStatuses.includes(response.status)) {
+      const error = parseDriveError(response, await responsePayload(response));
+      if (error.code === "driveAuthorisation") close();
+      throw error;
+    }
     return response;
   };
 
@@ -216,13 +303,21 @@ export function createGoogleDriveClient({
   };
 
   const listFiles = async (q) => {
-    const fields = "files(id,name,mimeType,modifiedTime,createdTime,size,parents,appProperties)";
-    const response = await request(`${DRIVE_API}/files?${driveQuery({ q, spaces: "drive", fields, orderBy: "modifiedTime desc", pageSize: "1000" })}`);
-    return (await response.json()).files || [];
+    const fields = "nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,size,parents,appProperties)";
+    const files = [];
+    let pageToken;
+    do {
+      const query = driveQuery({ q, spaces: "drive", fields, orderBy: "modifiedTime desc", pageSize: "1000", ...(pageToken && { pageToken }) });
+      const response = await request(`${DRIVE_API}/files?${query}`);
+      const page = await response.json();
+      files.push(...(page.files || []));
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    return files;
   };
 
   const account = async () => {
-    const response = await request(`${DRIVE_API}/about?fields=user(displayName,emailAddress,photoLink)`);
+    const response = await request(`${DRIVE_API}/about?fields=user(permissionId,displayName,emailAddress,photoLink)`);
     return (await response.json()).user || null;
   };
 
@@ -353,36 +448,8 @@ export function createGoogleDriveClient({
   };
 
   const findBackup = async () => {
-    // Prefer the exact ID returned by the upload. Drive list queries can take a
-    // short time to reflect a newly created file, especially after a refresh.
-    if (settings.fileId) {
-      try {
-        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.fileId)}?fields=id,name,modifiedTime,createdTime,size,parents,trashed,appProperties`);
-        const file = await response.json();
-        if (!file.trashed) return rememberBackup(file);
-      } catch (error) {
-        if (error.code !== "driveFileMissing") throw error;
-        persist({ fileId: null, modifiedTime: null, size: 0 });
-      }
-    }
-
-    // appProperties are private to this OAuth application and provide a
-    // stable cross-device lookup without relying on a particular folder ID.
-    const markedFiles = await listFiles(`appProperties has { key='${HISTORY_APP_PROPERTY}' and value='${HISTORY_APP_PROPERTY_VALUE}' } and trashed=false`);
-    const markedCurrent = markedFiles.find((file) => file.appProperties?.[BACKUP_ROLE_PROPERTY] === BACKUP_ROLE_CURRENT || file.name === HISTORY_NAME);
-    if (markedCurrent) return rememberBackup(markedCurrent);
-
-    // Backwards compatibility for backups created before appProperties were
-    // added. With drive.file this still searches only files available to the
-    // application, not the user's entire Drive.
-    const namedFiles = await listFiles(`name='${escapeDriveQuery(HISTORY_NAME)}' and trashed=false`);
-    if (namedFiles.length) return rememberBackup(namedFiles[0]);
-
-    const folder = await findFolder();
-    if (!folder) return null;
-    const files = await listFiles(`name='${escapeDriveQuery(HISTORY_NAME)}' and '${escapeDriveQuery(folder.id)}' in parents and trashed=false`);
-    const file = files[0] || null;
-    return rememberBackup(file, folder.id);
+    const latest = (await listBackups()).find((file) => file.role === BACKUP_ROLE_CURRENT);
+    return rememberBackup(latest);
   };
 
   const listBackups = async () => {
@@ -391,7 +458,19 @@ export function createGoogleDriveClient({
       ? []
       : await listFiles(`name='${escapeDriveQuery(HISTORY_NAME)}' and trashed=false`);
     const unique = new Map([...marked, ...named].map((file) => [file.id, fileMetadata(file)]));
-    return [...unique.values()].sort((a, b) => String(b.modifiedTime || b.createdTime || "").localeCompare(String(a.modifiedTime || a.createdTime || "")));
+    // Include a just-created file even while Drive search is catching up.
+    if (settings.fileId && !unique.has(settings.fileId)) {
+      try {
+        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.fileId)}?fields=id,name,modifiedTime,createdTime,size,parents,trashed,appProperties`);
+        const file = await response.json();
+        if (!file.trashed && file.name === HISTORY_NAME) unique.set(file.id, fileMetadata(file));
+      } catch (error) {
+        if (error.code !== "driveFileMissing") throw error;
+      }
+    }
+    const files = [...unique.values()].sort((a, b) => String(b.modifiedTime || b.createdTime || "").localeCompare(String(a.modifiedTime || a.createdTime || "")) || b.id.localeCompare(a.id));
+    const newest = files.find((file) => file.role === BACKUP_ROLE_CURRENT);
+    return files.map((file) => file === newest ? file : { ...file, role: BACKUP_ROLE_RECOVERY });
   };
 
   const originalMetadata = (file) => ({
@@ -428,6 +507,7 @@ export function createGoogleDriveClient({
   };
 
   const uploadOriginalExport = async (file, { sha256, coverageStartUtc = null, coverageEndUtc = null, onProgress = () => {} } = {}) => {
+    if (!settings.archiveOriginals) throw reconnect();
     if (!(file instanceof Blob) || !file.size || !sha256) throw Object.assign(new Error("The original XPENG export is invalid."), { code: "driveOriginalInvalid" });
     const digest = String(sha256).toLowerCase();
     const existing = (await listOriginalExports()).find((candidate) => candidate.digest === digest);
@@ -458,6 +538,7 @@ export function createGoogleDriveClient({
   };
 
   const uploadGpsExport = async (file, { sha256, onProgress = () => {} } = {}) => {
+    if (!settings.archiveGps) throw reconnect();
     if (!(file instanceof Blob) || !file.size || !sha256) throw Object.assign(new Error("The original GPS source is invalid."), { code: "driveGpsInvalid" });
     const digest = String(sha256).toLowerCase();
     const existing = (await listGpsExports()).find((candidate) => candidate.digest === digest);
@@ -503,43 +584,17 @@ export function createGoogleDriveClient({
     return { originals, gpsOriginals };
   };
 
-  const recoveryName = (date = new Date()) => `xpeng-analytics-recovery-${date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}.xpeng`;
-
-  const preserveCurrent = async (current) => {
-    if (!current) return null;
-    const properties = backupProperties(BACKUP_ROLE_RECOVERY, fileMetadata(current));
-    const response = await request(`${DRIVE_API}/files/${encodeURIComponent(current.id)}/copy?fields=id,name,modifiedTime,createdTime,size,parents,appProperties`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: recoveryName(), appProperties: properties }),
-    });
-    return fileMetadata(await response.json());
-  };
-
-  const pruneRecoveries = async () => {
-    const files = (await listBackups()).filter((file) => file.role === BACKUP_ROLE_RECOVERY);
-    for (const file of files.slice(RECOVERY_LIMIT)) {
-      await request(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trashed: true }),
-      });
-    }
-  };
-
+  // Append-only. A timeout, partial transfer or concurrent writer can never
+  // replace the last good object. Previous versions remain available by ID.
   const uploadHistory = async (blob, historyMetadata = {}, onProgress = () => {}) => {
+    if (!once && !settings.autoSync) throw reconnect();
+    once = false;
     const folder = await ensureFolder();
-    const current = await findBackup();
-    if (current && RECOVERY_LIMIT > 0) await preserveCurrent(current);
     const appProperties = backupProperties(BACKUP_ROLE_CURRENT, historyMetadata);
-    const metadata = current
-      ? { name: HISTORY_NAME, appProperties }
-      : { name: HISTORY_NAME, mimeType: HISTORY_MIME, parents: [folder.id], appProperties };
-    const endpoint = current
-      ? `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(current.id)}?uploadType=resumable&fields=id,name,modifiedTime,size,parents`
-      : `${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,size,parents`;
+    const metadata = { name: HISTORY_NAME, mimeType: HISTORY_MIME, parents: [folder.id], appProperties };
+    const endpoint = `${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,modifiedTime,size,parents`;
     const start = await request(endpoint, {
-      method: current ? "PATCH" : "POST",
+      method: "POST",
       headers: {
         "Content-Type": "application/json; charset=UTF-8",
         "X-Upload-Content-Type": HISTORY_MIME,
@@ -551,9 +606,9 @@ export function createGoogleDriveClient({
     if (!uploadUrl) throw Object.assign(new Error("Google Drive did not return an upload location."), { code: "driveUpload" });
     const completed = await resumableUpload(uploadUrl, blob, HISTORY_MIME, onProgress);
     const file = await completed.json();
+    if (!file.id || Number(file.size) !== blob.size) throw Object.assign(new Error("Incomplete backup"), { code: "driveUpload" });
     const enriched = fileMetadata({ ...file, appProperties });
     persist({ fileId: file.id, folderId: folder.id, modifiedTime: file.modifiedTime || new Date().toISOString(), size: Number(file.size || blob.size), coverageStartUtc: enriched.coverageStartUtc, coverageEndUtc: enriched.coverageEndUtc, historyVersion: enriched.historyVersion });
-    try { await pruneRecoveries(); } catch { /* The current backup succeeded; cleanup can be retried later. */ }
     return { ...settings, file: enriched, backups: await listBackups() };
   };
 
@@ -567,28 +622,26 @@ export function createGoogleDriveClient({
     if (!file) throw Object.assign(new Error("No XPENG Analytics backup was found."), { code: "driveNoBackup" });
     const response = await request(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
     const blob = await response.blob();
-    if (file.role === BACKUP_ROLE_CURRENT || file.name === HISTORY_NAME) persist({ fileId: file.id, modifiedTime: file.modifiedTime || settings.modifiedTime, size: Number(file.size || blob.size), coverageStartUtc: file.coverageStartUtc, coverageEndUtc: file.coverageEndUtc, historyVersion: file.historyVersion });
+    if (Number(file.size) && Number(file.size) !== blob.size) throw Object.assign(new Error("Incomplete download"), { code: "driveDownload" });
+    if (!fileId) persist({ fileId: file.id, modifiedTime: file.modifiedTime || settings.modifiedTime, size: Number(file.size || blob.size), coverageStartUtc: file.coverageStartUtc, coverageEndUtc: file.coverageEndUtc, historyVersion: file.historyVersion });
     return { file, blob };
   };
 
   const refreshBackup = async () => {
     const file = await findBackup();
-    const [user, backups, originals, gpsOriginals] = await Promise.all([account(), listBackups(), listOriginalExports(), listGpsExports()]);
+    const [backups, originals, gpsOriginals] = await Promise.all([listBackups(), listOriginalExports(), listGpsExports()]);
     return { ...settings, exists: Boolean(file), file, user, backups, originals, gpsOriginals };
   };
 
-  const disconnect = () => {
-    const token = accessToken;
-    accessToken = null;
-    expiresAt = 0;
-    if (token && globalThis.google?.accounts?.oauth2?.revoke) globalThis.google.accounts.oauth2.revoke(token, () => {});
-  };
-
   return {
-    configured,
-    authorise,
-    disconnect,
-    isAuthorised: () => Boolean(accessToken && Date.now() < expiresAt - 60_000),
+    authorise, close,
+    isAuthorised: () => Boolean(valid() && user?.permissionId && accessToken && Date.now() < expiresAt - 60_000),
+    identity: () => ({ ...user }),
+    allowNextBackup: () => { once = true; },
+    clearConsent: () => {
+      once = false;
+      if (settings) Object.assign(settings, { autoSync: false, archiveOriginals: false, archiveGps: false });
+    },
     settings: () => ({ ...settings }),
     setAutoSync: (autoSync) => persist({ autoSync: Boolean(autoSync) }),
     setArchiveOriginals: (archiveOriginals) => persist({ archiveOriginals: Boolean(archiveOriginals) }),
@@ -607,5 +660,5 @@ export function createGoogleDriveClient({
   };
 }
 
-export const googleDriveConstants = { DRIVE_SCOPE, FOLDER_NAME, HISTORY_NAME, HISTORY_MIME, HISTORY_APP_PROPERTY, HISTORY_APP_PROPERTY_VALUE, BACKUP_ROLE_PROPERTY, BACKUP_ROLE_CURRENT, BACKUP_ROLE_RECOVERY, COVERAGE_START_PROPERTY, COVERAGE_END_PROPERTY, HISTORY_VERSION_PROPERTY, IMPORT_COUNT_PROPERTY, ORIGINAL_FOLDER_NAME, LEGACY_ORIGINAL_FOLDER_NAME, ORIGINAL_ARCHIVE_PROPERTY, ORIGINAL_ARCHIVE_PROPERTY_VALUE, ORIGINAL_DIGEST_PROPERTY, ORIGINAL_COVERAGE_START_PROPERTY, ORIGINAL_COVERAGE_END_PROPERTY, GPS_FOLDER_NAME, GPS_ARCHIVE_PROPERTY, GPS_ARCHIVE_PROPERTY_VALUE, RECOVERY_LIMIT };
+export const googleDriveConstants = { DRIVE_SCOPE, FOLDER_NAME, HISTORY_NAME, HISTORY_MIME, HISTORY_APP_PROPERTY, HISTORY_APP_PROPERTY_VALUE, BACKUP_ROLE_PROPERTY, BACKUP_ROLE_CURRENT, BACKUP_ROLE_RECOVERY, COVERAGE_START_PROPERTY, COVERAGE_END_PROPERTY, HISTORY_VERSION_PROPERTY, IMPORT_COUNT_PROPERTY, ORIGINAL_FOLDER_NAME, LEGACY_ORIGINAL_FOLDER_NAME, ORIGINAL_ARCHIVE_PROPERTY, ORIGINAL_ARCHIVE_PROPERTY_VALUE, ORIGINAL_DIGEST_PROPERTY, ORIGINAL_COVERAGE_START_PROPERTY, ORIGINAL_COVERAGE_END_PROPERTY, GPS_FOLDER_NAME, GPS_ARCHIVE_PROPERTY, GPS_ARCHIVE_PROPERTY_VALUE };
 export const googleDriveTestHelpers = { escapeDriveQuery, driveQuery, SETTINGS_KEY };

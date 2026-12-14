@@ -35,7 +35,7 @@ const jsonResponse = (value, init = {}) => new Response(JSON.stringify(value), {
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url: String(url), method: options.method || "GET", authorization: options.headers?.Authorization, body: options.body });
   assert.equal(options.headers?.Authorization, "Bearer unit-test-token");
-  if (String(url).includes("/about?")) return jsonResponse({ user: { displayName: "Test Driver", emailAddress: "synthetic-account" } });
+  if (String(url).includes("/about?")) return jsonResponse({ user: { permissionId: "unit", displayName: "Test Driver", emailAddress: "synthetic-account" } });
   if (String(url).includes("/upload/drive/v3/files") && ["POST", "PATCH"].includes(options.method)) {
     const metadata = JSON.parse(options.body);
     pendingUpload = metadata.appProperties?.[googleDriveConstants.GPS_ARCHIVE_PROPERTY] ? "gps" : metadata.appProperties?.[googleDriveConstants.ORIGINAL_ARCHIVE_PROPERTY] ? "original" : "history";
@@ -48,6 +48,7 @@ const fetchImpl = async (url, options = {}) => {
       failNextUpload = false;
       throw new TypeError("Simulated interrupted upload");
     }
+    if (backupCreated) recoveryFiles.push({ id: "older-" + recoveryFiles.length, name: googleDriveConstants.HISTORY_NAME, modifiedTime: "2026-10-17T12:00:00Z", size: String(backupPayload.size) });
     backupCreated = true;
     storedHistory = new Blob([await options.body.arrayBuffer()]);
     assert.deepEqual(new Uint8Array(await options.body.arrayBuffer()), new Uint8Array(await backupPayload.arrayBuffer()));
@@ -148,26 +149,27 @@ assert.equal(initial.exists, false);
 assert.equal(initial.user.emailAddress, "synthetic-account");
 const metadata = { coverageStartUtc: "2026-09-01T00:00:00.000Z", coverageEndUtc: "2026-10-18T12:00:00.000Z", historyVersion: 8, importCount: 3 };
 const uploadProgress = [];
+client.setAutoSync(true);
 const uploaded = await client.uploadHistory(backupPayload, metadata, (value) => uploadProgress.push(value));
 assert.equal(uploaded.file.id, "backup-1");
 assert.deepEqual(uploadProgress, [0, 1]);
 assert.equal(uploaded.file.historyVersion, 8);
-assert.equal(readGoogleDriveSettings(storage).fileId, "backup-1");
+assert.equal(readGoogleDriveSettings(storage, "unit").fileId, "backup-1");
 const uploadStartCall = calls.find((call) => call.method === "POST" && call.url.includes("upload/drive/v3/files"));
 assert.equal(JSON.parse(uploadStartCall.body).appProperties[googleDriveConstants.HISTORY_APP_PROPERTY], googleDriveConstants.HISTORY_APP_PROPERTY_VALUE);
 assert.equal(JSON.parse(uploadStartCall.body).appProperties[googleDriveConstants.BACKUP_ROLE_PROPERTY], googleDriveConstants.BACKUP_ROLE_CURRENT);
 
 const updated = await client.uploadHistory(backupPayload, { ...metadata, coverageEndUtc: "2026-10-25T12:00:00.000Z", importCount: 4 });
-assert.equal(updated.backups.filter((file) => file.role === googleDriveConstants.BACKUP_ROLE_RECOVERY).length, 0);
+assert.equal(updated.backups.filter((file) => file.role === googleDriveConstants.BACKUP_ROLE_RECOVERY).length, 1);
 assert.equal(updated.backups.find((file) => file.role === googleDriveConstants.BACKUP_ROLE_CURRENT).coverageEndUtc, "2026-10-25T12:00:00.000Z");
 for (let index = 0; index < 4; index += 1) await client.uploadHistory(backupPayload, { ...metadata, coverageEndUtc: `2026-10-${26 + index}T12:00:00.000Z`, importCount: 5 + index });
-assert.equal((await client.listBackups()).filter((file) => file.role === googleDriveConstants.BACKUP_ROLE_RECOVERY).length, googleDriveConstants.RECOVERY_LIMIT);
+assert.equal((await client.listBackups()).filter((file) => file.role === googleDriveConstants.BACKUP_ROLE_RECOVERY).length, 5);
 failNextUpload = true;
 const resumed = await client.uploadHistory(backupPayload, metadata);
 assert.equal(resumed.file.id, "backup-1");
 
 client.setArchiveOriginals(true);
-assert.equal(readGoogleDriveSettings(storage).archiveOriginals, true);
+assert.equal(readGoogleDriveSettings(storage).archiveOriginals, false);
 const originalDigest = "a".repeat(64);
 const archived = await client.uploadOriginalExport(originalPayload, { sha256: originalDigest, coverageStartUtc: "2026-10-01T00:00:00Z", coverageEndUtc: "2026-10-26T00:00:00Z" });
 assert.equal(archived.skipped, false);
@@ -180,7 +182,7 @@ assert.deepEqual(new Uint8Array(await originalDownload.blob.arrayBuffer()), new 
 assert.equal((await client.deleteOriginalExport("original-1")).originals.length, 0);
 
 client.setArchiveGps(true);
-assert.equal(readGoogleDriveSettings(storage).archiveGps, true);
+assert.equal(readGoogleDriveSettings(storage).archiveGps, false);
 const gpsDigest = "b".repeat(64);
 const gpsArchived = await client.uploadGpsExport(gpsPayload, { sha256: gpsDigest });
 assert.equal(gpsArchived.skipped, false);
@@ -211,7 +213,7 @@ const otherDevice = createGoogleDriveClient({ clientId: "test.apps.googleusercon
 await otherDevice.authorise();
 const discovered = await otherDevice.refreshBackup();
 assert.equal(discovered.exists, true);
-assert.equal(readGoogleDriveSettings(otherDeviceStorage).fileId, "backup-1");
+assert.equal(readGoogleDriveSettings(otherDeviceStorage, "unit").fileId, "backup-1");
 
 const switchedAccountStorage = new MemoryStorage();
 switchedAccountStorage.setItem(googleDriveTestHelpers.SETTINGS_KEY, JSON.stringify({ fileId: "old-account-file" }));
@@ -219,10 +221,10 @@ const switchedAccount = createGoogleDriveClient({ clientId: "test.apps.googleuse
 await switchedAccount.authorise();
 const rediscovered = await switchedAccount.refreshBackup();
 assert.equal(rediscovered.exists, true);
-assert.equal(readGoogleDriveSettings(switchedAccountStorage).fileId, "backup-1");
+assert.equal(readGoogleDriveSettings(switchedAccountStorage, "unit").fileId, "backup-1");
 
-client.setAutoSync(true);
-assert.equal(readGoogleDriveSettings(storage).autoSync, true);
+assert.equal(restarted.settings().autoSync, false);
+assert.equal(readGoogleDriveSettings(storage).autoSync, false);
 assert.equal(googleDriveTestHelpers.escapeDriveQuery("Jose's \\ Drive"), "Jose\\'s \\\\ Drive");
 assert.ok(calls.length >= 8);
 
