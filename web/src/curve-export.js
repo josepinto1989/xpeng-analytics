@@ -61,14 +61,33 @@ export async function downloadCurveFile(format, kind, rows, selection, chart) {
   }
 }
 
-export function routingParameters(flatBands, referenceBand) {
-  const usable = flatBands.filter((row) => row.confidence !== "low" && Number.isFinite(row.consumptionKwh100) && row.consumptionKwh100 > 0);
+const validBand = (row) => Number.isFinite(row?.consumptionKwh100) && row.consumptionKwh100 > 0;
+
+function routingTables(usable) {
   const points = usable.map((row) => [(row.lower + row.upper) / 2, row.consumptionKwh100]);
   const here = points.length >= 2 ? points.flatMap(([speed, kwh100]) => [speed, round(kwh100 / 100, 6)]).join(",") : null;
   const tomtomPoints = points.map(([speed, value]) => [speed, round(value)]);
   const first = tomtomPoints[0], second = tomtomPoints[1], last = tomtomPoints.at(-1), previous = tomtomPoints.at(-2);
   const validTomTom = second && tomtomPoints.length <= 25 && last[0] <= 255 && tomtomPoints.every(([, value]) => value >= .01 && value <= 100000)
     && last[1] >= previous[1] && first[1] - first[0] * (second[1] - first[1]) / (second[0] - first[0]) >= .01;
-  const reference = referenceBand?.confidence !== "low" && referenceBand?.consumptionKwh100 > 0 ? round(referenceBand.consumptionKwh100, 1) : null;
-  return { here, tomtom: validTomTom ? tomtomPoints.map((pair) => pair.join(",")).join(":") : null, reference };
+  return { here, tomtom: validTomTom ? tomtomPoints.map((pair) => pair.join(",")).join(":") : null };
+}
+
+export function routingProfile(flatBands, referenceBand) {
+  const bands = flatBands.filter(validBand);
+  const tables = routingTables(bands);
+  // Do not discard a previously valid TomTom table if an extra point breaks its constraints.
+  const prior = tables.tomtom ? bands : bands.filter(row => row.confidence !== "low");
+  const tomtom = tables.tomtom ?? routingTables(prior).tomtom;
+  const reference = validBand(referenceBand) ? round(referenceBand.consumptionKwh100, 1) || null : null;
+  return {
+    reference: { value: reference, samples: reference ? [referenceBand] : [] },
+    here: { value: tables.here, samples: tables.here ? bands : [] },
+    tomtom: { value: tomtom, samples: tomtom ? prior : [] },
+  };
+}
+
+export function routingParameters(flatBands, referenceBand) {
+  const profile = routingProfile(flatBands, referenceBand);
+  return Object.fromEntries(Object.entries(profile).map(([key, item]) => [key, item.value]));
 }

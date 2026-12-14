@@ -1227,7 +1227,14 @@ body{background:var(--app-canvas)}
 .curve-export span { font-size: .82rem; font-weight: 650; }
 .routing-profile { display: grid; gap: 10px; padding-top: 12px; }
 .routing-profile h3 { margin: 0; }
-.routing-profile label { overflow-wrap: anywhere; }
+.routing-profile label { overflow-wrap: anywhere; min-width: 0; align-content: start; grid-row: span 5; grid-template-rows: subgrid; }
+.routing-profile small, .route-legend { font-size: var(--pd-text-sm); color: var(--pd-muted); }
+.route-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.route-confidence { display: inline-flex; gap: .4rem; align-items: center; color: var(--pd-muted); font-weight: 600; }
+.route-confidence::before { content: ""; width: .65rem; height: .65rem; border-radius: 50%; background: currentColor; }
+.route-confidence[data-confidence="high"] { color: var(--pd-success); }
+.route-confidence[data-confidence="medium"] { color: var(--pd-warning); }
+.route-confidence[data-confidence="low"] { color: var(--pd-danger); }
 .charging-simulation-export[open] { display: grid; }
 .charging-simulation-export p, .charging-simulation-export .curve-export { margin-top: 8px; }
 

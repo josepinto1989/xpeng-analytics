@@ -29,7 +29,7 @@ import { estimateCharging, observedChargingEfficiency } from "./charging-calcula
 import { buildConsumptionCurve } from "./consumption-curve.js";
 import { simulateRange } from "./range-simulator.js";
 import { BatteryLifetimePanel, BenchmarkPanel, ChargingStrategiesPanel, OwnershipLedger, SoftwareImpactPanel } from "./PersonalEvPanels.jsx";
-import { curveDataFile, downloadCurveFile, routingParameters } from "./curve-export.js";
+import { curveDataFile, downloadCurveFile, routingProfile } from "./curve-export.js";
 import { buildChargingSimulationProfile } from "./charging-simulation-export.js";
 import { buildParkingInvestigation } from "./parking-investigator.js";
 import { comparePeriods, comparisonDefaults } from "./period-comparison.js";
@@ -793,20 +793,39 @@ function CurveExports({ kind, rows, selection, chart, t }) {
   </div>;
 }
 
-function RoutingProfile({ segments, t, locale }) {
+function RoutingProfile({ segments, t, locale, units }) {
   const parameters = useMemo(() => {
     const filters = { grade: "flat", verySteady: true };
     const flat = buildConsumptionCurve(segments, filters);
     const centred = buildConsumptionCurve(segments, { ...filters, offset: 5 });
-    return routingParameters(flat, centred.find((row) => row.lower === 105));
+    return routingProfile(flat, centred.find((row) => row.lower === 105));
   }, [segments]);
+  const levels = ["high", "medium", "low", "unavailable"];
+  const status = (level) => <span className="route-confidence" data-confidence={level}>{t(`route_${level}`)}</span>;
+  const parameter = (name, title, unit) => {
+    const { value, samples } = parameters[name];
+    const weakest = samples.find(row => row.confidence === "low") ?? samples.find(row => row.confidence === "medium") ?? samples[0];
+    const reason = name === "tomtom" && parameters.here.value ? "curveTomTomUnavailable" : "curveRoutingInsufficient";
+    const imperial = name === "reference" && value && units.system === "imperial";
+    return <label>
+      <span>{title}</span>
+      <small>{unit}{imperial ? ` · ${num(consumptionValue(weakest.consumptionKwh100, units.system), locale, 2)} mi/kWh` : ""}</small>
+      <input readOnly value={name === "reference" && value ? num(value, locale) : value ?? ""} placeholder={t(reason)} onFocus={event => event.target.select()}/>
+      {status(weakest?.confidence ?? "unavailable")}
+      <small>{weakest
+        ? `${samples.length > 1 ? `${t("routeComputed")} · ${samples.length} ${t("routeBands")}` : t("routeApprox")} · ${num(weakest.tripCount, locale, 0)} ${t(weakest.tripCount === 1 ? "routeTrip" : "routeTrips")} · ${num(distanceValue(weakest.distanceKm, units.system), locale, 1)} ${distanceUnit(units.system)}`
+        : t(reason)}</small>
+    </label>;
+  };
   return <section className="routing-profile">
     <h3>{t("curveRouting")}</h3><p>{t("curveRoutingHelp")}</p>
     <div className="personal-curve-controls">
-      <label>{t("curveAbrp")}<input readOnly value={parameters.reference == null ? "" : `${num(parameters.reference, locale)} kWh/100 km`} placeholder={t("curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
-      <label>HERE Routing API v8 · ev[freeFlowSpeedTable]<input readOnly value={parameters.here ?? ""} placeholder={t("curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
-      <label>TomTom Long Distance EV Routing API · constantSpeedConsumptionInkWhPerHundredkm<input readOnly value={parameters.tomtom ?? ""} placeholder={t(parameters.here ? "curveTomTomUnavailable" : "curveRoutingInsufficient")} onFocus={(event) => event.target.select()}/></label>
+      {parameter("reference", t("curveAbrp"), "kWh/100 km")}
+      {parameter("here", "HERE Routing API v8 · ev[freeFlowSpeedTable]", "km/h · kWh/km")}
+      {parameter("tomtom", "TomTom Long Distance EV Routing API · constantSpeedConsumptionInkWhPerHundredkm", "km/h · kWh/100 km")}
     </div>
+    <div className="route-legend">{t("personalCurveConfidence")}{levels.map(level => <React.Fragment key={level}>{status(level)}</React.Fragment>)}</div>
+    <p>{t("routeEvidence")}</p>
     <p>{t("curveAbrpHelp")}</p>
   </section>;
 }
@@ -875,7 +894,7 @@ function PersonalConsumptionCurve({ data, locale, t, period, maxDate, customRang
     </> : !month && <p role="status">{t("consumptionEmpty")}</p>}
     <p>{t(units.system === "imperial" ? "drivingEfficiencyMethod" : "consumptionMethod")}</p>
     <p>{t("consumptionConfidence")}</p>
-    {!month && <details><summary>{t("curveRouting")}</summary><RoutingProfile segments={segments} {...{ t, locale }}/></details>}
+    {!month && <details><summary>{t("curveRouting")}</summary><RoutingProfile segments={segments} {...{ t, locale, units }}/></details>}
     {!month && <details><summary>{t("evBenchmark")}</summary><BenchmarkPanel {...{ segments, locale, t, units }}/></details>}
   </div>;
 }

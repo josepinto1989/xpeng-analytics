@@ -65,7 +65,7 @@ const planner = routingParameters(exportRows, { confidence: "medium", consumptio
 assert.deepEqual(planner, { here: "55,0.12,105,0.18", tomtom: "55,12:105,18", reference: 19.2 });
 assert.equal(routingParameters([exportRows[0], { ...exportRows[1], consumptionKwh100: 8 }]).tomtom, null);
 assert.equal(routingParameters([exportRows[0], { ...exportRows[1], consumptionKwh100: 60 }]).tomtom, null);
-assert.equal(routingParameters([], { confidence: "low", consumptionKwh100: 19 }).reference, null);
+assert.equal(routingParameters([], { confidence: "low", consumptionKwh100: 19 }).reference, 19);
 assert.match(await curveDataFile("csv", "consumption-curve", exportRows, {}).text(), /50,60,12,medium/);
 assert.deepEqual(JSON.parse(await curveDataFile("json", "consumption-curve", exportRows, { grade: "flat" }).text()).selection, { grade: "flat" });
 assert.match(curveSvg({ title: "A & B", xLabel: "Speed", yLabel: "Power", points: [{ x: 1, y: 2, estimated: true }], note: "Note", number: String }), /A &amp; B.*fill="white"/);
