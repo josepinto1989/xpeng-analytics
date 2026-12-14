@@ -191,7 +191,7 @@ export async function deletePersistentHistory(expected) {
 
 export async function storageEstimate() {
   try {
-    if (!navigator.storage?.estimate) return { usage: null, quota: null };
+    if (staging || !navigator.storage?.estimate) return { usage: null, quota: null };
     const estimate = await navigator.storage.estimate();
     return { usage: estimate.usage ?? null, quota: estimate.quota ?? null };
   } catch {

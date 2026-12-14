@@ -146,5 +146,7 @@ try {
   await idle(p);
   assert.deepEqual(await read(await xos(p)),before);
   assert.equal(downloads,1);assert.equal(uploads,3);
+  await data(p);
+  assert(!await p.getByRole("checkbox",{name:/Update automatically while connected/}).isChecked());
   console.log("Fresh profile restored actual simulated Drive bytes. 3 uploads, 1 download, no re-upload.");
 }finally{await context?.close()}

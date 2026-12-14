@@ -262,6 +262,8 @@ export default function App() {
   const tutorialAutoStartedRef = useRef({ landing: false, dashboard: false });
   const detailRequestsRef = useRef(new Set());
   const t = useMemo(() => translator(locale), [locale]);
+  const translatorRef = useRef(t);
+  translatorRef.current = t;
   const tutorialSteps = useMemo(() => tutorialMode === "dashboard" && dashboardMode === "simple" ? [
     { target: [".dashboard-topbar"], title: t("v3Overview"), body: t("v3GuideModes") },
     { target: [".period-bar"], title: t("tutorialFiltersTitle"), body: t("tutorialFiltersBody") },
@@ -367,7 +369,7 @@ export default function App() {
     const onMessage = (event) => {
       const message = event.data ?? {};
       if (message.type === "confirm_vehicle") {
-        const accepted = window.confirm(t("confirmSameVehicle").replace("{file}", message.filename));
+        const accepted = window.confirm(translatorRef.current("confirmSameVehicle").replace("{file}", message.filename));
         (stagedHistoryRef.current?.worker || workerRef.current).postMessage({ type: "vehicle_decision", accepted });
         return;
       }
@@ -641,6 +643,7 @@ export default function App() {
           detailRequestsRef.current.clear();
           restoringSavedHistoryRef.current = false;
           restoringDriveRef.current = false;
+          driveReadRef.current = null;
         }
         driveRefreshQueueRef.current = null;
         exportPurposeRef.current = null;
@@ -776,6 +779,7 @@ export default function App() {
   };
 
   const completeDataChange = async () => {
+    const archiveSession = driveClientRef.current.context();
     const originals = sessionArchivesToUpload(pendingOriginalArchivesRef.current, { archiveOriginals: driveArchiveOriginalsRef.current, archiveGps: driveArchiveGpsRef.current });
     const uploadedOriginals = [];
     if (originals.length && driveConnectedRef.current) {
@@ -790,6 +794,9 @@ export default function App() {
           let archived = null, archivedGps = null;
           const registryUpdates = [];
           for (let index = 0; index < originals.length; index++) {
+            if (!archiveSession || driveClientRef.current.context() !== archiveSession) {
+              throw Object.assign(new Error("Session changed"), { code: "driveReconnect" });
+            }
             const original = originals[index];
             const onProgress = (value) => setProgress({ percent: 5 + Math.round((index + value) / originals.length * 90), phase: "drive_original_archive", detail: `${index + 1}/${originals.length} · ${original.file?.name || ""}` });
             if (original.kind === "gps") archivedGps = await driveClientRef.current.uploadGpsExport(original.file, { ...original, onProgress });
@@ -1059,7 +1066,7 @@ export default function App() {
   };
 
   const authoriseGoogleDrive = async ({ prompt = "select_account" } = {}) => {
-    if (!drive.configured || drive.busy || busy) return false;
+    if (!drive.configured || drive.busy || busy || drive.originalArchiveBusy) return false;
     suspendDrive();
     setDrive((current) => ({ ...current, busy: true, error: null }));
     try {
@@ -1105,7 +1112,7 @@ export default function App() {
   };
 
   const saveGoogleDrive = async () => {
-    if (!snapshotRef.current || busy || drive.busy) return;
+    if (!snapshotRef.current || busy || drive.busy || drive.originalArchiveBusy) return;
     const authorised = driveClientRef.current.isAuthorised() || await authoriseGoogleDrive({ prompt: "select_account" });
     if (authorised && confirmDestination("driveSave")) {
       driveClientRef.current.allowNextBackup();
@@ -1146,6 +1153,9 @@ export default function App() {
     queue.downloading = true;
     setProgress({ percent: 8 + Math.round((index / Math.max(1, queue.sources.length)) * 82), phase: "drive_history_refresh", detail: `${index + 1}/${queue.sources.length} · ${source.name}` });
     try {
+      if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) {
+        throw Object.assign(new Error("Session changed"), { code: "driveReconnect" });
+      }
       const result = await driveClientRef.current.downloadOriginalExport(source.id);
       if (driveRefreshQueueRef.current !== queue) return;
       queue.index += 1;
@@ -1180,7 +1190,7 @@ export default function App() {
   };
 
   const openGoogleDrive = async (backupId = null) => {
-    if (busy || drive.busy || !engineReady) return;
+    if (busy || drive.busy || drive.originalArchiveBusy || !engineReady) return;
     if (snapshotRef.current && !window.confirm(t("replaceWithHistoryConfirm"))) return;
     if (!driveClientRef.current.isAuthorised()) {
       if (!await authoriseGoogleDrive({ prompt: "select_account" }) || backupId) return;
@@ -1221,6 +1231,7 @@ export default function App() {
   };
 
   const disconnectGoogleDrive = () => {
+    if (busy || drive.busy || drive.originalArchiveBusy) return;
     driveClientRef.current.disconnect();
     suspendDrive();
   };

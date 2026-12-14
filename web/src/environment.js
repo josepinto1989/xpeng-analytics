@@ -9,5 +9,5 @@ export function isProduction(channel, location) {
 }
 
 // Node unit tests have no Vite environment or browser storage.
-export const staging = Boolean(import.meta.env) && !isProduction(import.meta.env?.VITE_RELEASE_CHANNEL, globalThis.location);
+export const staging = typeof window !== "undefined" && !isProduction(import.meta.env?.VITE_RELEASE_CHANNEL, globalThis.location);
 export const storageKey = (name) => staging ? 'staging.' + name : name;

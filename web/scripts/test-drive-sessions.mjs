@@ -4,7 +4,7 @@ import { createGoogleDriveClient } from "../src/google-drive.js";
 const memory = new Map(), writes = [], files = new Map();
 const storage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
 storage.setItem("xpeng-analytics.google-drive.v1", JSON.stringify({ fileId: "foreign", autoSync: true, archiveGps: true, archiveOriginals: true }));
-let identity = "A", hold, status, sequence = 0, ttl = 3600;
+let identity = "A", hold, status, sequence = 0, ttl = 3600, fault;
 const json = data => Response.json(data);
 const loadIdentity = async () => ({ accounts: { oauth2: { initTokenClient: ({ callback }) => ({
   requestAccessToken: () => callback({ access_token: identity, expires_in: ttl }),
@@ -28,6 +28,8 @@ async function fetchImpl(url, options) {
   }
   if (pathname.includes("/sink/")) {
     assert(pathname.endsWith("/" + who));
+    if (fault === "network") throw new Error("Offline");
+    if (fault === "partial") return json({ id: "incomplete", size: "1" });
     const data = await options.body.text();
     assert(data.startsWith(who));
     const id = "id-" + ++sequence;
@@ -44,7 +46,7 @@ async function fetchImpl(url, options) {
   if (pathname.includes("/folder-")) return json({ id: "folder-" + who, mimeType: "application/vnd.google-apps.folder" });
   const selected = files.get(pathname.split("/").pop());
   assert.equal(selected.who, who);
-  return searchParams.has("alt") ? new Response(selected.data) : json(selected.record);
+  return searchParams.has("alt") ? new Response(fault === "short" ? "x" : selected.data) : json(selected.record);
 }
 function jsonError(status) {
   const reason = status === 403 ? "storageQuotaExceeded" : "denied";
@@ -109,6 +111,20 @@ for (const [failure, code] of [[403, "driveQuota"], [429, "driveRateLimit"], [40
 assert(!client.isAuthorised());
 await login("A");
 assert.equal(await (await client.downloadHistory(first.file.id)).blob.text(), "A-private");
+client.setAutoSync(true);
+for (fault of ["network", "partial", "short"]) {
+  if (fault === "short") await assert.rejects(client.downloadHistory(first.file.id), { code: "driveDownload" });
+  else await assert.rejects(client.uploadHistory(payload), { code: fault === "network" ? "driveNetwork" : "driveUpload" });
+}
+fault = null;
+assert.equal(await (await client.downloadHistory(first.file.id)).blob.text(), "A-private");
+const delayed = hold = { match: url => url.includes("/about"), started: Promise.withResolvers(), release: Promise.withResolvers() };
+const renewal = client.authorise();
+await delayed.started.promise;
+await login("B");
+delayed.release.resolve();
+await blocked(renewal);
+assert.equal(client.identity().permissionId, "B");
 identity = "unknown";
 await blocked(client.authorise());
 ttl = 1;
