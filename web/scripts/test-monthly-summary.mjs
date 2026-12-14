@@ -26,6 +26,31 @@ assert.equal(summaries[1].estimatedCost, 8);
 assert.equal(summaries[1].comparison.comparable, true);
 assert.ok(summaries[1].comparison.changes.some((row) => row.metric === "distance"));
 assert.equal(buildMonthlySummaries({}).length, 0);
+
+function consumptionChanges(before, after, system) {
+  const days = [before, after].flatMap((netEnergyKwh, index) =>
+    [1, 2, 3].map((day) => ({ date: `2026-0${index + 1}-0${day}`, distanceKm: 100, netEnergyKwh })));
+  return buildMonthlySummaries({ daily: days }, { system })[1].comparison.changes;
+}
+assert.deepEqual(consumptionChanges(20, 15, "metric"), [{ metric: "consumption", value: -25 }]);
+const [gain] = consumptionChanges(20, 15, "imperial");
+assert.equal(gain.metric, "drivingEfficiency");
+assert.ok(Math.abs(gain.value - 100 / 3) < 1e-8);
+assert.deepEqual(consumptionChanges(15, 20, "imperial"), [{ metric: "drivingEfficiency", value: -25 }]);
+// Recompute before the 10% threshold. A 10% rise in energy per mile is only
+// a 9.09% drop in miles per kWh, whereas 18 / 20 is an exact 10% drop.
+assert.deepEqual(consumptionChanges(20, 22, "metric"), [{ metric: "consumption", value: 10 }]);
+assert.deepEqual(consumptionChanges(20, 22, "imperial"), []);
+assert.deepEqual(consumptionChanges(18, 20, "imperial"), [{ metric: "drivingEfficiency", value: -10 }]);
+assert.deepEqual(consumptionChanges(20, 18, "metric"), [{ metric: "consumption", value: -10 }]);
+for (const system of ["metric", "imperial"]) {
+  assert.deepEqual(consumptionChanges(20, 20, system), []);
+  assert.deepEqual(consumptionChanges(null, 20, system), []);
+  assert.deepEqual(consumptionChanges(20, null, system), []);
+  assert.deepEqual(consumptionChanges(0, 20, system), []);
+}
+assert.deepEqual(consumptionChanges(20, 0, "imperial"), []);
+assert.deepEqual(consumptionChanges(20, 0, "metric"), [{ metric: "consumption", value: -100 }]);
 const missing = buildMonthlySummaries({ battery: {
   history: [{ date: "2026-09-03", capacityKwh: null, relativeSohPct: null }],
   daily: [{ date: "2026-09-03", batteryTempMaxC: null }],

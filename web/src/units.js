@@ -34,6 +34,14 @@ export function consumptionUnit(system = "metric") {
   return system === "imperial" ? "mi/kWh" : "kWh/100 km";
 }
 
+// Inputs must already be in the quantity being shown (including reciprocal units).
+export function displayChange(current, previous) {
+  const value = finite(current), reference = finite(previous);
+  if (value == null || reference == null || reference <= 0) return null;
+  const percent = (value - reference) / reference * 100;
+  return Number.isFinite(percent) ? percent : null;
+}
+
 export function temperatureValue(value, system = "metric") {
   const number = finite(value);
   return number == null ? null : system === "imperial" ? number * 9 / 5 + 32 : number;

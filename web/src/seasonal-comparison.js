@@ -1,5 +1,5 @@
 import { consumptionForDays, efficiencyForCharges } from "./dashboard-metrics.js";
-import { consumptionValue } from "./units.js";
+import { consumptionValue, displayChange } from "./units.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
@@ -69,12 +69,11 @@ export function compareSeasonalPeriods(first, second, system = "metric") {
   const comparable = reasons.length === 0;
   const sampleFloor = Math.min(first.observedDays, second.observedDays);
   const strength = comparable ? (sampleFloor >= 45 && Math.min(first.distanceKm, second.distanceKm) >= 500 ? "high" : "medium") : "low";
-  const delta = (current, baseline) => finite(current) && finite(baseline) && Number(baseline) !== 0 ? (Number(current) / Number(baseline) - 1) * 100 : null;
   return { comparable, strength, reasons, deltas: {
-    distancePerDay: delta(first.distanceKm / first.observedDays, second.distanceKm / second.observedDays),
-    consumption: delta(consumptionValue(first.consumptionKwh100, system), consumptionValue(second.consumptionKwh100, system)),
-    regeneration: delta(first.regeneratedKwh / first.distanceKm, second.regeneratedKwh / second.distanceKm),
-    chargingEfficiency: delta(first.chargingEfficiencyPct, second.chargingEfficiencyPct),
+    distancePerDay: displayChange(first.distanceKm / first.observedDays, second.distanceKm / second.observedDays),
+    consumption: displayChange(consumptionValue(first.consumptionKwh100, system), consumptionValue(second.consumptionKwh100, system)),
+    regeneration: displayChange(first.regeneratedKwh / first.distanceKm, second.regeneratedKwh / second.distanceKm),
+    chargingEfficiency: displayChange(first.chargingEfficiencyPct, second.chargingEfficiencyPct),
     temperature: finite(first.temperatureC) && finite(second.temperatureC) ? (first.temperatureC - second.temperatureC) * (system === "imperial" ? 9 / 5 : 1) : null,
   } };
 }

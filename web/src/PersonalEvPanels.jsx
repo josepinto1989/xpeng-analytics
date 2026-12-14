@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { batteryLifetime, chargingStrategies, configurationUsage, ownershipTotals, parseBenchmark, softwareImpact } from "./personal-ev-analytics.js";
+import { batteryLifetime, chargingStrategies, compareConsumptionBand, configurationUsage, ownershipTotals, parseBenchmark, softwareImpact } from "./personal-ev-analytics.js";
 import { buildConsumptionCurve } from "./consumption-curve.js";
+import { changeIndicator, drivingMetric } from "./indicator-change.js";
 import { TARIFF_CURRENCIES, OWNERSHIP_COST_TYPES, VEHICLE_CONFIG_TYPES, validateOwnershipMetadata } from "./ownership-metadata.js";
 import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, speedUnit, speedValue, temperatureUnit, temperatureValue } from "./units.js";
 
@@ -86,7 +87,7 @@ export function SoftwareImpactPanel({ data, capacity, locale, t, units, onSaveOw
         <button type="button" className="secondary-button" onClick={() => onSaveOwnership({ ...ownership, softwareUpdates: updates.filter((row) => row.id !== selected.id) })}>{t("evRemoveUpdate")}</button>
       </div>
       <Table label={t("evXosImpact")} headings={[t("evMetric"), `${t("evBefore")} · ${comparison.before.start}–${comparison.before.end}`, `${t("evAfter")} · ${comparison.after.start}–${comparison.after.end}`]}
-        rows={["evObservedDays", "distance", "averageConsumption", "regeneratedEnergy", "personalCurveCount", "gridEnergy", "chargeEfficiency", "realRange100", "parkedLossPerDay", "evBatteryTemp", "evGpsJourneys", "evAverageJourney"].map((key, index) => [key, t(key), before[index], after[index]])}/>
+        rows={["evObservedDays", "distance", units.system === "imperial" ? "drivingEfficiency" : "averageConsumption", "regeneratedEnergy", "personalCurveCount", "gridEnergy", "chargeEfficiency", "realRange100", "parkedLossPerDay", "evBatteryTemp", "evGpsJourneys", "evAverageJourney"].map((key, index) => [key, t(key), before[index], after[index]])}/>
       <p>{t("evXosMethod")}</p>
     </>}
   </div>;
@@ -121,7 +122,7 @@ export function OwnershipLedger({ data, locale, t, units = defaultUnits, onSaveO
       <label>{t("evOptionalEndDate")}<input name="end" type="date"/></label>
       <button className="secondary-button" type="submit">{t("evAddConfig")}</button>
     </form>
-    {!!ownership.configurations.length && <Table label={t("evConfigurations")} headings={[t("evDescription"), t("evDates"), t("distance"), t("averageConsumption"), t("remove")]}
+    {!!ownership.configurations.length && <Table label={t("evConfigurations")} headings={[t("evDescription"), t("evDates"), t("distance"), t(units.system === "imperial" ? "drivingEfficiency" : "averageConsumption"), t("remove")]}
       rows={ownership.configurations.map((row) => {
         const usage = configurationUsage(data, row);
         return [row.id, `${row.name} · ${t(`evConfig_${row.kind}`)}`, `${row.start}–${row.end || t("evOpenEnded")}`, d(distanceValue(usage.distanceKm, units.system), unit),
@@ -170,17 +171,19 @@ export function BenchmarkPanel({ segments, locale, t, units }) {
     finally { setPending(false); }
   };
   const d = display(locale), unit = consumptionUnit(units.system);
-  const readConsumption = (value) => d(value == null ? null : consumptionValue(value, units.system), unit);
+  const imperial = units.system === "imperial";
   return <div className="personal-charge-curve">
     <label>{t("evBenchmarkFile")} <input type="file" accept=".json,application/json" disabled={pending} onChange={open}/></label>
     {error && <p role="status">{t("evBenchmarkError")}</p>}
     {reference && <><div className="curve-export"><strong>{reference.filename}</strong><button type="button" className="secondary-button" onClick={() => { setReference(null); setError(false); }}>{t("remove")}</button></div>
       {reference.incomplete && <p role="status">{t("evBenchmarkPartial")}</p>}
-      <Table label={t("evBenchmark")} headings={[`${t("speed")} (${speedUnit(units.system)})`, t("evOwnConsumption"), t("evReferenceConsumption"), t("evBenchmarkDifference"), t("confidence")]}
+      <Table label={t("evBenchmark")} headings={[`${t("speed")} (${speedUnit(units.system)})`, t(imperial ? "evOwnEfficiency" : "evOwnConsumption"), t(imperial ? "evReferenceEfficiency" : "evReferenceConsumption"), t(imperial ? "evEfficiencyDifference" : "evBenchmarkDifference"), t("confidence")]}
         rows={reference.bands.map((row) => {
           const own = comparison.find((item) => item.lower === row.lower);
-          const difference = own && row.consumptionKwh100 > 0 ? 100 * (own.consumptionKwh100 / row.consumptionKwh100 - 1) : null;
-          return [row.lower, `${d(speedValue(row.lower, units.system), "", 0)}–${d(speedValue(row.upper, units.system), "", 0)}`, readConsumption(own?.consumptionKwh100), readConsumption(row.consumptionKwh100), d(difference, "%"), `${own ? t(`confidence_${own.confidence}`) : "—"} / ${t(`confidence_${row.confidence}`)}`];
+          const { value, baseline, difference } = compareConsumptionBand(own, row, units.system);
+          const change = changeIndicator(difference, drivingMetric(units.system), locale, t);
+          const result = difference === 0 ? d(0, "%") : change?.text ?? "—";
+          return [row.lower, `${d(speedValue(row.lower, units.system), "", 0)}–${d(speedValue(row.upper, units.system), "", 0)}`, d(value, unit), d(baseline, unit), result, `${own ? t(`confidence_${own.confidence}`) : "—"} / ${t(`confidence_${row.confidence}`)}`];
         })}/></>}
     <p>{t("evBenchmarkMethod")}</p>
   </div>;

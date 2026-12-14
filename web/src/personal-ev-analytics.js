@@ -1,5 +1,6 @@
 import { consumptionForDays, estimatedRangeFor, hasValue, inDateRange, medianValue, records, shiftDay, total } from "./dashboard-metrics.js";
 import { summarisePeriod } from "./period-comparison.js";
+import { consumptionValue, displayChange } from "./units.js";
 import { chargeCostFromMaps, ownershipMaps, OWNERSHIP_COST_TYPES } from "./ownership-metadata.js";
 
 export const batteryExposureFields = ["socSeconds", "lowSocSeconds", "highSocSeconds", "temperatureSeconds", "coldSeconds", "hotSeconds"];
@@ -91,6 +92,12 @@ export function configurationUsage(data, entry) {
   const range = { start: entry.start, end: entry.end };
   const rows = records(data.daily).filter((row) => inDateRange(row.date, range));
   return { distanceKm: total(rows, "distanceKm"), consumption: consumptionForDays(rows.filter((row) => hasValue(row.netEnergyKwh))) };
+}
+
+export function compareConsumptionBand(own, reference, system) {
+  const value = consumptionValue(own?.consumptionKwh100, system);
+  const baseline = consumptionValue(reference?.consumptionKwh100, system);
+  return { value, baseline, difference: displayChange(value, baseline) };
 }
 
 export function parseBenchmark(text) {

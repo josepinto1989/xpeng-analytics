@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
-import { buildCustomChart, chartUnit, CHART_DATASETS, CHART_TYPES, CUSTOM_CHART_LIMITS, datasetRows, defaultCustomChart, validateCustomCharts } from "./custom-charts.js";
+import { buildCustomChart, chartField, chartUnit, CHART_DATASETS, CHART_TYPES, CUSTOM_CHART_LIMITS, datasetRows, defaultCustomChart, validateCustomCharts } from "./custom-charts.js";
 
 const COLORS = ["#20a983", "#63b7d4", "#e3a62f"];
 const safe = (value) => Array.isArray(value) ? value : [];
 const chartId = () => globalThis.crypto?.randomUUID?.() || `chart-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const digits = (value, locale) => Number.isFinite(Number(value)) ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value)) : "—";
+const digits = (value, locale) => value != null && value !== "" && Number.isFinite(Number(value)) ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value)) : "—";
 const displayValue = (value, locale) => Number.isFinite(Number(value)) ? digits(value, locale) : String(value ?? "—");
 
 function ChartTooltip({ active, label, payload, locale, xName, xUnit }) {
@@ -38,8 +38,8 @@ function ChartEditor({ initial, data, units, locale, t, onSave, onCancel }) {
   const rows = safe(datasetRows(data, draft.dataset));
   const hasField = (field) => rows.some((row) => row?.[field.key] != null && row[field.key] !== "" && (field.temporal || Number.isFinite(Number(row[field.key]))));
   const allFields = [...source.x, ...source.y.filter((field) => !source.x.some((candidate) => candidate.key === field.key))];
-  const xFields = allFields.filter(hasField).filter((field) => draft.type !== "scatter" && draft.type !== "histogram" || !field.temporal);
-  const yFields = source.y.filter(hasField);
+  const xFields = allFields.filter(hasField).filter((field) => draft.type !== "scatter" && draft.type !== "histogram" || !field.temporal).map((field) => chartField(field, units));
+  const yFields = source.y.filter(hasField).map((field) => chartField(field, units));
   const update = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const changeDataset = (dataset) => setDraft((current) => ({ ...defaultCustomChart(dataset), id: current.id, title: current.title, description: current.description }));
   const changeType = (type) => setDraft((current) => {

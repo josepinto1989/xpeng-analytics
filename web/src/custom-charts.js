@@ -58,7 +58,8 @@ export const CHART_DATASETS = Object.freeze({
 });
 
 const cleanText = (value, max) => String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const finite = (value) => Number.isFinite(Number(value));
+const finite = (value) => (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) &&
+  Number.isFinite(Number(value));
 const validDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -135,6 +136,12 @@ function periodFilter(rows, config) {
   return dated.filter((item) => (!start || item.date >= start) && (!end || item.date <= end)).map((item) => item.row);
 }
 
+export function chartField(field, units) {
+  return field.unit === "consumption" && units.system === "imperial"
+    ? { ...field, label: "drivingEfficiency" }
+    : field;
+}
+
 export function chartUnit(field, units) {
   if (!field) return "";
   return ({ distance: distanceUnit(units.system), speed: speedUnit(units.system), consumption: consumptionUnit(units.system), temperature: temperatureUnit(units.system), pressure: pressureUnitLabel(units.pressure), energy: "kWh", percent: "%", power: "kW", watts: "W", minutes: "min", hours: "h", g: "g" })[field.unit] || "";
@@ -169,10 +176,11 @@ function sampleRows(rows, limit = 700) {
 
 export function buildCustomChart(data, rawConfig, units, locale = "en") {
   const config = validateCustomCharts([{ ...rawConfig, id: rawConfig?.id || "preview" }])[0] || defaultCustomChart();
-  const source = CHART_DATASETS[config.dataset], allFields = [...source.x, ...source.y.filter((field) => !source.x.some((candidate) => candidate.key === field.key))], xField = allFields.find((field) => field.key === config.x) || source.x[0];
-  const yFields = config.y.map((key) => source.y.find((field) => field.key === key)).filter(Boolean);
+  const source = CHART_DATASETS[config.dataset], allFields = [...source.x, ...source.y.filter((field) => !source.x.some((candidate) => candidate.key === field.key))];
+  const xField = chartField(allFields.find((field) => field.key === config.x) || source.x[0], units);
+  const yFields = config.y.map((key) => source.y.find((field) => field.key === key)).filter(Boolean).map((field) => chartField(field, units));
   let rows = periodFilter(Array.isArray(datasetRows(data, config.dataset)) ? datasetRows(data, config.dataset) : [], config);
-  rows = rows.filter((row) => xField.temporal ? Boolean(row[xField.key]) : finite(row[xField.key]));
+  rows = rows.filter((row) => xField.temporal ? Boolean(row[xField.key]) : finite(converted(row[xField.key], xField, units)));
   const dateFormatter = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "2-digit" });
   const dateTimeFormatter = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const labelFor = (value) => {

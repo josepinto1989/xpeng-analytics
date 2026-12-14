@@ -6,9 +6,9 @@ const monthOf = (value) => String(value || "").slice(0, 7);
 const sum = (items, field) => items.reduce((total, item) => total + (Number(item?.[field]) || 0), 0);
 
 function pctChange(current, previous) {
-  return finite(current) && finite(previous) && Number(previous) !== 0
-    ? (Number(current) / Number(previous) - 1) * 100
-    : null;
+  if (!finite(current) || !finite(previous) || Number(previous) <= 0) return null;
+  const percent = (Number(current) - Number(previous)) / Number(previous) * 100;
+  return Number.isFinite(percent) ? percent : null;
 }
 
 function monthRows(data, month) {
@@ -56,14 +56,18 @@ function buildMonth(data, month, energyPrice) {
   };
 }
 
-function comparison(current, previous) {
+function comparison(current, previous, system) {
   if (!previous || current.observedDays < 3 || previous.observedDays < 3) return { comparable: false, changes: [] };
   const ratio = current.observedDays / previous.observedDays;
   if (ratio < .6 || ratio > 1.67) return { comparable: false, changes: [] };
   const candidates = [
     ["distance", current.distancePerObservedDay, previous.distancePerObservedDay],
     ["journeys", current.journeysPerObservedDay, previous.journeysPerObservedDay],
-    ["consumption", current.consumptionKwh100, previous.consumptionKwh100],
+    // mi/kWh is reciprocal. The conversion constant cancels in the ratio.
+    // Invert the readings before applying the existing threshold and ranking.
+    system === "imperial"
+      ? ["drivingEfficiency", previous.consumptionKwh100 > 0 ? previous.consumptionKwh100 : null, current.consumptionKwh100]
+      : ["consumption", current.consumptionKwh100, previous.consumptionKwh100],
     ["charging", current.wallEnergyPerObservedDay, previous.wallEnergyPerObservedDay],
     ["efficiency", current.chargingEfficiencyPct, previous.chargingEfficiencyPct],
     ["parkedLoss", current.parkedLossPctPerDay, previous.parkedLossPctPerDay],
@@ -80,7 +84,7 @@ function previousCalendarMonth(month) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-export function buildMonthlySummaries(data, { energyPrice = null } = {}) {
+export function buildMonthlySummaries(data, { energyPrice = null, system = "metric" } = {}) {
   const months = new Set();
   const add = (value) => { const month = monthOf(value); if (/^\d{4}-\d{2}$/.test(month)) months.add(month); };
   rows(data?.daily).forEach((row) => add(row?.date));
@@ -92,6 +96,6 @@ export function buildMonthlySummaries(data, { energyPrice = null } = {}) {
   const summaries = [...months].sort().map((month) => buildMonth(data, month, energyPrice));
   return summaries.map((summary, index) => {
     const candidate = summaries[index - 1], previous = candidate?.month === previousCalendarMonth(summary.month) ? candidate : null;
-    return { ...summary, comparison: comparison(summary, previous), previousMonth: previous?.month || null };
+    return { ...summary, comparison: comparison(summary, previous, system), previousMonth: previous?.month || null };
   });
 }

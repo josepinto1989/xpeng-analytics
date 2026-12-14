@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { batteryLifetime, chargingStrategies, configurationUsage, ownershipTotals, parseBenchmark, softwareImpact } from "../src/personal-ev-analytics.js";
+import { batteryLifetime, chargingStrategies, compareConsumptionBand, configurationUsage, ownershipTotals, parseBenchmark, softwareImpact } from "../src/personal-ev-analytics.js";
 import { validateOwnershipMetadata } from "../src/ownership-metadata.js";
 import { simulateRange } from "../src/range-simulator.js";
 import { curveDataFile, curveSvg, routingParameters } from "../src/curve-export.js";
@@ -47,6 +47,18 @@ assert.equal(validateOwnershipMetadata({ softwareUpdates: [{ id: "a", version: "
 const exportRows = [{ lower: 50, upper: 60, consumptionKwh100: 12, confidence: "medium" }, { lower: 100, upper: 110, consumptionKwh100: 18, confidence: "high" }];
 const referenceJson = await curveDataFile("json", "consumption-curve", exportRows, { grade: "flat" }).text();
 assert.equal(parseBenchmark(referenceJson).bands.length, 2);
+const referenceBand = { consumptionKwh100: 20 }, measuredBand = { consumptionKwh100: 15 };
+assert.equal(compareConsumptionBand(measuredBand, referenceBand, "metric").difference, -25);
+const band = compareConsumptionBand(measuredBand, referenceBand, "imperial");
+assert.ok(Math.abs(band.difference - 100 / 3) < 1e-8);
+assert.ok(Math.abs(band.difference - (band.value / band.baseline - 1) * 100) < 1e-8);
+for (const system of ["metric", "imperial"]) {
+  assert.equal(compareConsumptionBand(referenceBand, referenceBand, system).difference, 0);
+  assert.equal(compareConsumptionBand(null, referenceBand, system).difference, null);
+  assert.equal(compareConsumptionBand(measuredBand, { consumptionKwh100: 0 }, system).difference, null);
+}
+assert.equal(compareConsumptionBand({ consumptionKwh100: 0 }, referenceBand, "imperial").difference, null);
+assert.equal(compareConsumptionBand({ consumptionKwh100: 0 }, referenceBand, "metric").difference, -100);
 assert.equal(parseBenchmark(referenceJson).selection.grade, "flat");
 assert.throws(() => parseBenchmark(referenceJson.replace('"flat"', '"invalid"')), /benchmark_filters/);
 const planner = routingParameters(exportRows, { confidence: "medium", consumptionKwh100: 19.23 });
@@ -149,6 +161,8 @@ assert.equal(sparse.b.distanceKm, 90);
 assert.equal(Math.round(sparse.differences.consumptionKwh100), 50);
 const metricChange = comparePeriods(data, { start: "2026-09-01", end: "2026-09-01" }, { start: "2026-10-01", end: "2026-10-01" });
 assert.equal(Math.round(metricChange.differences.consumptionKwh100), -25);
+const imperialChange = comparePeriods(data, { start: "2026-09-01", end: "2026-09-01" }, { start: "2026-10-01", end: "2026-10-01" }, "imperial");
+assert.ok(Math.abs(imperialChange.differences.consumptionKwh100 - band.difference) < 1e-8);
 const shortDefaults=comparisonDefaults("2026-10-01","2026-10-10");
 if(shortDefaults.a.start>shortDefaults.a.end||shortDefaults.b.start>shortDefaults.b.end)throw new Error("Short-history comparison defaults are invalid");
 

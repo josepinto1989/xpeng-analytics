@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { consumptionUnit, consumptionValue, distanceUnit, distanceValue } from "./units.js";
-import { buildCustomChart } from "./custom-charts.js";
+import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, speedUnit, speedValue } from "./units.js";
+import { consumptionForDays } from "./dashboard-metrics.js";
+import { buildCustomChart, chartUnit } from "./custom-charts.js";
 import { buildLifetimeHighlights } from "./lifetime-highlights.js";
 import { ownershipMaps } from "./ownership-metadata.js";
 
@@ -84,7 +85,6 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
   const charges = safe(data.charges).filter(inside).slice().sort((a, b) => String(a.startedAtUtc).localeCompare(String(b.startedAtUtc)));
   const hasPrice = Number.isFinite(energyPrice) && energyPrice >= 0;
   const distance = total(daily, "distanceKm");
-  const netEnergy = total(daily, "netEnergyKwh");
   const wallEnergy = total(charges, "wallEnergyKwh");
   const batteryEnergy = total(charges, "batteryEnergyKwh");
   const losses = total(charges, "lossKwh");
@@ -93,7 +93,8 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
   const distanceLabel = distanceUnit(units.system);
   const consumptionLabel = consumptionUnit(units.system);
   const costPer100 = hasPrice && displayDistance ? estimatedCost / displayDistance * 100 : null;
-  const consumption = distance ? netEnergy / distance * 100 : null;
+  const consumption = consumptionForDays(daily);
+  const consumptionTitle = t(units.system === "imperial" ? "drivingEfficiency" : "averageConsumption");
   const efficiency = wallEnergy ? batteryEnergy / wallEnergy * 100 : null;
   const mostActiveDay = daily.reduce((best, row) => number(row.distanceKm) > number(best?.distanceKm) ? row : best, null);
   const averageJourney = journeys.length ? distance / journeys.length : null;
@@ -153,7 +154,7 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
     [t("distance"), `${formatNumber(displayDistance, locale)} ${distanceLabel}`],
     [t("journeys"), `${formatNumber(journeys.length, locale, 0)} (${formatNumber(trips.length, locale, 0)} ${t("tripsLower")})`],
     [t("drivingTime"), `${formatNumber(total(daily, "drivingHours"), locale)} ${t("hourShort")}`],
-    [t("averageConsumption"), `${formatNumber(consumptionValue(consumption, units.system), locale)} ${consumptionLabel}`],
+    [consumptionTitle, `${formatNumber(consumptionValue(consumption, units.system), locale)} ${consumptionLabel}`],
     [t("charges"), formatNumber(charges.length, locale, 0)],
     [t("gridEnergy"), `${formatNumber(wallEnergy, locale)} kWh`],
     [t("reportEstimatedCost"), hasPrice ? formatMoney(estimatedCost, locale, currency) : t("reportNotProvided")],
@@ -252,7 +253,7 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
   drawTable(
     t("reportDailyBreakdown"),
     t("reportDailyBreakdownHelp"),
-    [t("date"), t("distance"), t("used"), t("averageConsumption"), t("gridEnergy"), t("reportEstimatedCost")],
+    [t("date"), t("distance"), t("used"), consumptionTitle, t("gridEnergy"), t("reportEstimatedCost")],
     daily.map((row) => [
       formatDate(row.date, locale),
       `${formatNumber(distanceValue(row.distanceKm, units.system), locale)} ${distanceLabel}`,
@@ -296,12 +297,12 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
     page.drawLine({start:{x:MARGIN,y:y-170},end:{x:PAGE[0]-MARGIN,y:y-170},thickness:.6,color:COLORS.line});
     shown.forEach((row,index)=>{const height=number(row.distanceKm)/maxDistance*145;page.drawRectangle({x:MARGIN+index*barWidth+1,y:y-170,width:Math.max(1,barWidth-2),height,color:COLORS.mint});});
     y-=196;
-    drawWrapped(`${t("distance")}: ${formatNumber(displayDistance,locale)} ${distanceLabel} · ${t("averageConsumption")}: ${formatNumber(consumptionValue(consumption,units.system),locale)} ${consumptionLabel} · ${t("reportEstimatedCost")}: ${hasPrice?formatMoney(estimatedCost,locale,currency):t("reportNotProvided")}`,{size:9,font:bold,color:COLORS.ink});
+    drawWrapped(`${t("distance")}: ${formatNumber(displayDistance,locale)} ${distanceLabel} · ${consumptionTitle}: ${formatNumber(consumptionValue(consumption,units.system),locale)} ${consumptionLabel} · ${t("reportEstimatedCost")}: ${hasPrice?formatMoney(estimatedCost,locale,currency):t("reportNotProvided")}`,{size:9,font:bold,color:COLORS.ink});
   }
 
   if(includeHighlights){
     const highlights=buildLifetimeHighlights(data); addPage(); sectionTitle(t("nav_highlights"),t("section_highlights_help"));
-    const highlightRows=[[t("highlightTopSpeed"),`${formatNumber(highlights.fastest?.maxSpeedKmh,locale)} km/h`],[t("highlightPeakPower"),`${formatNumber(highlights.power?.peakDrivePowerKw,locale)} kW`],[t("highlightLongestDistance"),`${formatNumber(distanceValue(highlights.distance?.distanceKm,units.system),locale)} ${distanceLabel}`],[t("highlightLongestTime"),formatDuration(highlights.duration?.durationMinutes,t)],[t("highlightZeroToHundred"),highlights.sprint?`${formatNumber(highlights.sprint.zeroToHundredSeconds,locale,2)} s`:t("notObserved")],[t("highlightRegenerated"),`${formatNumber(highlights.totalRegeneratedKwh,locale)} kWh`]];
+    const highlightRows=[[t("highlightTopSpeed"),`${formatNumber(speedValue(highlights.fastest?.maxSpeedKmh, units.system), locale)} ${speedUnit(units.system)}`],[t("highlightPeakPower"),`${formatNumber(highlights.power?.peakDrivePowerKw,locale)} kW`],[t("highlightLongestDistance"),`${formatNumber(distanceValue(highlights.distance?.distanceKm,units.system),locale)} ${distanceLabel}`],[t("highlightLongestTime"),formatDuration(highlights.duration?.durationMinutes,t)],[t("highlightZeroToHundred"),highlights.sprint?`${formatNumber(highlights.sprint.zeroToHundredSeconds,locale,2)} s`:t("notObserved")],[t("highlightRegenerated"),`${formatNumber(highlights.totalRegeneratedKwh,locale)} kWh`]];
     highlightRows.forEach(([label,value],index)=>{const column=index%2,row=Math.floor(index/2),x=MARGIN+column*(cardWidth+gap),top=y-row*74;page.drawRectangle({x,y:top-58,width:cardWidth,height:58,color:COLORS.panel,borderColor:COLORS.line,borderWidth:.5});page.drawText(fitText(label,regular,8,cardWidth-20),{x:x+10,y:top-19,size:8,font:regular,color:COLORS.muted});page.drawText(fitText(value,bold,14,cardWidth-20),{x:x+10,y:top-42,size:14,font:bold,color:COLORS.ink});});
     y-=238;
   }
@@ -311,7 +312,30 @@ export async function downloadReportPdf({ data, locale, t, startDate, endDate, e
     const model=buildCustomChart(data,config,units,locale);if(model.missing)continue;addPage();sectionTitle(config.title||t("nav_mycharts"),config.description||"");
     const chartRows=model.rows.slice(-100),series=model.series.slice(0,3),values=chartRows.flatMap((row)=>series.map((item)=>number(row[item.key]))),min=Math.min(0,...values),max=Math.max(1,...values),height=270,width=CONTENT_WIDTH,palette=[COLORS.mint,rgb(.39,.72,.83),rgb(.89,.65,.18)];
     page.drawRectangle({x:MARGIN,y:y-height,width,height,color:COLORS.panel,borderColor:COLORS.line,borderWidth:.6});
-    series.forEach((item,seriesIndex)=>{let previous=null;chartRows.forEach((row,index)=>{const point={x:MARGIN+(chartRows.length===1?.5:index/(chartRows.length-1))*width,y:y-12-(number(row[item.key])-min)/(max-min)*(height-30)};if(config.type==="bar"||config.type==="histogram")page.drawRectangle({x:point.x,y:y-height,width:Math.max(1,width/chartRows.length/series.length-1),height:Math.max(0,point.y-(y-height)),color:palette[seriesIndex]});else if(previous)page.drawLine({start:previous,end:point,thickness:1.3,color:palette[seriesIndex]});previous=point;});page.drawText(fitText(t(item.label),regular,8,150),{x:MARGIN+seriesIndex*165,y:y-height-16,size:8,font:regular,color:palette[seriesIndex]});});
+    // PDF coordinates increase upward. Keep zero at the same baseline for
+    // every series and leave missing (including non-invertible) readings blank.
+    const ordinate = (value) => y - height + 12 + (value - min) / (max - min) * (height - 30);
+    const zero = ordinate(0), slot = width / chartRows.length, barWidth = slot / series.length;
+    series.forEach((item, seriesIndex) => {
+      let previous = null;
+      chartRows.forEach((row, index) => {
+        const value = row[item.key];
+        if (!Number.isFinite(value)) { previous = null; return; }
+        const point = { x: MARGIN + (chartRows.length === 1 ? .5 : index / (chartRows.length - 1)) * width, y: ordinate(value) };
+        if (config.type === "bar" || config.type === "histogram") {
+          page.drawRectangle({ x: MARGIN + index * slot + seriesIndex * barWidth, y: Math.min(zero, point.y),
+            width: Math.max(1, barWidth - 1), height: Math.abs(point.y - zero), color: palette[seriesIndex] });
+        } else if (previous) {
+          page.drawLine({ start: previous, end: point, thickness: 1.3, color: palette[seriesIndex] });
+        } else if (!Number.isFinite(chartRows[index + 1]?.[item.key])) {
+          page.drawCircle({ ...point, size: 2, color: palette[seriesIndex] });
+        }
+        previous = point;
+      });
+      const unit = chartUnit(item, units);
+      const label = unit ? `${t(item.label)} (${unit})` : t(item.label);
+      page.drawText(fitText(label, regular, 8, 150), { x: MARGIN + seriesIndex * 165, y: y - height - 16, size: 8, font: regular, color: palette[seriesIndex] });
+    });
     y-=height+34;
   }
 

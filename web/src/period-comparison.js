@@ -1,5 +1,5 @@
 import { consumptionForDays, DAY_MS, efficiencyForCharges } from "./dashboard-metrics.js";
-import { consumptionValue } from "./units.js";
+import { consumptionValue, displayChange } from "./units.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
@@ -48,9 +48,13 @@ export function comparePeriods(data, first, second, system = "metric") {
   const a = summarisePeriod(data, first?.start, first?.end), b = summarisePeriod(data, second?.start, second?.end);
   const metrics = ["distanceKm", "journeys", "drivingHours", "consumptionKwh100", "regeneratedKwh", "wallEnergyKwh", "chargingEfficiencyPct", "parkedLossPctPerDay"];
   const differences = Object.fromEntries(metrics.map((metric) => {
+    // An empty window or an absent reading is not a measured fall to zero.
+    if (!a.observedDays || !b.observedDays) return [metric, null];
+    if (["distanceKm", "drivingHours", "regeneratedKwh"].includes(metric) &&
+      [a, b].some((period) => !period.daily.some((row) => finite(row[metric])))) return [metric, null];
     const display = metric === "consumptionKwh100" ? (value) => consumptionValue(value, system) : (value) => value;
     const before = display(a[metric]), after = display(b[metric]);
-    return [metric, Number.isFinite(before) && Number.isFinite(after) && before !== 0 ? (after / before - 1) * 100 : null];
+    return [metric, displayChange(after, before)];
   }));
   const byDay = (period) => new Map(period.daily.filter((row) => Number.isInteger(row.relativeDay)).map((row) => [row.relativeDay, row]));
   const daysA = byDay(a), daysB = byDay(b);

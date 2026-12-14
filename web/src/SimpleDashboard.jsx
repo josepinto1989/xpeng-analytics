@@ -7,7 +7,8 @@ import { insightObservationId, readDismissed } from "./observation-dismissals.js
 import { ownershipMaps } from "./ownership-metadata.js";
 import { nextReminderAt } from "./persistent-history.js";
 import { chargingCosts, periodRows, simplePeriodModel } from "./simple-dashboard-model.js";
-import { consumptionUnit, consumptionValue, distanceUnit, distanceValue, temperatureUnit, temperatureValue } from "./units.js";
+import { anomalyDescription, changeIndicator, drivingChange, drivingMetric, drivingObservation } from "./indicator-change.js";
+import { displayChange, consumptionUnit, consumptionValue, distanceUnit, distanceValue, temperatureUnit, temperatureValue } from "./units.js";
 import { vehicleProfileLabel } from "./vehicle-catalog.js";
 import { Button, Disclosure, StatusNotice } from "./product-design/Primitives.jsx";
 import { BatteryCapacityComparison } from "./product-design/VehicleBattery.jsx";
@@ -40,12 +41,11 @@ function EmptyState({ children }) {
   return <StatusNotice className="simple-empty" role="status">{children}</StatusNotice>;
 }
 
-function Trend({ label, current, previous, locale, t, inverse = false }) {
-  if (!hasValue(current) || !hasValue(previous) || Number(previous) <= 0) return null;
-  const change = (current / previous - 1) * 100;
-  const percent = new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 0 }).format(change / 100);
-  return <p className="simple-trend">{label} <strong>{percent}</strong> {t("v3VsPrevious")}
-    {inverse && Math.abs(change) >= 1 ? ` · ${t(change > 0 ? "v3UsedMore" : "v3UsedLess")}` : ""}</p>;
+function Trend({ label, delta, metric, locale, t }) {
+  const change = changeIndicator(delta, metric, locale, t);
+  if (!change) return null;
+  return <p className="simple-trend">{label} <strong data-impact={change.impact}>{change.value}</strong> {t("v3VsPrevious")}
+    {change.note && ` · ${change.note}`}</p>;
 }
 
 function DataStatus({ data, drive, persistence, locale, t, onOpen }) {
@@ -75,10 +75,10 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
   const observations = useMemo(() => detectPersonalAnomalies(data).anomalies, [data.daily, data.charges, data.battery]);
   const dismissed = readDismissed("insights");
   const observation = observations.find((row) => inDateRange(row.date, model.range) && !dismissed.has(insightObservationId(row)));
-  const canCompare = hasValue(model.consumption) && hasValue(model.previousConsumption) && model.previousConsumption > 0;
-  const delta = canCompare ? (model.consumption / model.previousConsumption - 1) * 100 : null;
-  const reading = delta === null ? t("productHistoryOverview") : Math.abs(delta) < 1
-    ? t("cockpitObservationStable") : `${t(delta > 0 ? "cockpitEfficiencyChanged" : "cockpitEfficiencyImproved")} ${decimal(Math.abs(delta), locale, 1)}%`;
+  const anomaly = observation && anomalyDescription(observation, system, t);
+  const delta = drivingChange(model.consumption, model.previousConsumption, system);
+  const reading = drivingObservation(delta, system, locale, t) ?? t("productHistoryOverview");
+  const distanceChange = displayChange(model.daily.some(row => hasValue(row.distanceKm)) ? model.distance : null, model.previousDistance);
   const recentJourneys = useMemo(() => {
     const groups = buildJourneyGroupView(data);
     const base = records(data.journeys).filter((row) => !records(row.tripIds).some((id) => groups.membership.has(id)));
@@ -92,16 +92,17 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
     <section className="simple-observation">
       <p>{t("productPeriodReading")}</p>
       <h2>{reading}</h2>
-      {canCompare && <Trend label={t("averageConsumption")} current={consumptionValue(model.consumption, system)} previous={consumptionValue(model.previousConsumption, system)} locale={locale} t={t}/>}
-      {!canCompare && <p>{t("productNoComparison")}</p>}
+      {delta == null ? <p>{t("productNoComparison")}</p> :
+        <Trend label={t(system === "imperial" ? "drivingEfficiency" : "averageConsumption")}
+          delta={delta} metric={drivingMetric(system)} locale={locale} t={t}/>}
       <Action onClick={() => openPage("journeys")}>{t("v3SeeJourneys")}</Action>
     </section>
     <section className="simple-period-summary">
       <h2>{t("productPeriodSummary")}</h2>
       <dl className="simple-summary-metrics">
-        <div><dt>{t("distance")}</dt><dd className="simple-big">{metricValue(measure(model.daily.length ? distanceValue(model.distance, system) : null, distanceUnit(system), locale))}</dd>
-          <dd><Trend label={t("distance")} current={model.distance} previous={model.previousDistance} locale={locale} t={t}/></dd></div>
-        <div><dt>{t("averageConsumption")}</dt><dd>{metricValue(measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale))}</dd></div>
+        <div><dt>{t("distance")}</dt><dd className="simple-big">{metricValue(measure(model.daily.some(row => hasValue(row.distanceKm)) ? distanceValue(model.distance, system) : null, distanceUnit(system), locale))}</dd>
+          <dd><Trend label={t("distance")} delta={distanceChange} metric="distance" locale={locale} t={t}/></dd></div>
+        <div><dt>{t(system === "imperial" ? "drivingEfficiency" : "averageConsumption")}</dt><dd>{metricValue(measure(model.consumption == null ? null : consumptionValue(model.consumption, system), consumptionUnit(system), locale))}</dd></div>
         <div><dt>{t("chargedEnergy")}</dt><dd>{metricValue(measure(model.chargedEnergy, "kWh", locale))}</dd></div>
         <div><dt>{t("estimatedChargingCost")}</dt><dd>{metricValue(totals.length ? totals.join(" / ") : "—")}</dd>{costNote && <dd className="pd-context">{costNote}</dd>}</div>
         <div><dt>{t("v3Range")}</dt><dd>{metricValue(measure(model.estimatedRange == null ? null : distanceValue(model.estimatedRange, system), distanceUnit(system), locale))}</dd><dd className="pd-context">{t("v3FullCharge")}</dd></div>
@@ -122,7 +123,7 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
         <p>{model.health.sampleCount
           ? interpolate(t("v3BatteryEvidence"), { count: model.health.sampleCount })
           : t("v3NoBatteryEstimate")}</p>
-        {observation && <p><strong>{t(`anomalyMetric_${observation.metric}`)}</strong> · {t(`anomalyDirection_${observation.direction}`)}</p>}
+        {anomaly && <p><strong>{anomaly.label}</strong> · {anomaly.direction}</p>}
         <div className="simple-actions"><Action onClick={() => openPage("battery")}>{t("nav_battery")}</Action>
           <Action onClick={() => openAdvanced("insights")}>{t("nav_insights")}</Action></div>
       </section>
@@ -213,11 +214,11 @@ function Journeys({ model, data, ownership, costs, locale, t, units, state, open
         <Facts items={[
           [t("distance"), distance(selected)],
           [t("duration"), measure(selected.durationMinutes, t("minuteShort"), locale, 0)],
-          [t("averageConsumption"), consumption(selected.consumptionKwh100)],
+          [t(system === "imperial" ? "drivingEfficiency" : "averageConsumption"), consumption(selected.consumptionKwh100)],
           [t("v3EnergyUsed"), measure(selected.energyUsedKwh ?? selected.netEnergyKwh, "kWh", locale)],
           ...(journeyCost ? [[t("v3JourneyCost"), journeyCost, t("v3JourneyCostHelp")]] : []),
         ]}/>
-        {typical && <p className="simple-trend">{interpolate(t("v3TypicalJourney"), { value: consumption(typical.value), count: typical.count })}</p>}
+        {typical && <p className="simple-trend">{interpolate(t(system === "imperial" ? "typicalJourneyEfficiency" : "v3TypicalJourney"), { value: consumption(typical.value), count: typical.count })}</p>}
         <div className="simple-actions">
           {selected.gps && <button type="button" className="simple-action" aria-expanded={Boolean(showMap)} aria-controls="simple-journey-map"
             onClick={() => setMapId(showMap ? null : selected.journeyId)}>{t(showMap ? "v3HideMap" : "v3ShowMap")}</button>}
