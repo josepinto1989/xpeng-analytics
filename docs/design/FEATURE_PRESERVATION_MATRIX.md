@@ -1,5 +1,23 @@
 # Matriz de preservação funcional · XPENG Analytics 3.0
 
+## 3.0.0-rc.2 · Alterações face à RC1
+
+A candidata destina-se apenas a staging. Esta tabela complementa os contratos anteriores. A [validação da RC2](RC2_VALIDATION.md) distingue os ensaios realizados das limitações. As [notas da candidata](../RELEASE_NOTES_3.0.md) incluem fórmulas, exemplos sintéticos e medições.
+
+| Contratos | Alteração observável | O que se mantém |
+|---|---|---|
+| NAV-02/03 · OVR-01 a 06 · CHG-02/04 | A seta segue o valor apresentado. A avaliação é independente do sentido. Uma igualdade, uma diferença inferior a 0,1% e uma comparação indisponível têm indicações distintas. | Modos, períodos, idiomas e seleção de unidades. Uma distância maior não recebe juízo de valor. Só se comparam custos com cobertura completa e moeda compatível. |
+| OVR-01 a 06 · DRV-10 | Em mi/kWh, as percentagens usam a eficiência de cada período antes de arredondar. A seleção mensal pode mudar com a unidade. | Dados de origem, limiar mensal de 10%, eventos de anomalia e identificadores das observações dispensadas. |
+| BAT-01/04 · OWN-02/06 | A autonomia, os eixos de temperatura e os rótulos de eficiência dos gráficos afetados seguem o sistema escolhido. | Referências do veículo, configurações, observações de origem e âmbito temporal. |
+| ANA-01/02 · DAT-07 | Os resumos emparelham energia e distância por dia. As lacunas mantêm-se nos gráficos e no PDF. As escalas do PDF respeitam o sentido dos valores e a unidade escolhida. | Distância total, zeros medidos quando válidos, definições dos gráficos, opções do relatório e estrutura das exportações de dados. |
+| DAT-01 · DRV-09 | O seletor de ficheiro deixa espaço para todas as bandas da curva em ecrãs estreitos. A informação de cada banda cabe no gráfico. | Importação, filtros, parâmetros, segmentos e exportações CSV, JSON, SVG e PNG. |
+| NAV-02/03 · OVR-01/02 · OWN-01 · SYS-01 | Aumenta o contraste no tema claro em rótulos, texto de apoio, variações desfavoráveis, comparações indisponíveis e valores de pressão. | Tema escuro, organização, significado dos estados e unidades de pressão. |
+| DAT-03 a 06 · SYS-02 | Sem alteração de formatos ou de persistência. | Históricos `.xpeng`, processamento local e Drive pessoal opcional. A validação sintética não abrange uma conta Drive real. |
+
+As 11 melhorias P2 e a preferência P3 continuam no [backlog de 3.1](BACKLOG_3.1.md). A coluna de validação da tabela histórica abaixo refere-se à beta.23.
+
+## Contratos de referência · beta.23
+
 Baseline `9c73eab`. [Inventário](FUNCTIONAL_INVENTORY.md) contém o detalhe de métricas e estados por área. Cada linha é um contrato de preservação. S = Simples. A = Avançado. L1 = essencial. L2 = contexto. L3 = técnico. A coluna de validação distingue o browser, as suites e a cobertura restante. [Resultados e checklist](CANDIDATE_VALIDATION.md).
 
 | Identificador | Funcionalidade | Localização atual | Modo atual | Localização proposta | Nível de acesso | Teste de validação | Estado de implementação | Validação beta.23 |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0-rc.2 — Staging candidate
+
+- Comparison arrows follow the displayed number. The accompanying assessment explains when a change is favourable. Unchanged values and unavailable comparisons have distinct states.
+- Consumption in kWh/100 km and efficiency in mi/kWh use separate percentage calculations. Summaries, comparisons, charts and usage reports keep missing readings separate from measured zeroes.
+- The personal consumption curve fits its available width on small screens, including the last speed band and its tooltip.
+- Light theme text has stronger contrast for period labels, supporting text, adverse changes, missing comparisons and tyre pressures.
+
+See the [candidate notes](docs/RELEASE_NOTES_3.0.md), [validation record](docs/design/RC2_VALIDATION.md) and [3.1 backlog](docs/design/BACKLOG_3.1.md).
+
 ## 3.0.0-beta.23 — Owner feedback and interface refinements
 
 - Simple Overview shows the dates and observation count used by the distance and energy chart, with a choice to show the full selected period.

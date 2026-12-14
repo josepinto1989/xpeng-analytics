@@ -3,6 +3,23 @@
 The public staging repository `josepinto1989/xpeng-analytics-staging` and its
 GitHub Pages site host prerelease testing.
 
+## 3.0.0-rc.2 · Staging only
+
+Review the [candidate notes](RELEASE_NOTES_3.0.md) and [validation record](design/RC2_VALIDATION.md) before updating staging. Check the target repository and branch, record the exact reviewed commit and use only the staging repository's `main` branch for Pages. No production push or tag is part of this change.
+
+Test the staging URL in a fresh, isolated browser profile with synthetic data only. Staging and production share the same GitHub Pages origin. A different path does not isolate browser storage. Never open a personal history, connect Drive or clear a user's browser data to test a candidate.
+
+### Roll back RC2 to RC1
+
+The RC1 reference is `fd1b762322de55364b83442da640f081329d677f`. Roll back the staging code with a new commit. Never force-push or move a release tag.
+
+1. Fetch the staging repository. Confirm a clean working tree, check the staging remote URL and compare its `main` tip with the recorded RC2 commit. Review all commits since RC1. If there are unrelated changes, later commits or merges, preserve them and review a selective revert instead of restoring the entire tree.
+2. For a linear RC2-only range ending at the staging tip, create a recovery branch from that tip. At the repository root, run `git revert --no-commit fd1b762..HEAD`. If conflicts appear, stop and inspect the range before continuing.
+3. Inspect `git diff --cached --stat`. For a full rollback, `git diff --cached --exit-code fd1b762 -- .` must exit with zero and the unstaged diff must be empty. Commit the reviewed reversal on the recovery branch.
+4. Run the public-tree audit, Python and web suites, and production build against the recovery commit. Review and merge it into staging `main` through the normal workflow. Confirm the Pages deployment points to the recovery revision and check the RC1 version and a synthetic smoke test in a fresh profile.
+
+No history conversion, local database reset or Drive operation is required. A rollback restores the four known RC1 presentation issues as well.
+
 ## Rules
 
 - Never commit real XPENG ZIPs, `.xpeng` histories, GPX files, VINs, precise
