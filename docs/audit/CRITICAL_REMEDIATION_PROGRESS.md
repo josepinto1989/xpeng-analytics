@@ -37,3 +37,50 @@ Base 5fff878 (código 86affc4, RC2 5a17993 intacta). Branch codex/critical-remed
 ## Congelamento
 - Integração em 5959fb8. Versão 3.0.0-rc.3 em d7b3af7. Build dupla, 42 scripts de teste JS mais preparação, test:phase-a, 4 testes Python, v1–8, matemática e pnpm audit 98 dependências sem avisos. Repetidos isolamento, conta, Drive, WebKit Windows, Chrome e falhas locais de quota, aborto e fecho em gravação. Os processos Edge e Firefox falharam ao arrancar na sandbox, antes de abrir o produto. Repetir em perfis descartáveis com o acesso ao sistema necessário.
 - Guias, política de privacidade, traduções e teste de divulgações alinhados com duas cópias locais e todas as versões Drive. Próximo • gerar ficheiros definitivos, revalidar textos e browsers, registar hashes e fechar relatório. Sem publicação.
+
+## Fecho · 14 de dezembro de 2026
+
+**CONDITIONAL GO para validação controlada.** Publicação suspensa. O commit do candidato é adbd70706fca644833fe97d5e08d433d27c70442, árvore web 962905eb85bf1559d7df8e08c752df9380aaa2f6. O commit de fecho só altera documentação. Consulte o [parecer](RC3_READINESS.md), a [versão HTML](RC3_READINESS.html), a [tabela e evidência dos 58 contratos](evidence/rc3-results.json), o [manifesto](evidence/rc3-builds.json) e o [aviso da 2.8](STABLE_2.8_RISK.md).
+
+| Prioridade | Estado | Commits e dependências |
+|---|---|---|
+| P0-01 | Separação, revisão de escrita e eliminação verificadas | 313adce, 5959fb8. Origem independente pendente antes de staging público |
+| P0-02 | Sessões e fila protegidas no simulador | 3aecb8b, ebb63e3, 5959fb8. Confirmar no Google real com contas de teste |
+| P0-03 | Resgate sem downgrade verificado | 4620d17, a69d3f6. A 2.8 continua incompatível para regravar |
+| P1-01, P1-07 | Modelo e CRC verificados | 081fc85. Confirmação de identidade física pelo utilizador |
+| P1-02, P1-03, P1-05 | Fronteiras, energia e segundos verificados | ebb63e3. Confirmar anotações conflituosas nos casos antigos |
+| P1-04, P1-06 | Meia-noite e WebKit Windows verificados | a69d3f6. Safari macOS e iOS pendentes |
+| P2-03 | Fecho da sessão necessário a P0-02 | 3aecb8b. HTTP 401 testado |
+| P2-01, P2-02, P3-01 | Backlog sem alterações opcionais | Ver riscos no parecer |
+
+As repetições em perfis temporários de Edge e Firefox passaram. Chrome, Drive simulado, isolamento e WebKit Windows passaram. A página de resgate autónoma foi exercitada com notas, gráficos, grupo, XOS, tarifa, custo, configuração, GPS e RAW. O teste reabriu os bytes numa origem limpa. A validação HTML passou a 360 e 1440 px, 14 linhas e filtros. Public-tree passou com 334 ficheiros. Nenhuma publicação, autenticação pessoal, compra ou acesso a históricos reais.
+
+Os ZIP locais ficam em tmp/rc3-adbd707, sem versionamento. O kit RC3-amostras-sinteticas.zip contém oito amostras e instruções. SHA-256 do kit 002522f963839fac643abd5d4f80e858e5698a105c0d1be2f4168f09e9c8612c. A pasta tmp é dispensável para o código. Os ensaios históricos requerem a distribuição 2.8 real compilada e o motor dessa revisão. Os caminhos seguintes referem-se à cópia de trabalho desta intervenção.
+
+### Próximo passo exato
+
+O proprietário decide a contenção da RC2 e o [hotfix 2.8.x](STABLE_2.8_RISK.md). Registar a [validação manual](RC3_MANUAL.md) usando exclusivamente perfis e contas de teste e avaliar a [revisão dos P0](RC3_P0_ULTRA.md). Não alterar main ou publicar sem nova autorização. Repetir apenas a regressão afetada se o código mudar.
+
+```powershell
+Set-Location C:/Users/seque/Documents/XPENG/technical-audit
+git status -sb
+git log -10 --oneline
+git diff --exit-code adbd707 HEAD -- web src .github tests scripts
+Get-Content docs/audit/RC3_READINESS.md
+$env:XPENG_PLAYWRIGHT = "$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"
+$env:XPENG_CHROME_PATH = "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
+$env:PLAYWRIGHT_BROWSERS_PATH = "$HOME/AppData/Local/ms-playwright"
+$env:XPENG_28_ENGINE = "$PWD/tmp/prod/web/src/engine/native-engine.js"
+$env:XPENG_STABLE_DIST = "$PWD/tmp/prod/web/dist"
+$env:XPENG_STAGE_DIST = "$PWD/tmp/rc3-staging-final"
+node web/scripts/check-rc3-isolation.mjs
+node web/scripts/check-rc3-accounts.mjs
+node web/scripts/check-rc3-drive.mjs
+node web/scripts/check-rc3-webkit.mjs
+node web/scripts/test-drive-sessions.mjs
+node web/scripts/test-forward-recovery.mjs
+node web/scripts/test-archive-guards.mjs
+node web/scripts/test-calendar-energy.mjs
+node web/scripts/test-routing-profile.mjs
+node web/scripts/test-xos-history.mjs
+```

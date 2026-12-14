@@ -1,5 +1,9 @@
 # Staging workflow
 
+## 3.0.0-rc.3 · Local only
+
+[RC3 publication and recovery](audit/RC3_RELEASE_PLAN.md) supersedes the older procedures below for this candidate. Require a separate origin for public staging and separate approval before any deployment. The staging build uses its own database and preferences. It never authenticates Drive. Do not clear the shared origin or roll a 3.0 history back to RC2 or 2.8.
+
 The public staging repository `josepinto1989/xpeng-analytics-staging` and its
 GitHub Pages site host prerelease testing.
 

@@ -1,3 +1,15 @@
+# XPENG Analytics 3.0.0-rc.3
+
+**Local candidate only.** Release remains on hold pending the [manual gates](audit/RC3_MANUAL.md) and explicit approval. Review the [technical verdict](audit/RC3_READINESS.md) and [incident plan](audit/RC3_RELEASE_PLAN.md).
+
+- The staging channel has separate storage, a visible label and no Drive access. Production retains the 2.8 database and preference names. Export before updating and after new edits.
+- The active and previous saved copies use browser space. A stale tab must export before reloading. The separate recovery page exports local bytes without running the application.
+- Drive checks the account and requires new consent. Each save uses additional quota. Distinct originals remain available until removed. Review versions before deleting anything.
+- ZIP validation, vehicle confirmation, calendar boundaries, energy coverage, midnight tariffs, elapsed duration and WebKit storage have regression tests.
+- Route Planner shows valid low-confidence settings. Editing XOS recomputes adjacent intervals and retains the same record in the portable file.
+
+Do not re-save a 3.0 history with 2.8. Old staging tabs can still access the previous shared origin.
+
 # XPENG Analytics 3.0.0-rc.2
 
 **Staging candidate only.** The comparison baseline is RC1 (`fd1b762`). The feature freeze remains in place. This candidate covers the four P1 findings from the visual review. It does not authorise a production release.

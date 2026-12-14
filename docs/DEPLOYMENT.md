@@ -1,5 +1,9 @@
 # GitHub Pages deployment
 
+## RC3 release gate
+
+Follow the [release and recovery plan](audit/RC3_RELEASE_PLAN.md). No deployment is approved. Only the exact production repository selects the production build. Use the environment variable VITE_RELEASE_CHANNEL=production explicitly for a local production simulation. Other builds default to staging with Drive disabled. Retain the independent read-only recovery bundle.
+
 The site is built and deployed by `.github/workflows/pages.yml` whenever the
 `main` branch changes. The workflow audits the public tree, runs the Python and
 browser tests, builds the static application, and deploys only `web/dist`.

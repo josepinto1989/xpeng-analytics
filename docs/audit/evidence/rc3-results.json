@@ -1,0 +1,473 @@
+{
+  "commit": "adbd70706fca644833fe97d5e08d433d27c70442",
+  "synthetic": true,
+  "drive": "simulação exclusiva",
+  "published": false,
+  "tests": {
+    "pnpm test": {
+      "success": true,
+      "tests": 42,
+      "output": [
+        "Translation parity passed (pt-PT, en; 1802 keys).",
+        "RC2 directions, meanings, rounding, reciprocal units, empty periods and localised observations passed.",
+        "ownership metadata and CSV: ok",
+        "Vehicle readings choose the latest valid source timestamp per field.",
+        "Usable capacity uses verified reference data and preserves estimates above 100%.",
+        "battery report PDF: ok",
+        "report PDF options: ok",
+        "Public privacy/about pages and application links passed.",
+        "Local file selection passed.",
+        "Persistent history helpers passed.",
+        "Session archive cache passed.",
+        "Raw original retention registry passed.",
+        "Google Drive backup client passed (83 API requests mocked).",
+        "Drive sessions passed: A/B, denied writes, interrupted jobs, two tabs, recovery, quota, 401 and expiry.",
+        "2.8 read/save reproduces destructive downgrade on disposable copy",
+        "Forward recovery passed, v8, metadata, extensions, GPS and increment",
+        "Vehicle mismatch, consent, correction, CRC stored/deflated and state retention passed",
+        "Europe/Lisbon month, year, record details and charging passed",
+        "UTC month, year, record details and charging passed",
+        "Asia/Kathmandu month, year, record details and charging passed",
+        "America/St_Johns month, year, record details and charging passed",
+        "Missing, partial, measured zero, DST, 20 h/30 days, partial period and midnight round trip passed",
+        "Drive history refresh coverage tests passed.",
+        "First-use tutorial state passed.",
+        "Custom chart validation and calculations passed.",
+        "Manual journey grouping passed.",
+        "Telemetry coverage range passed.",
+        "Battery health confidence passed.",
+        "Personal anomaly detection passed.",
+        "Automatic monthly summary passed.",
+        "Seasonal comparison passed.",
+        "Global search passed.",
+        "Privacy-safe insight cards passed.",
+        "Dismissible observations passed.",
+        "Lifetime highlights passed.",
+        "{\"androidPoints\":181,\"iphonePoints\":46,\"selected\":\"android.gpx\",\"historyBytes\":14983}",
+        "Journey chart-to-map synchronisation passed.",
+        "{\"timelinePoints\":4,\"replayDurationMs\":30000,\"activeDates\":2,\"vehicleAssetBytes\":1239543}",
+        "Driving personality estimates passed.",
+        "Driving distribution bands passed.",
+        "Consolidated CSV export passed.",
+        "Routing confidence, constraints and availability passed.",
+        "XOS dates, intervals, GPS, incremental ZIP, previous file, RAW rebuild and v8 round-trip passed.",
+        "Phase 18 analytics tests passed.",
+        "Phase 20 route, tyre and battery intelligence passed.",
+        "{\"rows\":1083,\"trips\":1,\"charges\":1,\"distanceKm\":2.5,\"netEnergyKwh\":0.4,\"wallEnergyKwh\":0.24,\"historyBytes\":20539}",
+        "Browser runtime passed: {\"firstSkipped\": false, \"secondSkipped\": true, \"validation\": true, \"trips\": 1, \"imports\": 1, \"dashboardFormat\": \"xpeng-analytics-dashboard/v1\", \"dashboardTrips\": 1, \"dashboardCharges\": 1, \"historyFormat\": \"xpeng-analytics-history\", \"historyVersion\": 2, \"duplicateAfterRestore\": true, \"restoredValidation\": true, \"restoredTrips\": 1}"
+      ]
+    },
+    "pnpm test:phase-a": [
+      "$ node scripts/test-simple-mode.mjs",
+      "Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed."
+    ],
+    "python unittest": [
+      "test_import_is_idempotent_and_does_not_store_the_vin (test_pipeline.PipelineTest.test_import_is_idempotent_and_does_not_store_the_vin) ... ok",
+      "test_overlaps_update_without_duplicates_and_rebuild_cleanly (test_pipeline.PipelineTest.test_overlaps_update_without_duplicates_and_rebuild_cleanly) ... ok",
+      "test_portable_history_restores_deduplication_state (test_pipeline.PipelineTest.test_portable_history_restores_deduplication_state) ... ok",
+      "test_schema_contains_only_xpeng_sources (test_pipeline.PipelineTest.test_schema_contains_only_xpeng_sources) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 4 tests in 0.614s",
+      "",
+      "OK"
+    ],
+    "pnpm audit": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "dependencies": 52,
+      "devDependencies": 46,
+      "optionalDependencies": 33,
+      "totalDependencies": 98
+    },
+    "isolamento": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Read-only recovery of current and previous, all metadata and GPS",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "resgate independente": [
+      "2.8 and empty staging, disabled Drive, no initial migration",
+      "CAS protected newer increment, stale tab retained export",
+      "Standalone recovery: both versions, profile, cost, tariff, XOS, notes, chart, group, RAW registry and GPS passed",
+      "Reopened recovery download on clean origin and reexported",
+      "Process restart, staging forget, scoped cleanup and restore passed. Production SHA-256 and preferences unchanged. No external traffic."
+    ],
+    "Drive conta": [
+      "before connection []",
+      "Inherited A preferences, B connection and cancellation: zero uploads. Manual consent: history only."
+    ],
+    "Drive XOS": [
+      "Chrome 159.0.8154.58",
+      "Auto-sync through UI after add and edit, same ID and corrected date",
+      "Incremental ZIP, 3 imports, Trends and My XPENG agree [",
+      "  'Days with recorded activity12',",
+      "  'Distance5.5 km5.8 km',",
+      "  'Average consumption18.2 kWh/100 km15.3 kWh/100 km'",
+      "]",
+      "Full Chrome process restart restored 12 identical rows",
+      "Fresh profile restored actual simulated Drive bytes. 3 uploads, 1 download, no re-upload."
+    ],
+    "WebKit Windows": [
+      "WebKit restored persistent 40922 bytes, full and range hashes equal",
+      "WebKit restored ephemeral 40922 bytes, full and range hashes equal"
+    ],
+    "local faults": [
+      "chrome new stored [ 40789, 40789 ]",
+      "quota intact Could not save the local history: AbortError: Uncaught exception in event handler.",
+      "abort intact Could not save the local history: AbortError: Uncaught exception in event handler.",
+      "chrome new reopen 1 errors [",
+      "  'Could not save the local history: AbortError: Uncaught exception in event handler.',",
+      "  'Could not save the local history: AbortError: Uncaught exception in event handler.'",
+      "]",
+      "forced close intact"
+    ],
+    "formatos 1–2": [
+      "Legacy synthetic-legacy-v1.json.gz [ 'synthetic-legacy-source.zip' ]",
+      "Legacy synthetic-legacy-v2.xpeng [ 'synthetic-legacy-source.zip' ]",
+      "Chromium: invalid and unsupported files preserve the working session, incremental ZIP remains operational, genuine synthetic v1 and v2 restore, and no external network requests."
+    ],
+    "formatos 3–8": [
+      "Genuine historic producer format v3 opened, detailed and round-tripped.",
+      "Genuine historic producer format v4 opened, detailed and round-tripped.",
+      "Genuine historic producer format v5 opened, detailed and round-tripped.",
+      "Format v6 restored from the actual original v7 producer's months.",
+      "Genuine historic producer format v7 opened, detailed and round-tripped.",
+      "Genuine historic producer format v8 opened, detailed and round-tripped."
+    ],
+    "matemática": "{ pass: 66, fail: 0 }",
+    "Chrome": [
+      "chromium 159.0.8154.58 local",
+      "pt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "en [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "XOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed."
+    ],
+    "Edge": [
+      "chromium 159.0.4402.55 local",
+      "pt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "en [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "XOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed."
+    ],
+    "Firefox": [
+      "firefox 153.0 local",
+      "pt-PT [ '18,2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "en [ '18.2', '65,0.147684,115,0.181812', '65,14.7684:115,18.1812' ]",
+      "XOS add/edit/delete, adjacent periods, reopen, isolated v8 import and 12 metrics passed."
+    ]
+  },
+  "exclusions": [
+    "Drive real",
+    "Safari macOS/iOS",
+    "Android físico",
+    "zoom real 200%",
+    "teclado completo e leitor de ecrã",
+    "produtor v6 autónomo",
+    "teste de carga extenso"
+  ],
+  "control_28": {
+    "scope": "drive.file",
+    "eventsBefore": 0,
+    "afterConnectNoConfirmation": {
+      "zipBytes": 65374,
+      "historyBytes": 19799
+    },
+    "downgrade": "lost softwareUpdates, configurations, ownershipCosts, vehicleProfile.variantId"
+  },
+  "contracts": {
+    "NAV-01": {
+      "name": "Navegação primária e responsiva",
+      "baseline": "UI painel e navegação móvel",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "NAV-02": {
+      "name": "Estado de modo, período e registo",
+      "baseline": "UI modo e período · Simple",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "NAV-03": {
+      "name": "Definições e guia",
+      "baseline": "UI preferências · teste de onboarding",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "NAV-04": {
+      "name": "Pesquisa e atalhos",
+      "baseline": "teste pesquisa · atalho na validação anterior",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "NAV-05": {
+      "name": "Cobertura, estado de armazenamento e versão",
+      "baseline": "UI Dados · cobertura · P0-01",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "OVR-01": {
+      "name": "Indicadores e tendência do período",
+      "baseline": "UI períodos · indicators · P1-02",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "OVR-02": {
+      "name": "Pulso, observações e eventos",
+      "baseline": "UI painel · monthly-summary",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "OVR-03": {
+      "name": "Balanço e métricas secundárias",
+      "baseline": "UI painel · P1-03",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "OVR-04": {
+      "name": "Observações, confiança e cartões",
+      "baseline": "battery-health · insight-card",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "OVR-05": {
+      "name": "Resumo mensal e comparação sazonal",
+      "baseline": "monthly-summary · seasonal-comparison",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "OVR-06": {
+      "name": "Comparação temporal independente",
+      "baseline": "UI Compare · phase18 · P1-05",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "OVR-07": {
+      "name": "Destaques e cartão local",
+      "baseline": "UI Highlights · download · lifetime-highlights",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DRV-01": {
+      "name": "Lista, filtros e detalhe",
+      "baseline": "UI lista/detalhe · P1-02",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "DRV-02": {
+      "name": "Classificação, notas e sugestões",
+      "baseline": "UI notas · ownership-metadata",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DRV-03": {
+      "name": "Grupos, segmentos e paragens",
+      "baseline": "journey-groups · UI editor",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DRV-04": {
+      "name": "Mapa, métricas e elevação",
+      "baseline": "UI mosaicos bloqueados · GPX · route-sync",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DRV-05": {
+      "name": "Telemetria da viagem",
+      "baseline": "UI telemetria · native-engine",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "DRV-06": {
+      "name": "CSV de viagens filtradas",
+      "baseline": "ownership-metadata e CSV · matriz anterior para percurso completo",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DRV-07": {
+      "name": "Dinâmica e perfil estimado",
+      "baseline": "driving-personality · distribuição",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DRV-08": {
+      "name": "Atividade e distribuições temporais",
+      "baseline": "UI Activity · distribution-bands",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "DRV-09": {
+      "name": "Curva pessoal de consumo e parâmetros",
+      "baseline": "UI 3 níveis e indisponível · test-routing-profile",
+      "rc3": "Route Planner e XOS em Chrome, Edge e Firefox"
+    },
+    "DRV-10": {
+      "name": "Benchmark de consumo",
+      "baseline": "phase18 · cálculo imperial",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DRV-11": {
+      "name": "Calendário, replay e telemetria visual",
+      "baseline": "UI abertura · replay · sem duração prolongada",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-01": {
+      "name": "Sessões e filtro AC/DC/categoria",
+      "baseline": "UI Charging · phase18",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "CHG-02": {
+      "name": "Totais, hábitos, tipos e eficiência",
+      "baseline": "phase18 · math · P1-03",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "CHG-03": {
+      "name": "Telemetria da sessão",
+      "baseline": "UI série e falha de worker",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "CHG-04": {
+      "name": "Classificar e estimar custo por carga",
+      "baseline": "UI custo · ownership-metadata · P1-04",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "CHG-05": {
+      "name": "CSV de cargas filtradas",
+      "baseline": "ownership-metadata e CSV · percurso anterior",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-06": {
+      "name": "Comparação de duas cargas",
+      "baseline": "phase18 · comparação",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-07": {
+      "name": "Curva pessoal AC/DC e exportações",
+      "baseline": "UI curva e filtros · phase18",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-08": {
+      "name": "Calculadora e janela baixa SOC",
+      "baseline": "UI cálculo manual e histórico · math",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-09": {
+      "name": "CSV/JSON de simulação e APIs",
+      "baseline": "UI JSON e CSV · phase18",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "CHG-10": {
+      "name": "Estratégias e velocidade de recuperação",
+      "baseline": "phase18 · math",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-01": {
+      "name": "Autonomia, capacidade, confiança e histórico",
+      "baseline": "UI capacidade · battery-health",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-02": {
+      "name": "Modelo/versão de veículo",
+      "baseline": "UI G6/G9/custom · battery-reference",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-03": {
+      "name": "Exposição observada e ciclos",
+      "baseline": "UI exposições · math",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-04": {
+      "name": "Temperatura, SOC, eficiência e capacidade técnica",
+      "baseline": "native-engine · math · P1-03",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-05": {
+      "name": "Investigação de perdas em estacionamento",
+      "baseline": "phase18 · parking",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-06": {
+      "name": "Simulador de autonomia",
+      "baseline": "UI simulador · math",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "BAT-07": {
+      "name": "Relatório PDF de bateria",
+      "baseline": "battery-report-pdf",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "OWN-01": {
+      "name": "Pressão e observações",
+      "baseline": "UI pneus · phase20",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "OWN-02": {
+      "name": "Tendências mensais e contexto de condução",
+      "baseline": "UI Trends · monthly-summary",
+      "rc3": "calendário, cobertura, energia e cálculos"
+    },
+    "OWN-03": {
+      "name": "Versões e impacto XOS",
+      "baseline": "UI edição, datas, reinício e Drive simulado · P1-01/02/06",
+      "rc3": "Route Planner e XOS em Chrome, Edge e Firefox"
+    },
+    "OWN-04": {
+      "name": "Tarifas e categorias",
+      "baseline": "ownership-metadata · math · P1-04",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "OWN-05": {
+      "name": "Lembretes por data/odómetro",
+      "baseline": "UI criação, conclusão e reabertura",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "OWN-06": {
+      "name": "Configurações e custo de utilização",
+      "baseline": "UI configuração e custo · phase18 · P0-03",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "ANA-01": {
+      "name": "Estúdio de gráficos pessoais",
+      "baseline": "UI abertura · custom-charts",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "ANA-02": {
+      "name": "Relatório de utilização e CSV",
+      "baseline": "UI relatório · PDF · CSV",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DAT-01": {
+      "name": "Entrada e importação incremental",
+      "baseline": "UI ZIP incremental · P1-01/07",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DAT-02": {
+      "name": "GPX/CSV/ZIP GPS e retenção",
+      "baseline": "GPX · native-engine · GPS sintético",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DAT-03": {
+      "name": "Exportação e restauro .xpeng",
+      "baseline": "UI v8 e legacy · P0-03",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "DAT-04": {
+      "name": "IndexedDB e lembrete de importação",
+      "baseline": "UI quota e reinício · P0-01 · P1-06",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "DAT-05": {
+      "name": "Drive, back up e restauro",
+      "baseline": "UI Drive simulado · P0-02",
+      "rc3": "Drive simulado, consentimento e fila de originais"
+    },
+    "DAT-06": {
+      "name": "RAW e GPX originais em Drive",
+      "baseline": "Drive simulado · RAW rebuild",
+      "rc3": "Drive simulado, consentimento e fila de originais"
+    },
+    "DAT-07": {
+      "name": "Qualidade, lacunas e cobertura",
+      "baseline": "UI Quality · data-coverage",
+      "rc3": "evidência anterior reutilizada e suite geral, sem novo ensaio individual"
+    },
+    "DAT-08": {
+      "name": "Centro de proteção e exportação consolidada",
+      "baseline": "csv-export · phase18",
+      "rc3": "retoma de duas versões, incremento e metadados"
+    },
+    "SYS-01": {
+      "name": "Estado vazio, progresso e erro",
+      "baseline": "UI erro e recuperação · P2-01",
+      "rc3": "isolamento, navegação e modo Simples"
+    },
+    "SYS-02": {
+      "name": "Privacidade e comunicação externa",
+      "baseline": "privacy-page · observação de rede · P0-02",
+      "rc3": "isolamento, navegação e modo Simples"
+    }
+  }
+}

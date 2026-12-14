@@ -1,0 +1,29 @@
+# RC3 · Publicação e reversão
+
+**Estado local. Publicação suspensa.** A referência da aplicação é `adbd70706fca644833fe97d5e08d433d27c70442`. As entradas e os hashes dos pacotes estão em [rc3-builds.json](evidence/rc3-builds.json). Os dois canais têm configurações e hashes distintos. A revisão do código é a mesma. Os ZIP locais não incluem históricos, perfis, ficheiros de teste nem o laboratório de design.
+
+## Sequência proposta
+
+1. **Conter a RC2.** Até haver autorização, evitar o perfil habitual. Após aprovação, substituir o caminho antigo de staging por um aviso estático sem scripts, autenticação ou limpeza. Pedir que se fechem os separadores antigos depois de exportar alterações. Uma página nova não interrompe JavaScript já carregado.
+2. **Separar a origem.** Uma opção gratuita é um repositório público de testes numa organização GitHub com nome distinto, servido em `https://<organizacao>.github.io/`. Confirmar disponibilidade e políticas de [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) antes de criar a infraestrutura. Uma porta de loopback distinta serve para validar localmente. Nem a origem nem a conta de alojamento foram alteradas. Não basta mudar o caminho. A [política de mesma origem](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy) mantém o armazenamento acessível a código da mesma origem.
+3. **Staging.** Exigir revisão da configuração, pacote de staging verificado, sem cliente Drive, banner visível e teste de primeira abertura sem migração sobre dados existentes. O teste com dois canais na mesma origem passou. Exigir origem separada para testes públicos. Usar dois perfis exclusivamente sintéticos. Não promover o ficheiro compilado de produção para o staging. A autorização de publicação de staging pertence ao proprietário.
+4. **Validação.** Executar a [checklist](RC3_MANUAL.md). Usar contas de teste com o canal de produção em loopback autorizado. Confirmar no painel Google os projetos, as origens e os âmbitos, sem autenticar contas pessoais. Se o Drive voltar ao staging no futuro, exigir projeto, lista de origens e identificadores de teste independentes. O código atual mantém essa integração bloqueada.
+5. **Produção.** Exigir autorização distinta. Confirmar main, commit aprovado, árvore web, versão e hashes. O workflow Pages publica automaticamente ao alterar main. Manter a origem e o caminho de produção, IndexedDB e preferências 2.8. Verificar os ficheiros efetivamente publicados face ao manifesto. Se o pipeline recompilar ou acrescentar ficheiros, comparar a saída e aprovar o novo manifesto antes de promover. Não incluir o laboratório de staging.
+6. **Acompanhamento.** Num perfil sintético separado, testar atualização, conflito, exportação e reabertura. Parar ao primeiro indício de envio cruzado, gravação perdida, corrupção, cliente errado ou cálculo crítico incorreto. Sem envio automático de diagnósticos.
+
+## Recuperação segura
+
+| Situação | Procedimento | Limite |
+|---|---|---|
+| Antes de qualquer escrita em 3.0 | Conservar o ficheiro 2.8 original e uma exportação separada. Verificar que abre num perfil isolado. | Se existir dúvida sobre a versão que gravou, tratar como dados 3.0. |
+| Alteração ainda em memória | Parar a sincronização. Exportar a sessão em cada separador afetado antes de fechar ou recarregar. Dar nomes distintos. | O IndexedDB só contém transações concluídas. |
+| Falha local ou conflito | Abrir `recovery.html` da mesma origem, caminho e perfil. Guardar a atual e a anterior em separado. Registar tamanho e SHA-256. Preferir o ficheiro válido mais recente. | Só existe versão anterior após duas gravações. Uma transação interrompida não roda a cópia. Esquecer elimina ambas. |
+| Falha que impede abrir a aplicação | Após aprovação, servir apenas o pacote recovery no caminho original da produção. O seu index é a página de leitura com os dois módulos indispensáveis. Retirar a aplicação ativa sem alterar a base nem os identificadores. | Abrir por file:// ou noutra origem não dá acesso à base correta. O pacote não contém Drive nem um processador de históricos. |
+| Falha no Drive | Fixar a conta, comparar metadados e descarregar as versões separadamente. Preservar originais, ficheiros já existentes e versões anteriores. Se falhar o atual, selecionar uma recuperação pelo identificador. | Uma resposta de rede perdida pode deixar uma versão extra. Verificar antes de repetir. Os RAW sozinhos não recuperam notas e XOS. |
+| Regresso ao serviço | Corrigir em frente sobre 3.0 compatível. Primeiro importar cópias num perfil limpo com envio desligado. Comparar GPS, fontes, notas, grupos, gráficos, tarifa, perfil, configurações, custos, XOS e indicadores. Exportar, reabrir e só depois considerar a ativação. | O regresso à aplicação requer nova validação e aprovação. Uma cópia antiga não cobre alterações posteriores. |
+
+**Incompatível.** Não repor a aplicação 2.8 para continuar a escrever um histórico 3.0, nem usar a RC2 como destino de recuperação. Evitar apagar dados do site, usar a opção de esquecer, reduzir o histórico aos ZIP originais ou sincronizar cópias ainda não verificadas. A exportação antes da atualização e uma segunda exportação após as alterações são necessárias para proteção independente do armazenamento do navegador.
+
+## Resultado do ensaio
+
+Chrome isolado com duas fontes e dois percursos guardados em 2.8. A 3.0 reconheceu a base sem nova importação. Foram gravados metadados enriquecidos e um incremento. A página de resgate devolveu as versões de duas e três fontes com GPS, XOS, tarifa, custos, perfil, configuração, nota, gráfico, grupo e registo RAW. A atual abriu e foi reexportada noutra origem de teste. A recuperação alternativa do Drive passou com serviço simulado. O teste de controlo, regravar uma cópia descartável na 2.8, voltou a perder campos.

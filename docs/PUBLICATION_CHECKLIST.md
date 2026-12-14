@@ -1,5 +1,12 @@
 # Publication checklist
 
+## 3.0.0-rc.3 · Held locally
+
+- [ ] Resolve the [stable incident decision](audit/STABLE_2.8_RISK.md) and review [P0 boundaries](audit/RC3_P0_ULTRA.md).
+- [ ] Record evidence for every [manual check](audit/RC3_MANUAL.md) and compare the builds with [the manifest](audit/evidence/rc3-builds.json).
+- [ ] Confirm separate staging origin, Drive isolation and recovery readiness. Follow the [RC3 procedure](audit/RC3_RELEASE_PLAN.md).
+- [ ] Obtain explicit staging and production approvals separately. A main branch update can deploy automatically.
+
 ## v2.8.0 — 2026-11-04
 
 - [x] Consolidated operation, energy, and status CSV package contains a

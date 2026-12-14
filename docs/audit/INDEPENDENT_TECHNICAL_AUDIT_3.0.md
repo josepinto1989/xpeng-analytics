@@ -1,5 +1,7 @@
 # XPENG Analytics 3.0 · Auditoria técnica independente
 
+> **Atualização RC3.** O parecer abaixo refere-se ao código auditado antes das correções. Consultar o [estado dos 14 problemas e condições atuais](RC3_READINESS.md) e o [aviso da 2.8](STABLE_2.8_RISK.md).
+
 **NO-GO · 14 de dezembro de 2026**
 
 **Não publicar.** O staging pode substituir o histórico da produção. Um utilizador que mude de conta Google pode enviar os dados para a conta errada ao ligar o Drive. Voltar à 2.8 e guardar de novo pode apagar alterações feitas na 3.0. Os três cenários foram reproduzidos localmente com dados sintéticos, o segundo com um serviço Google simulado.

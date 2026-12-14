@@ -1,5 +1,17 @@
 # Matriz de preservação funcional · XPENG Analytics 3.0
 
+## 3.0.0-rc.3 · Validação incremental
+
+Mantêm-se os 58 identificadores e os acessos documentados. O [registo por contrato](../audit/evidence/rc3-results.json) separa evidência anterior de regressões dirigidas. Não se repetiram 58 percursos manuais. As restrições de proteção seguintes prevalecem sobre as linhas históricas.
+
+| Contratos | Alteração ou confirmação | Validação |
+|---|---|---|
+| NAV-01–05, SYS-01–02 | Preferências por ambiente, banner e aviso de conflito com possibilidade de exportação | Perfis, separadores, traduções e testes de modo Simples |
+| DAT-01–04, DAT-07–08 | Confirmação de veículo, validação CRC, v8, leitura antiga e recuperação local | Incrementos, GPX, CSV, compatibilidade v1–8 e falhas injetadas |
+| DAT-05–06 | Drive disponível no canal de produção. Desativado deliberadamente em staging. Cada autorização aplica-se à sessão e ao histórico. Os originais distintos deixam de ser retirados só por sobreposição | Contas A/B e backups simulados. Validação real pendente |
+| DRV-01–11, CHG-01–10, BAT-01–07 | Detalhe entre blocos, cobertura energética, preço e planeador com confiança | Motor, calendário, curva, comparação e relatórios |
+| OWN-01–06, ANA-01–02, OVR-01–07 | Totalização em segundos e dias locais, XOS, metadados e gráficos recuperáveis | 12 indicadores, recuperação com grupo e gráfico, 66 controlos matemáticos e suites existentes |
+
 ## 3.0.0-rc.2 · Alterações face à RC1
 
 A candidata destina-se apenas a staging. Esta tabela complementa os contratos anteriores. A [validação da RC2](RC2_VALIDATION.md) distingue os ensaios realizados das limitações. As [notas da candidata](../RELEASE_NOTES_3.0.md) incluem fórmulas, exemplos sintéticos e medições.

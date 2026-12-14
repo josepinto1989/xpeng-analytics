@@ -1,0 +1,395 @@
+<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XPENG Analytics · RC3 · Parecer de lançamento</title><style>
+:root{color-scheme:light;--text:#142f34;--muted:#48636a;--green:#066450;--line:#d3e2df}
+*{box-sizing:border-box}html{scroll-padding-top:80px}body{margin:0;background:#f5f8f6;color:var(--text);font:16px/1.6 "Segoe UI",sans-serif}a{color:var(--green);text-underline-offset:3px;overflow-wrap:anywhere}a:focus-visible,button:focus-visible,.scroll:focus-visible{outline:3px solid #d36d08;outline-offset:2px}
+header{background:#102f35;color:#fff;padding:22px max(calc((100vw - 1200px)/2),5%);display:flex;align-items:center;justify-content:space-between;gap:14px}header b{font-size:19px;letter-spacing:.03em}header span{font-size:13px;color:#c1ede3;text-align:right}
+nav{display:flex;gap:24px;padding:14px max(calc((100vw - 1200px)/2),5%);overflow:auto;background:white;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3;white-space:nowrap}nav a{font-size:14px;font-weight:650;text-decoration:none}
+main{width:min(1200px,90%);margin:38px auto 110px}section{margin-bottom:40px;padding:clamp(18px,3vw,42px);border:1px solid var(--line);background:#fff;border-radius:12px;box-shadow:0 6px 21px #122d3105}h1{font-size:clamp(26px,3vw,38px);line-height:1.16;letter-spacing:-.028em;max-width:90%;margin:0 0 20px}h2{border-top:1px solid var(--line);margin:35px 0 17px;padding-top:22px;font-size:23px;line-height:1.3}p,li{max-width:90ch}li+li{margin-top:10px}ol,ul{padding-left:22px}p.status{color:#784204;background:#fff0d3;padding:6px 13px;border-left:4px solid #bd6907;font-size:14px;font-weight:700;display:inline-block;margin:4px 0}code{overflow-wrap:anywhere;font-size:.9em;background:#edf4f2;padding:2px 4px}strong{font-weight:650}
+.scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;font-size:14px;line-height:1.48;width:100%;min-width:670px}th,td{text-align:left;padding:13px 12px;vertical-align:top;overflow-wrap:anywhere}th{background:#e2f0ec;color:#104b41;font-size:13px}td{border-top:1px solid var(--line)}tr:nth-child(even){background:#f9fbfa}tr:hover td{background:#f0f8f5}td:first-child{min-width:130px;font-weight:600}.register table{min-width:1060px}.register td:first-child{min-width:82px;white-space:nowrap}.register td:nth-child(4),.register td:nth-child(5),.register td:nth-child(7){width:18%}.register b{color:#275e5b}.register [data-priority=P0] b{color:#9e332e}.register [data-priority=P1] b{color:#804804}.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:15px 0}.filters button{font:600 14px "Segoe UI";background:white;border:1px solid #aac5bf;color:var(--text);padding:7px 13px;border-radius:6px;cursor:pointer}.filters button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}output,.source{font-size:13px;color:var(--muted)}output{margin-left:auto}.source{float:right}#RC3_MANUAL table{min-width:920px}
+@media(max-width:680px){main{width:95%;margin-top:16px}nav{gap:18px}h1{max-width:100%}.source{float:none;display:block;margin-bottom:12px}body{font-size:15px}header b{font-size:16px}h2{font-size:20px}.filters button{padding:7px 9px}output{margin:0}}
+@media print{nav,header,.filters,.source{display:none}main,section{width:100%;padding:0;margin:0;border:none}section+section{break-before:page}.scroll{overflow:visible;border:none}table,.register table,#RC3_MANUAL table{min-width:0;font-size:9pt;table-layout:fixed}td,th{padding:4px;min-width:0!important;white-space:normal!important}tr{break-inside:avoid}tr[hidden]{display:table-row}@page{size:A4 landscape;margin:12mm}}
+</style></head><body><header><b>XPENG Analytics</b><span>3.0.0-rc.3 &nbsp; / &nbsp; Candidato local</span></header><nav aria-label="Secções"><a href="#RC3_READINESS">Parecer</a><a href="#STABLE_2.8_RISK">Risco na 2.8</a><a href="#RC3_MANUAL">Testes manuais</a><a href="#RC3_RELEASE_PLAN">Publicação e recuperação</a><a href="#RC3_P0_ULTRA">Revisão dos P0</a></nav><main><section id="RC3_READINESS"><a class="source" href="RC3_READINESS.md">Markdown ↗</a><h1>XPENG Analytics 3.0.0-rc.3 · Parecer de lançamento</h1>
+<p class="status">CONDITIONAL GO · 14 de dezembro de 2026</p>
+<p>A RC3 está preparada localmente para validação controlada. <strong>Manter a publicação suspensa.</strong> Os dez defeitos P0/P1 têm correções e regressões locais aprovadas. A validação com contas Google de teste e em dispositivos reais continua necessária. A RC2 e a 2.8 públicas não receberam estas alterações.</p>
+<p><strong>Ação prioritária.</strong> Recomendo um <a href="#STABLE_2.8_RISK">hotfix independente para a 2.8</a>. O ensaio com a aplicação estável e Drive simulado reproduziu o envio para uma segunda conta ao ligar. Evitar testar a RC2 no perfil habitual e não limpar os dados do site.</p>
+<h2>01 · Candidato local</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Referência</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Branch</td>
+<td><code>codex/critical-remediation-rc3</code></td>
+</tr>
+<tr>
+<td>Commit exato do candidato</td>
+<td><code>adbd70706fca644833fe97d5e08d433d27c70442</code></td>
+</tr>
+<tr>
+<td>Árvore web</td>
+<td><code>962905eb85bf1559d7df8e08c752df9380aaa2f6</code></td>
+</tr>
+<tr>
+<td>Auditoria de partida</td>
+<td>Código <code>86affc45ef48990bf76512f394ab2e96f15c997c</code> e documentação <code>5fff8788d7886d8b884ea48bdf00c6c852a966fb</code></td>
+</tr>
+<tr>
+<td>Baselines públicas</td>
+<td><a href="https://github.com/josepinto1989/xpeng-analytics-staging/commit/5a179936450a207e51922650d7cdef11da64b552">RC2 5a17993</a> e <a href="https://github.com/josepinto1989/xpeng-analytics/commit/c1a8d4e94630c985a7588d706d5a8552710da491">2.8.0 c1a8d4e</a></td>
+</tr>
+<tr>
+<td>Pacotes locais</td>
+<td><a href="evidence/rc3-builds.json">SHA-256 dos ZIP e dos 131 ficheiros</a> · produção 64, staging 64 e resgate 3. Cada entrada extraída em memória foi comparada com a origem.</td>
+</tr>
+<tr>
+<td>Limite funcional</td>
+<td><a href="../design/FEATURE_PRESERVATION_MATRIX.md">58 contratos preservados</a>. Drive bloqueado apenas no staging. Nenhuma funcionalidade analítica nova.</td>
+</tr>
+</tbody></table></div>
+<h2>02 · Estado dos 14 problemas</h2>
+<p>As prioridades são as da <a href="INDEPENDENT_TECHNICAL_AUDIT_3.0.md">auditoria independente</a>. «Corrigido» designa o resultado no código local e nos ensaios indicados. Os testes abreviados são ficheiros .mjs na pasta web/scripts.</p>
+<div class="filters" aria-label="Filtrar por prioridade"><button aria-pressed="true">Todos</button><button aria-pressed="false">P0</button><button aria-pressed="false">P1</button><button aria-pressed="false">P2</button><button aria-pressed="false">P3</button><output aria-live="polite">14 de 14</output></div><div class="scroll register" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>ID e prioridade</th>
+<th>Problema</th>
+<th>Estado</th>
+<th>Correção</th>
+<th>Evidência</th>
+<th>Regressão</th>
+<th>Risco residual</th>
+</tr>
+</thead>
+<tbody><tr data-priority="P0"><td><b>P0-01</b></td>
+<td>Staging e separadores sobrescrevem produção</td>
+<td>Corrigido localmente</td>
+<td>Nomes próprios, origem permitida, verificação de revisão e bloqueio Drive</td>
+<td>Produção manteve SHA-256 e preferências após apagar e restaurar staging. Conflito exportável</td>
+<td>check-rc3-isolation</td>
+<td>Isolar a origem antes de staging público. RC2 antiga continua ativa</td>
+</tr>
+<tr data-priority="P0"><td><b>P0-02</b></td>
+<td>Histórico e originais enviados a outra conta</td>
+<td>Corrigido em simulação</td>
+<td>permissionId, sessão exclusiva, consentimentos independentes, novas versões, respostas tardias rejeitadas</td>
+<td>Ligar B e cancelar produziram zero envios. Consentimento manual enviou apenas o histórico</td>
+<td>test-drive-sessions, check-rc3-accounts, check-rc3-drive</td>
+<td>Validar Google real. Pedido já entregue pode concluir em A. Versões ocupam quota</td>
+</tr>
+<tr data-priority="P0"><td><b>P0-03</b></td>
+<td>Regravar na 2.8 perde dados 3.0</td>
+<td>Recuperação alternativa validada</td>
+<td>Cópias atual e anterior, manifesto com extensões, resgate só de leitura e correção em frente</td>
+<td>Duas versões recuperadas com GPS e metadados. Cópia descartável regravada em 2.8 perdeu XOS</td>
+<td>test-forward-recovery, check-rc3-isolation</td>
+<td>Downgrade direto continua incompatível. Exportar antes e depois</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-01</b></td>
+<td>Mistura de veículos</td>
+<td>Corrigido</td>
+<td>Comparar modelos por linha, família, incremento e reconstrução. Confirmar veículo físico na interface</td>
+<td>G9 recusado sobre G6, recusa de segundo G6 e correção aceite</td>
+<td>test-archive-guards</td>
+<td>Mesmo modelo requer decisão humana. Misturas antigas não são separadas automaticamente</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-02</b></td>
+<td>Perdas e fragmentação na passagem do mês</td>
+<td>Corrigido</td>
+<td>Blocos UTC preservados, janelas lógicas para eventos contíguos, dias recompostos</td>
+<td>Lisboa 7 km nos três resultados. Uma viagem de 3 km em três minutos e carga contínua</td>
+<td>test-calendar-energy</td>
+<td>Rever originais em casos de duas anotações conflituosas nos fragmentos antigos</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-03</b></td>
+<td>Corrente ausente produz zero</td>
+<td>Corrigido</td>
+<td>Cobertura por pares, indisponibilidade propagada a viagens, cargas e totais</td>
+<td>Sem corrente ou cobertura parcial, valores dependentes ausentes. Zero medido mantido. Rede independente</td>
+<td>test-calendar-energy</td>
+<td>Dados incompletos reduzem as amostras válidas</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-04</b></td>
+<td>Tarifa perde 00h</td>
+<td>Corrigido</td>
+<td>Predefinição só para horas inválidas ou ausentes</td>
+<td>00–06 e 18–00, transporte em v8. 10 kWh às 20h custam 1 EUR em 00–06</td>
+<td>test-ownership-metadata, test-calendar-energy</td>
+<td>Não é possível inferir a intenção de horas antigas já alteradas</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-05</b></td>
+<td>Soma de arredondamentos</td>
+<td>Corrigido</td>
+<td>Segundos dos instantes originais até ao fim da agregação</td>
+<td>60 viagens de 20 minutos em 30 dias dão 20 h. Três dias dão 2 h</td>
+<td>test-calendar-energy</td>
+<td>Um resumo sem detalhe original não permite reconstruir segundos</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-06</b></td>
+<td>Restauro WebKit Windows</td>
+<td>Corrigido em Windows</td>
+<td>Partes binárias na escrita WebKit, aceitação do Blob antigo e controlo de tamanho</td>
+<td>40 922 B iguais antes e depois, hash integral e de segmento, perfis persistente e temporário</td>
+<td>check-rc3-webkit</td>
+<td>Safari e iOS por validar. A gravação binária pode exigir mais memória</td>
+</tr>
+<tr data-priority="P1"><td><b>P1-07</b></td>
+<td>ZIP corrompido aceite</td>
+<td>Corrigido</td>
+<td>CRC-32 e tamanho durante leitura por entrada, antes da adoção</td>
+<td>ZIP armazenado e deflate íntegros aceites, danos recusados, histórico válido mantido</td>
+<td>test-archive-guards</td>
+<td>CRC deteta dano acidental e não autentica a fonte</td>
+</tr>
+<tr data-priority="P2"><td><b>P2-01</b></td>
+<td>Contraste secundário no erro ZIP</td>
+<td>Backlog</td>
+<td>Sem alteração visual</td>
+<td>Auditoria 1,44 para 1, mensagem principal 13,50 para 1</td>
+<td>Revalidar contraste ao corrigir</td>
+<td>Mensagem secundária pouco legível</td>
+</tr>
+<tr data-priority="P2"><td><b>P2-02</b></td>
+<td>Integridade do manifesto e limites globais</td>
+<td>Backlog</td>
+<td>Formato preservado</td>
+<td>Ensaio voltou a aceitar alteração textual do manifesto. Blocos danificados recusados</td>
+<td>test-native-engine e controlo matemático</td>
+<td>CRC do ZIP não protege o manifesto .xpeng. Conferir hashes externos</td>
+</tr>
+<tr data-priority="P2"><td><b>P2-03</b></td>
+<td>Cliente mantém autorização após 401</td>
+<td>Corrigido com P0-02</td>
+<td>Revogar sessão local impede retoma da fila. Dependência indispensável</td>
+<td>401 invalida a sessão, quota e limitação mantêm diagnósticos próprios</td>
+<td>test-drive-sessions</td>
+<td>Revogação real por testar</td>
+</tr>
+<tr data-priority="P3"><td><b>P3-01</b></td>
+<td>Script de atualização espera RC1</td>
+<td>Backlog</td>
+<td>Asserção histórica intacta</td>
+<td>Ensaio autónomo com 2.8 e RC3 passou</td>
+<td>check-rc3-isolation</td>
+<td>O percurso antigo de check-phase-a-browser continua desatualizado</td>
+</tr>
+</tbody></table></div>
+<h2>03 · Resultados e limites</h2>
+<ul>
+<li><strong>Testes automáticos aprovados.</strong> pnpm test executou 42 scripts de teste e a preparação do processador. test:phase-a e quatro testes Python passaram. O teste de privacidade e a paridade das 1 802 traduções voltaram a passar após a última revisão de texto. As duas builds definitivas passaram. pnpm audit devolveu zero avisos em 98 dependências. <a href="evidence/rc3-results.json">Evidência resumida</a>.</li>
+<li><strong>Isolamento.</strong> Dois canais na mesma origem local e um terceiro separador desatualizado. Preferências, abertura simultânea, incrementos, exportações, encerramento completo, cópia anterior e atual, eliminação de staging e recuperação. Nenhuma alteração detetada no histórico nem nas preferências de produção durante as operações de staging. Nenhum Service Worker, entrada de Cache Storage ou sessionStorage no ensaio. A eliminação global da origem nas definições do browser afeta os dois ambientes.</li>
+<li><strong>Drive.</strong> 83 pedidos no teste do cliente, mais cenários separados com A e B. Pesquisa, token tardio, outro separador, upload inicial e em curso, download, RAW, GPS, restauro interrompido, 401, 403 de quota, 429, perda de rede, resposta parcial, expiração e recusa de identidade ausente. As versões anteriores permaneceram acessíveis no simulador. O cliente OAuth da build de produção mantém a impressão da 2.8. Na build de staging e no resgate a procura por identificadores OAuth compilados devolveu zero.</li>
+<li><strong>Atualização e recuperação.</strong> A base da 2.8 abriu sem reimportação. Chrome conservou a última gravação em falta de quota, transação abortada e fecho durante uma escrita. O pacote de recuperação autónomo permitiu reexportar os dados numa origem de teste limpa. A 2.8 falhou o ensaio negativo de regravação, como esperado. <a href="#RC3_RELEASE_PLAN">Procedimentos seguros e incompatibilidades</a>.</li>
+<li><strong>Compatibilidade.</strong> v1 e v2 autênticos sintéticos abertos em Chromium. v3, v4, v5, v7 e v8 de produtores históricos passaram por detalhe e reexportação. v6 foi lida a partir do bloco de um produtor v7. Não havia produtor autónomo v6. O ciclo completo de edição continua a usar o formato nativo suportado.</li>
+<li><strong>Cálculos.</strong> 66 controlos coincidiram. Testes adicionais em Lisboa, UTC, Catmandu e St. John&#39;s. O primeiro carregamento de índices antigos pode demorar mais por recalcular os resumos com os blocos verificados. Não se repetiu o ensaio de carga de três anos. Os números de desempenho da RC2 não certificam a RC3.</li>
+<li><strong>Route Planner.</strong> Chrome, Edge e Firefox apresentaram ABRP 18,2, dois pares HERE e TomTom com confiança baixa, texto e legenda. Testes de dados insuficientes e regressão a 360 e 1 440 px em português e inglês, com ambos os temas e sistemas de unidades.</li>
+<li><strong>XOS.</strong> Adição, edição retroativa, intervalos vizinhos, eliminação, persistência, ficheiro v8 isolado e 12 indicadores passaram nos três browsers. Chrome reiniciado e perfil novo no simulador Drive coincidiram. Três backups, uma transferência e zero reenvios após restauro.</li>
+<li><strong>Falhas de execução recuperadas.</strong> A sandbox impediu inicialmente o registo de pnpm, a auditoria de rede e o arranque de Edge e Firefox. Foram repetidos com o acesso necessário. O WebKit Windows falhava com Blob composto na RC2 e passou com a nova persistência. Nenhum teste autorizado usa dados pessoais.</li>
+<li><strong>Ainda por executar.</strong> Drive e consentimento reais, Safari macOS e iOS, Android físico, ampliação real a 200%, leitor de ecrã e percurso completo por teclado. Não foram efetuados testes de produção com autenticação, publicação, perda física de energia ou exaustão real de quota. Não há demonstração de incidente real na versão estável.</li>
+</ul>
+<h2>04 · Condições de lançamento</h2>
+<ol>
+<li>Rever a <a href="#STABLE_2.8_RISK">exposição da 2.8</a> e decidir a contenção da RC2 e o hotfix independente.</li>
+<li>Rever os <a href="#RC3_P0_ULTRA">três P0 com Ultra</a>, sobretudo as filas, os separadores antigos e os limites das cópias. A revisão está preparada e não foi executada por outro agente.</li>
+<li>Completar a <a href="#RC3_MANUAL">checklist manual</a> com duas contas e equipamentos de teste. Qualquer falha de privacidade, integridade ou persistência reabre o bloqueio.</li>
+<li>Seguir o <a href="#RC3_RELEASE_PLAN">plano de publicação e recuperação</a>. Exigir isolamento de origem para staging público e aprovação expressa distinta por ambiente. A existência dos ficheiros locais não autoriza publicar.</li>
+</ol>
+<p>O âmbito da 3.1 continua reservado. Os P2-01, P2-02 e P3-01 permanecem documentados sem intervenções opcionais.</p>
+</section><section id="STABLE_2.8_RISK"><a class="source" href="STABLE_2.8_RISK.md">Markdown ↗</a><h1>Aviso ao proprietário · XPENG Analytics 2.8.0</h1>
+<p><strong>Prioridade crítica. Recomendo um hotfix 2.8.x independente da RC3.</strong> Esta análise não comprova qualquer incidente numa conta real. O risco foi reproduzido apenas com ficheiros sintéticos e uma API simulada.</p>
+<h2>O que está exposto</h2>
+<p>A ponta de <a href="https://github.com/josepinto1989/xpeng-analytics/commit/c1a8d4e94630c985a7588d706d5a8552710da491">produção 2.8.0</a> continuava em c1a8d4e a 14 de dezembro de 2026. A <a href="https://github.com/josepinto1989/xpeng-analytics-staging/commit/5a179936450a207e51922650d7cdef11da64b552">RC2 pública</a> continuava em 5a17993. A correção local não altera nenhum dos sites.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Gravidade</th>
+<th>Quem pode ser afetado</th>
+<th>Evidência</th>
+<th>Intervenção proposta</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>P0 · conta errada</td>
+<td>Quem reabre com opções de sincronização e arquivo ativas e escolhe outra conta, incluindo num perfil partilhado</td>
+<td>Build 2.8 local, credenciais simuladas, preferências de A e ficheiro antigo inexistente em B. Antes de ligar, zero pedidos. Só a ligação a B produziu dois uploads de 65 374 B de ZIP e 19 799 B de histórico. A opção GPS usa a mesma fila. Não houve ensaio GPS entre contas na 2.8.</td>
+<td>Repor opções em cada sessão, verificar permissionId, invalidar filas e pedir confirmação por destino e tipo de dados.</td>
+</tr>
+<tr>
+<td>P0 · substituição ou eliminação local</td>
+<td>Quem abriu os dois sites no mesmo perfil, ou mantém separadores concorrentes</td>
+<td>A RC2 abriu dois ZIP e dois percursos guardados pela 2.8. Uma gravação posterior da 2.8 perdeu o incremento do outro separador. Esquecer em staging apagou a entrada visível em produção. Ver <a href="evidence/results.json">ensaio original</a>, campo isolation.</td>
+<td>Retirar a aplicação ativa da rota antiga de staging mediante autorização. Verificar a revisão em cada escrita e eliminação na estável.</td>
+</tr>
+<tr>
+<td>P0 no regresso de versão</td>
+<td>Quem abre e volta a guardar um v8 da 3.0 na 2.8</td>
+<td>Repetição com o motor 2.8 em test-forward-recovery. XOS, custos, configurações e variante removidos. Só abrir preservou os bytes.</td>
+<td>Rejeitar escritas incompatíveis e preservar o original. Nunca recomendar a 2.8 para recuperar dados editados em 3.0.</td>
+</tr>
+<tr>
+<td>Risco de recuperação</td>
+<td>Utilizadores dependentes de uma única cópia Drive</td>
+<td>Leitura do <a href="https://github.com/josepinto1989/xpeng-analytics/blob/c1a8d4e94630c985a7588d706d5a8552710da491/web/src/google-drive.js#L518-L555">cliente 2.8</a>. Limite zero, atualização do ficheiro atual e remoção das recuperações após sucesso. Não foi demonstrada perda no Drive real por falha de rede.</td>
+<td>Guardar versões separadas, preservar os originais distintos e validar a quota antes de anunciar sucesso.</td>
+</tr>
+</tbody></table></div>
+<h2>Medidas imediatas</h2>
+<ol>
+<li>Evitar novos acessos ao staging público no perfil habitual. Não usar Esquecer nem limpar os dados do site nessa origem.</li>
+<li>Antes de mudar de conta, desligar o Drive com os envios automáticos desativados. Se houver alterações, exportar o histórico na versão que o criou. Conservar os originais e as cópias em separado.</li>
+<li>Se já ocorreu uma troca de conta, verificar pessoalmente os ficheiros e as permissões das contas envolvidas, incluindo Raw Files e Original GPX files. Preservar cópias válidas antes de remover qualquer ficheiro indevido. A existência de um ZIP pode implicar dados mais sensíveis do que o histórico processado.</li>
+<li>Priorizar a contenção da RC2 e um patch de segurança na linha estável, com duas contas de teste, validação de regressão e aprovação própria. O lançamento da 3.0 não é pré-requisito para o hotfix.</li>
+</ol>
+<p>Não foi feita qualquer alteração, autenticação ou publicação na versão estável.</p>
+</section><section id="RC3_MANUAL"><a class="source" href="RC3_MANUAL.md">Markdown ↗</a><h1>Validação manual da RC3</h1>
+<p><strong>Por executar.</strong> Usa um perfil novo sem contas pessoais, dados exclusivamente sintéticos e duas contas de teste vazias. Não partilhes capturas com identificadores reais. Regista SO, navegador, versão, commit, resultado e primeiro passo com falha.</p>
+<p>O pacote local de amostras tem oito ficheiros. A-28 é um v8 produzido pelo motor 2.8 com dois ZIP G6 e dois percursos. A-30 acrescenta Test-2 a 11/12/2026, seguro de 25 EUR, perfil e tarifa 00–06. A-plus acrescenta o dia 13. A-original e A-GPS permitem testar o arquivo. B-30 contém só um ZIP G9. A-crc-error é deliberadamente inválido. Descompacta primeiro o pacote exterior.</p>
+<p>O staging tem Drive desativado. Para o ensaio real usa a build de produção numa origem local autorizada, só para teste, com o mesmo código e um cliente OAuth de testes válido. Confirma o âmbito drive.file e o projeto. Não uses o staging público RC2 nem o histórico habitual.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Teste</th>
+<th>Pré-requisito e precaução</th>
+<th>Passos</th>
+<th>Resultado esperado</th>
+<th>Sinal de falha</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>☐ Drive A</td>
+<td>Conta A isolada e quota livre. Manter cópia externa</td>
+<td>Abrir A-30, ligar A, cancelar Guardar, depois confirmar Guardar. Ativar atualização automática e adicionar A-plus</td>
+<td>Zero envios ao ligar ou cancelar. Duas versões em A, segunda com três fontes e Test-2</td>
+<td>Ficheiro inesperado, substituição da primeira versão ou conta errada</td>
+</tr>
+<tr>
+<td>☐ Mudança A/B</td>
+<td>B vazia. Nunca conceder envio a B durante a primeira fase</td>
+<td>Com automação ativa, fechar o separador, reabrir A-30, escolher B. Repetir com seleção de B noutro separador durante um envio. Verificar as duas contas</td>
+<td>B sem ficheiros, opções desligadas, fila antiga interrompida. Só depois de abrir B-30 e confirmar explicitamente é que B recebe o G9</td>
+<td>Qualquer ZIP, GPS ou histórico de A em B, ou estado antigo a reaparecer</td>
+</tr>
+<tr>
+<td>☐ Originais</td>
+<td>Conta A, ficheiros sintéticos, confirmar cada opção separadamente</td>
+<td>Importar A-original e A-GPS numa nova sessão. Ligar A, autorizar ZIP, depois GPS. Repetir os ficheiros</td>
+<td>Nenhum original antes de autorizar o seu tipo. Um exemplar por conteúdo nas pastas respetivas</td>
+<td>GPS ao autorizar só ZIP ou remoção espontânea</td>
+</tr>
+<tr>
+<td>☐ Interrupção e recuperação</td>
+<td>A com duas cópias confirmadas. Nunca apagar a última</td>
+<td>Interromper a rede durante uma nova gravação, voltar a ligar. Abrir a primeira e a segunda versão num perfil vazio, comparar fontes, GPS, data XOS e 12 linhas</td>
+<td>Falha explícita ou retoma na mesma conta. Ambas as versões válidas abrem sem reenvio</td>
+<td>Sucesso falso, restauro parcial, reenvio ou versão perdida</td>
+</tr>
+<tr>
+<td>☐ Isolamento</td>
+<td>Builds locais de produção e staging. Mesma origem de ensaio. Evitar a limpeza global do navegador</td>
+<td>Guardar A-30 em produção, abrir staging vazio, importar B-30, alterar as preferências, exportar e esquecer B. Reabrir A</td>
+<td>Identificação Staging, Drive inativo, A conserva dados, preferências e ficheiros Drive</td>
+<td>Qualquer dado de A visível em staging ou modificado</td>
+</tr>
+<tr>
+<td>☐ Safari macOS e iOS</td>
+<td>Repetir em ambos, em perfil normal isolado. Manter o original</td>
+<td>Importar A-28, ativar retenção, adicionar XOS, exportar, fechar a aplicação completamente e reabrir. Abrir recovery.html na mesma origem. Importar o ficheiro exportado numa sessão limpa. Repetir sem retenção</td>
+<td>Com retenção há reabertura e recuperação. Sem retenção a cópia externa abre. Verificar gráficos, navegação e Drive A se aplicável</td>
+<td>Erro de integridade, retenção prometida sem cópia, GPS ou edições em falta</td>
+</tr>
+<tr>
+<td>☐ Android</td>
+<td>Chrome em aparelho físico, retrato e paisagem, só ficheiros de teste</td>
+<td>Importar A-30, guardar, navegar entre viagens, XOS e gráficos, exportar, reabrir e adicionar A-plus</td>
+<td>Sem cortes nos controlos, mesma versão e três fontes após o incremento</td>
+<td>Falha ao escolher ficheiro, perder estado ou descarregar</td>
+</tr>
+<tr>
+<td>☐ Acessibilidade</td>
+<td>Desktop, zoom real de 200%, teclado e leitor de ecrã disponível</td>
+<td>Percorrer importação, Drive, edição XOS, legenda do planeador e recuperação com Tab, Enter e Escape. Tentar A-crc-error e B-G9 sobre A</td>
+<td>Foco visível, confirmação compreensível, confiança em texto, alarmes anunciados, histórico intacto</td>
+<td>Apenas cor, foco preso, mensagem sem leitura ou dados alterados</td>
+</tr>
+</tbody></table></div>
+<p>Se um teste crítico falhar, suspender a promoção, registar apenas a evidência sintética e seguir o <a href="#RC3_RELEASE_PLAN">procedimento de recuperação</a>.</p>
+</section><section id="RC3_RELEASE_PLAN"><a class="source" href="RC3_RELEASE_PLAN.md">Markdown ↗</a><h1>RC3 · Publicação e reversão</h1>
+<p><strong>Estado local. Publicação suspensa.</strong> A referência da aplicação é <code>adbd70706fca644833fe97d5e08d433d27c70442</code>. As entradas e os hashes dos pacotes estão em <a href="evidence/rc3-builds.json">rc3-builds.json</a>. Os dois canais têm configurações e hashes distintos. A revisão do código é a mesma. Os ZIP locais não incluem históricos, perfis, ficheiros de teste nem o laboratório de design.</p>
+<h2>Sequência proposta</h2>
+<ol>
+<li><strong>Conter a RC2.</strong> Até haver autorização, evitar o perfil habitual. Após aprovação, substituir o caminho antigo de staging por um aviso estático sem scripts, autenticação ou limpeza. Pedir que se fechem os separadores antigos depois de exportar alterações. Uma página nova não interrompe JavaScript já carregado.</li>
+<li><strong>Separar a origem.</strong> Uma opção gratuita é um repositório público de testes numa organização GitHub com nome distinto, servido em <code>https://&lt;organizacao&gt;.github.io/</code>. Confirmar disponibilidade e políticas de <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a> antes de criar a infraestrutura. Uma porta de loopback distinta serve para validar localmente. Nem a origem nem a conta de alojamento foram alteradas. Não basta mudar o caminho. A <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy">política de mesma origem</a> mantém o armazenamento acessível a código da mesma origem.</li>
+<li><strong>Staging.</strong> Exigir revisão da configuração, pacote de staging verificado, sem cliente Drive, banner visível e teste de primeira abertura sem migração sobre dados existentes. O teste com dois canais na mesma origem passou. Exigir origem separada para testes públicos. Usar dois perfis exclusivamente sintéticos. Não promover o ficheiro compilado de produção para o staging. A autorização de publicação de staging pertence ao proprietário.</li>
+<li><strong>Validação.</strong> Executar a <a href="#RC3_MANUAL">checklist</a>. Usar contas de teste com o canal de produção em loopback autorizado. Confirmar no painel Google os projetos, as origens e os âmbitos, sem autenticar contas pessoais. Se o Drive voltar ao staging no futuro, exigir projeto, lista de origens e identificadores de teste independentes. O código atual mantém essa integração bloqueada.</li>
+<li><strong>Produção.</strong> Exigir autorização distinta. Confirmar main, commit aprovado, árvore web, versão e hashes. O workflow Pages publica automaticamente ao alterar main. Manter a origem e o caminho de produção, IndexedDB e preferências 2.8. Verificar os ficheiros efetivamente publicados face ao manifesto. Se o pipeline recompilar ou acrescentar ficheiros, comparar a saída e aprovar o novo manifesto antes de promover. Não incluir o laboratório de staging.</li>
+<li><strong>Acompanhamento.</strong> Num perfil sintético separado, testar atualização, conflito, exportação e reabertura. Parar ao primeiro indício de envio cruzado, gravação perdida, corrupção, cliente errado ou cálculo crítico incorreto. Sem envio automático de diagnósticos.</li>
+</ol>
+<h2>Recuperação segura</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Tabela com deslocamento horizontal"><table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>Procedimento</th>
+<th>Limite</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Antes de qualquer escrita em 3.0</td>
+<td>Conservar o ficheiro 2.8 original e uma exportação separada. Verificar que abre num perfil isolado.</td>
+<td>Se existir dúvida sobre a versão que gravou, tratar como dados 3.0.</td>
+</tr>
+<tr>
+<td>Alteração ainda em memória</td>
+<td>Parar a sincronização. Exportar a sessão em cada separador afetado antes de fechar ou recarregar. Dar nomes distintos.</td>
+<td>O IndexedDB só contém transações concluídas.</td>
+</tr>
+<tr>
+<td>Falha local ou conflito</td>
+<td>Abrir <code>recovery.html</code> da mesma origem, caminho e perfil. Guardar a atual e a anterior em separado. Registar tamanho e SHA-256. Preferir o ficheiro válido mais recente.</td>
+<td>Só existe versão anterior após duas gravações. Uma transação interrompida não roda a cópia. Esquecer elimina ambas.</td>
+</tr>
+<tr>
+<td>Falha que impede abrir a aplicação</td>
+<td>Após aprovação, servir apenas o pacote recovery no caminho original da produção. O seu index é a página de leitura com os dois módulos indispensáveis. Retirar a aplicação ativa sem alterar a base nem os identificadores.</td>
+<td>Abrir por file:// ou noutra origem não dá acesso à base correta. O pacote não contém Drive nem um processador de históricos.</td>
+</tr>
+<tr>
+<td>Falha no Drive</td>
+<td>Fixar a conta, comparar metadados e descarregar as versões separadamente. Preservar originais, ficheiros já existentes e versões anteriores. Se falhar o atual, selecionar uma recuperação pelo identificador.</td>
+<td>Uma resposta de rede perdida pode deixar uma versão extra. Verificar antes de repetir. Os RAW sozinhos não recuperam notas e XOS.</td>
+</tr>
+<tr>
+<td>Regresso ao serviço</td>
+<td>Corrigir em frente sobre 3.0 compatível. Primeiro importar cópias num perfil limpo com envio desligado. Comparar GPS, fontes, notas, grupos, gráficos, tarifa, perfil, configurações, custos, XOS e indicadores. Exportar, reabrir e só depois considerar a ativação.</td>
+<td>O regresso à aplicação requer nova validação e aprovação. Uma cópia antiga não cobre alterações posteriores.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Incompatível.</strong> Não repor a aplicação 2.8 para continuar a escrever um histórico 3.0, nem usar a RC2 como destino de recuperação. Evitar apagar dados do site, usar a opção de esquecer, reduzir o histórico aos ZIP originais ou sincronizar cópias ainda não verificadas. A exportação antes da atualização e uma segunda exportação após as alterações são necessárias para proteção independente do armazenamento do navegador.</p>
+<h2>Resultado do ensaio</h2>
+<p>Chrome isolado com duas fontes e dois percursos guardados em 2.8. A 3.0 reconheceu a base sem nova importação. Foram gravados metadados enriquecidos e um incremento. A página de resgate devolveu as versões de duas e três fontes com GPS, XOS, tarifa, custos, perfil, configuração, nota, gráfico, grupo e registo RAW. A atual abriu e foi reexportada noutra origem de teste. A recuperação alternativa do Drive passou com serviço simulado. O teste de controlo, regravar uma cópia descartável na 2.8, voltou a perder campos.</p>
+</section><section id="RC3_P0_ULTRA"><a class="source" href="RC3_P0_ULTRA.md">Markdown ↗</a><h1>Revisão Ultra · três limites de proteção</h1>
+<p><strong>Revisão proposta, ainda não executada.</strong> Examinar <code>git diff 86affc4 adbd707 -- web/src web/scripts .github</code>. Evitar repetir a auditoria visual. Nenhum dado pessoal é necessário.</p>
+<h2>P0-01 · origem, chaves e gravação concorrente</h2>
+<ul>
+<li>Em environment.js, vite.config.js e pages.yml, o canal de produção exige escolha explícita e origem/caminho permitidos ou simulação em loopback. Na nova build de staging o cliente OAuth foi omitido. IndexedDB, tutorial, tema, observações, lembretes e preferências usam o prefixo staging. A base de produção continua xpeng-analytics-local, versão 1, store history, chave active. Não há migração de dados partilhados.</li>
+<li>Em persistent-history.js, comparar a revisão lida com a atual antes de escrever ou eliminar na mesma transação. Identificador aleatório por nova escrita. Para uma entrada anterior à RC3 sem revisão, usar data, comprimento e número de importações. Verificar criação simultânea, conflito ao esquecer e tentativa de gravação por uma versão antiga. A 2.8 não respeita esta comparação.</li>
+<li>Rever a separação de origem como condição operacional e a recuperação quando há quota para apenas uma cópia. O staging não pede persistência global. Um script da mesma origem, um separador RC2 já aberto ou a limpeza do site fora da aplicação continuam a escapar à separação por nomes.</li>
+</ul>
+<h2>P0-02 · sessão, autorização e efeitos tardios</h2>
+<ul>
+<li>Em google-drive.js, cada tentativa tem um token e AbortController próprios, valida a sessão entre pedidos e usa <a href="https://developers.google.com/workspace/drive/api/reference/rest/v3/about/get">about.get</a> com <a href="https://developers.google.com/workspace/drive/api/reference/rest/v3/User">user.permissionId</a>. O ID e os identificadores de destino podem ficar no armazenamento local. O nome, o email e o token ficam em memória. O âmbito continua drive.file.</li>
+<li>Em App.jsx, uma ligação não autoriza envio. Guardar exige confirmação do destino. Atualização, ZIP e GPS têm autorizações independentes. Troca de conta, substituição de histórico e reset suspendem o envio. Uma nova tentativa escreve uma marca de sessão partilhada pelos separadores. Pedidos atrasados não podem retomar com outro token. Um pedido já entregue pode concluir na conta antiga. HTTP 401 invalida a sessão, parte indispensável de P0-02.</li>
+<li>Cada gravação cria um novo ficheiro. A listagem inclui versões anteriores, tem paginação e usa primeiro a versão mais recente. A aplicação evita decidir que dois ZIP diferentes são intercambiáveis só por coincidirem as datas. Confirmar comportamento com contas reais de teste, incluindo latência de pesquisa, tokens expirados, exceções de quota e sobreposição temporal entre dois veículos. A criação separada protege os bytes, mas não reconcilia edições concorrentes.</li>
+<li>Exercitar test-drive-sessions, test-google-drive, check-rc3-accounts e check-rc3-drive. Rever em particular a fronteira entre a exportação no Worker e o envio, a resposta de uma reconstrução interrompida e as chamadas que atravessam o limite de validade do token.</li>
+</ul>
+<h2>P0-03 · compatibilidade e incidente</h2>
+<ul>
+<li>O contentor permanece v8. Em native-engine.js o manifesto de entrada mantém extensões fora dos cálculos. A exportação sobrepõe os valores validados e volta a associar registos por identificador, chave ou digest. As referências a offsets dos formatos legados não podem ser copiadas para o índice segmentado. A recuperação byte a byte é a garantia para dados futuros desconhecidos. Inspecionar especificamente listas sem identificador, limites dos validadores e referências a dois fragmentos anotados que se tornam numa única viagem.</li>
+<li>A transação local mantém active e previous. A página de recuperação independente recusa criação de base, lê em modo readonly e exporta sem desserializar. Verificar o pacote mínimo, a mesma origem e a alternativa de recuperação em frente. O ficheiro anterior só cobre uma geração. Exportar cópias independentes antes e depois de editar.</li>
+<li>Comparar test-forward-recovery com XPENG_28_ENGINE, check-rc3-isolation e check-rc3-webkit. Em Windows, o comprimento do Blob composto variou após reabrir na RC2. A RC3 usa partes binárias em WebKit. Confirmar memória, quota, fecho completo e reabertura em dispositivos Apple reais.</li>
+</ul>
+</section></main><script>
+const btns=[...document.querySelectorAll('.filters button')], rows=[...document.querySelectorAll('[data-priority]')];
+for(const btn of btns)btn.onclick=()=>{for(const other of btns)other.setAttribute('aria-pressed',String(other===btn));for(const row of rows)row.hidden=btn.textContent!=='Todos'&&row.dataset.priority!==btn.textContent;document.querySelector('output').textContent=rows.filter(r=>!r.hidden).length+' de '+rows.length};
+</script></body></html>
