@@ -1898,7 +1898,7 @@ function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistor
               <div className="drive-original-archive">
                 <label className="setting-toggle is-secondary"><span><strong>{t("driveOriginalArchive")}</strong><small>{t("driveOriginalArchiveHelp")}</small></span><input type="checkbox" checked={Boolean(drive.archiveOriginals)} disabled={busy || drive.busy || drive.originalArchiveBusy} onChange={(event)=>onToggleDriveOriginalArchive(event.currentTarget.checked)}/></label>
                 <div className="drive-original-warning"><strong>{t("driveOriginalWarningTitle")}</strong><p>{t("driveOriginalWarning")}</p></div>
-                {drive.originalArchiveError ? <div className="persistent-history-error" role="alert">{t(drive.originalArchiveError)}</div> : null}
+                {drive.originalArchiveError ? <div className="persistent-history-error" role="alert">{driveMessage(t, drive.originalArchiveError, drive.archiveDetail)}</div> : null}
                 {drive.originals?.length > 1 && <button className="secondary-button" type="button" disabled={busy || drive.busy || drive.originalArchiveBusy} onClick={drive.onOptimise}>{t("optimiseRaw")}</button>}
                 {drive.originals?.length ? <div className="drive-original-list"><header><strong>{t("driveOriginalFiles")}</strong><small>{drive.originals.length} {t("filesLower")}</small></header>{drive.originals.map((file)=><article key={file.id}><div><strong>{file.name}</strong><small>{dateText(file.createdTime||file.modifiedTime,locale)} · {formatStoredBytes(file.size,locale)}</small>{file.coverageStartUtc&&file.coverageEndUtc?<small>{dateText(file.coverageStartUtc,locale)} — {dateText(file.coverageEndUtc,locale)}</small>:null}</div><div><button className="secondary-button" type="button" disabled={busy||drive.busy||drive.originalArchiveBusy} onClick={()=>onDownloadDriveOriginal(file.id)}>{t("driveOriginalDownload")}</button><button className="danger-link" type="button" disabled={busy||drive.busy||drive.originalArchiveBusy} onClick={()=>onDeleteDriveOriginal(file.id)}>{t("driveOriginalDelete")}</button></div></article>)}</div>:<p className="drive-original-empty">{t("driveOriginalEmpty")}</p>}
                 <label className="setting-toggle is-secondary drive-gps-archive-toggle"><span><strong>{t("driveGpsArchive")}</strong><small>{t("driveGpsArchiveHelp")}</small></span><input type="checkbox" checked={Boolean(drive.archiveGps)} disabled={busy || drive.busy || drive.originalArchiveBusy} onChange={(event)=>onToggleDriveGpsArchive(event.currentTarget.checked)}/></label>
@@ -1909,7 +1909,7 @@ function DataSection({ data, locale, t, busy, onChooseAdditional, onChooseHistor
               {driveGaps.length ? <div className="drive-gap-warning"><strong>{t("driveGapTitle")}</strong><p>{t("driveGapHelp")}</p><ul>{driveGaps.slice(0,3).map((gap)=><li key={`${gap.startUtc}-${gap.endUtc}`}>{dateText(gap.startUtc,locale)} — {dateText(gap.endUtc,locale)} · {num(gap.durationHours/24,locale,1)} {t("daysLower")}</li>)}</ul></div> : null}
               <button className="danger-link" type="button" disabled={busy || drive.busy} onClick={onDisconnectDrive}>{t("driveDisconnect")}</button>
             </>}
-            {drive.error ? <div className="persistent-history-error" role="alert">{t(drive.error)}</div> : null}
+            {drive.error ? <div className="persistent-history-error" role="alert">{driveMessage(t, drive.error, drive.privacyDetail)}</div> : null}
           </>}
         </div>
       </Panel>
@@ -1929,6 +1929,17 @@ const InsightsSection = memo(Insights);
 const PeriodComparisonSection = memo(PeriodComparison);
 const ReportSection = memo(Report);
 const QualitySection = memo(Quality);
+
+function driveMessage(t, code, detail) {
+  const message = t(code);
+  if (!["drivePrivacy", "drivePrivacyChanged"].includes(code) || !/^D-[A-Z0-9-]{3,32}$/.test(detail)) return message;
+  const section = detail.split("-")[1];
+  const reason = detail.split("-").at(-1);
+  const hint = ["SHARED", "ACCESS", "OWNER"].includes(reason) ? "driveCheckAccess"
+    : ["ROOT", "PARENT", "DUPLICATE"].includes(reason) || section === "ROOT" ? "driveCheckLocation"
+    : "driveCheckRead";
+  return [code === "drivePrivacyChanged" ? message : t(hint), "(" + detail + ")"].join(" ");
+}
 
 export default function Dashboard({ data, startingDashboardMode, onViewModeChanged, locale, setLocale, t, busy, progress, error, onChooseAdditional, onChooseHistory, onExport, onExportConsolidatedCsv, onSaveCustomCharts, onSaveJourneyGroups, onSaveOwnership, onRequestRecordDetails, detailTransportFailed, onReset, onCancel, canCancel, persistence, onToggleRememberHistory, onToggleImportReminder, onSetImportReminderDays, onForgetSavedHistory, drive, onConnectDrive, onSaveDrive, onOpenDrive, onDisconnectDrive, onToggleDriveAutoSync, onToggleDriveOriginalArchive, onToggleDriveGpsArchive, onDownloadDriveOriginal, onDeleteDriveOriginal, theme, onToggleTheme, onStartTutorial }) {
   const [section, setSection] = useState("overview");
@@ -2161,7 +2172,8 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
       {filteredSections.includes(section)?<PeriodBar period={period} setPeriod={setPeriod} customRange={customRange} setCustomRange={setCustomRange} minDate={minDate} maxDate={maxDate} t={t}/>:null}
       {busy?<div className="dashboard-progress" role="status"><div className="dashboard-progress-heading"><strong>{Math.round(progress.percent||0)}%</strong><span>{t(phaseKeys[progress.phase]||"loadingEngine")}{progress.detail?` · ${progress.detail}`:""}</span>{canCancel?<button className="cancel-processing" type="button" onClick={onCancel}>{t("cancelProcessing")}</button>:null}</div>{["drive_backup_save","drive_original_archive","drive_history_refresh"].includes(progress.phase)?<small className="drive-progress-warning">{t("driveLongOperationWarning")}</small>:null}<div><i style={{width:`${Math.max(3,progress.percent||0)}%`}}/></div></div>:null}
       {section !== "data" && [drive.error, drive.originalArchiveError].some(code => code === "drivePrivacy" || code === "drivePrivacyChanged") ?
-        <div className="dashboard-error" role="alert">{t([drive.error, drive.originalArchiveError].includes("drivePrivacyChanged") ? "drivePrivacyChanged" : "drivePrivacy")}</div> : null}
+        <div className="dashboard-error" role="alert">{[drive.error, drive.originalArchiveError].map((code, index) =>
+          ["drivePrivacy", "drivePrivacyChanged"].includes(code) ? <div key={index}>{driveMessage(t, code, index ? drive.archiveDetail : drive.privacyDetail)}</div> : null)}</div> : null}
       {error?<div className="dashboard-error" role="alert">{t(`error_${error}`)}</div>:null}<div className="dashboard-content">{content}</div><footer className="site-footer dashboard-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><SupportLink t={t} className="footer-support"/></footer>
     </main>{settingsPanel}{highlightsOpen && <LifetimeHighlights {...{ data, locale, t, units }} onClose={closeHighlights}/>}{searchOpen?<GlobalSearch data={data} locale={locale} t={t} units={units} onClose={closeSearch} onSelect={openSearchResult}/>:null}
   </div>;

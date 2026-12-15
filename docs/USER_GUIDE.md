@@ -465,6 +465,8 @@ coordinates. Protect them like the original XPENG export.
 
 #### Archive the original XPENG ZIPs
 
+**If sync pauses**, export your current history before reloading. Check the connected account and leave XPENG Analytics at the top of My Drive. If it is already private, keep it in place. Check the subfolders and previous backups too. Retry a manual save. If it still fails, report just the code in parentheses, such as `D-ROOT-403`. The code identifies the failed check without revealing your account or file IDs.
+
 **Reprocessing an optimized history.** A count such as 4/30 means four original ZIPs match 30 recorded imports. When the dates cover the relevant period, choose **Authorise and refresh** to try those files. The app checks recorded measurements, journeys and GPS before accepting the result. If validation fails, keep using the current history. Keep a portable backup and review the result before saving to Drive.
 
 **Optimize original ZIPs** is available in the Drive section when multiple ZIPs are listed. The app also offers a check after archiving overlapping ZIPs. It prefers a day of overlap and asks before downloading the files for comparison. Only ZIPs whose complete recognized CSV rows are preserved elsewhere can be proposed for removal. Check the account and list before confirming a move to Drive trash. Keep separate originals if you need the exact archives. GPX files and history backups are excluded.

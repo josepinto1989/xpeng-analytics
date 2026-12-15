@@ -77,6 +77,12 @@ same browser client ID. Only the production repository exposes it to Vite as
 
 Use one XPENG Analytics folder directly under My Drive. Keep Raw Files (or the legacy Original XPENG exports folder) and Original GPX files inside it. The app requires one owner matching the signed-in user and no other reader, group, domain or link. It checks managed files visible to drive.file. Moved, ambiguous, missing known folders, shortcuts and shared drives block writes. Review Manage access and retry saving after correcting access. Each upload is checked again. A request already delivered cannot be recalled.
 
-## Outstanding integration validation for 3.0.0
+## Troubleshooting sync in 3.0.2
+
+The application still requests only `drive.file`. When reading root metadata fails with 403 or 404, a filtered search using the [Drive root alias](https://developers.google.com/workspace/drive/api/guides/folder) verifies membership. The returned folder ID must match the managed folder and its parent must agree across independent reads. Permissions and account checks still apply.
+
+Local diagnostic codes start with D. ROOT identifies the root lookup, LIST the file inventory, MAIN the application folder, ZIP or GPS an archive folder, FILE a managed file and ACL an access list. The suffix identifies an HTTP status or a failed check. A code is enough for troubleshooting. Never send tokens or private files.
+
+## Outstanding live integration validation
 
 Follow the [Drive validation scenarios](audit/RC4_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.

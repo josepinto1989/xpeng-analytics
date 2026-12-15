@@ -13,26 +13,39 @@ const MATCH = [
   ...["xpengAnalyticsHistory", "xpengOriginalExport", "xpengOriginalGps"].map(key => `appProperties has { key='${key}' and value='1' }`),
 ].join(" or ");
 
-function requirePrivate(ok) {
-  if (!ok) throw new Error("Unverified Drive destination");
+// Only fixed labels and numeric HTTP statuses may reach the UI.
+async function checked(stage, read) {
+  try { return await read(); }
+  catch (error) {
+    if (!error.stage) error.stage = stage;
+    throw error;
+  }
+}
+
+function requirePrivate(ok, reason = "CHECK") {
+  if (!ok) throw Object.assign(new Error("Unverified Drive destination"), { reason });
 }
 
 const validId = id => typeof id === "string" && /^[\w-]+$/.test(id) && id !== "root";
 
 function privateOwner(permissions, owner) {
-  requirePrivate(Array.isArray(permissions) && permissions.length === 1);
+  requirePrivate(Array.isArray(permissions) && permissions.length === 1, "ACCESS");
   const p = permissions[0];
   requirePrivate(p?.type === "user" && p.id === owner && p.role === "owner" &&
     !p.deleted && !p.pendingOwner && !p.view &&
-    (!p.permissionDetails || p.permissionDetails.every(d => d.role === "owner" && !d.inherited)));
+    (!p.permissionDetails || p.permissionDetails.every(d => d.role === "owner" && !d.inherited)), "OWNER");
 }
 
 function privateItem(file, parent, owner) {
-  requirePrivate(validId(file?.id) && file.trashed === false && file.shared === false &&
+  requirePrivate(validId(file?.id) && file.trashed === false, "ITEM");
+  requirePrivate(file.shared === false, file.shared ? "SHARED" : "FLAG");
+  requirePrivate(
     file.ownedByMe === true && !file.driveId && !file.shortcutDetails &&
-    typeof file.mimeType === "string" && file.mimeType && file.mimeType !== "application/vnd.google-apps.shortcut" &&
-    Array.isArray(file.owners) && file.owners.length === 1 && file.owners[0].permissionId === owner &&
-    Array.isArray(file.parents) && file.parents.length === 1 && file.parents[0] === parent);
+    typeof file.mimeType === "string" && file.mimeType && file.mimeType !== "application/vnd.google-apps.shortcut", "TYPE");
+  requirePrivate(
+    Array.isArray(file.owners) && file.owners.length === 1 && file.owners[0].permissionId === owner, "OWNER");
+  requirePrivate(
+    Array.isArray(file.parents) && file.parents.length === 1 && file.parents[0] === parent, "PARENT");
   if (file.permissions !== undefined) privateOwner(file.permissions, owner);
 }
 
@@ -50,7 +63,7 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     let pageToken;
     do {
       const page = await read(path, { ...params, ...(pageToken && { pageToken }) });
-      requirePrivate(Array.isArray(page?.[key]) && (key !== "files" || page.incompleteSearch === false));
+      requirePrivate(Array.isArray(page?.[key]) && (key !== "files" || page.incompleteSearch === false), "PAGE");
       rows.push(...page[key]);
       if (!("nextPageToken" in page)) break;
       pageToken = page.nextPageToken;
@@ -74,25 +87,53 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     return file;
   }
 
+  // Some drive.file sessions can query the parent of an app folder but
+  // cannot fetch the metadata of My Drive itself. Verify membership server-side.
+  async function locateRoot() {
+    try {
+      const root = await read("/root", { fields: "id,mimeType" });
+      requirePrivate(validId(root?.id) && root.mimeType === FOLDER, "TYPE");
+      return { id: root.id };
+    } catch (error) {
+      if (!([403, 404].includes(error.status) && ["drivePrivacy", "driveFileMissing"].includes(error.code))) throw error;
+    }
+    const matches = await pages("", "files", {
+      q: "trashed=false and 'root' in parents and name='XPENG Analytics'",
+      spaces: "drive", pageSize: 100, fields: "incompleteSearch,nextPageToken,files(id,parents,mimeType)",
+    });
+    requirePrivate(matches.length <= 1, "DUPLICATE");
+    if (!matches.length) return { id: null, folder: null };
+    const [main] = matches;
+    requirePrivate(validId(main.id) && main.mimeType === FOLDER && Array.isArray(main.parents) && main.parents.length === 1 &&
+      validId(main.parents[0]) && main.id !== main.parents[0], "PARENT");
+    return { id: main.parents[0], folder: main.id };
+  }
+
+  const labels = { folderId: "MAIN", originalFolderId: "ZIP", gpsFolderId: "GPS" };
+
   async function inspect(kind, pinned, target) {
-    const root = await read("/root", { fields: "id,mimeType" });
-    requirePrivate(validId(root?.id) && root.mimeType === FOLDER);
-    const rows = await pages("", "files", {
+    const root = await checked("ROOT", locateRoot);
+    const rows = await checked("LIST", () => pages("", "files", {
       q: `trashed=false and (${MATCH})`, spaces: "drive", pageSize: 100,
       fields: `incompleteSearch,nextPageToken,files(${FIELDS})`,
-    });
+    }));
     const pins = { ...settings() }, folders = {};
     for (const [key, names] of Object.entries(PATHS)) {
       const matches = rows.filter(f => names.includes(f.name));
-      requirePrivate(matches.length <= 1);
+      requirePrivate(matches.length <= 1, "DUPLICATE");
       const id = pins[key] || matches[0]?.id;
+      if (key === "folderId" && "folder" in root) {
+        requirePrivate((id || null) === root.folder, "ROOT");
+      }
       if (!id && !matches.length) continue;
-      requirePrivate(!matches.length || matches[0].id === id);
-      const folder = await get(id);
+      requirePrivate(!matches.length || matches[0].id === id, "PIN");
+      const folder = await checked(labels[key], () => get(id));
       const parent = key === "folderId" ? root.id : folders.folderId;
-      requirePrivate(parent && folder.mimeType === FOLDER && names.includes(folder.name));
-      privateItem(folder, parent, owner());
-      if (matches.length) privateItem(matches[0], parent, owner());
+      requirePrivate(parent && folder.mimeType === FOLDER && names.includes(folder.name), "FOLDER");
+      await checked(labels[key], () => {
+        privateItem(folder, parent, owner());
+        if (matches.length) privateItem(matches[0], parent, owner());
+      });
       folders[key] = id;
     }
     const ids = new Set(Object.values(folders));
@@ -103,23 +144,23 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     // file which may not have reached the Drive search index yet.
     const files = rows.filter(f => !ids.has(f.id));
     for (const id of new Set([pins.fileId, target].filter(Boolean))) {
-      if (id === target || !files.some(f => f.id === id)) files.push(await get(id));
+      if (id === target || !files.some(f => f.id === id)) files.push(await checked("FILE", () => get(id)));
     }
-    const checked = new Set();
+    const checkedFiles = new Set();
     for (const file of files) {
       const props = file.appProperties || {};
       const key = props.xpengOriginalExport === "1" ? "originalFolderId" :
         props.xpengOriginalGps === "1" ? "gpsFolderId" : "folderId";
-      requirePrivate(folders[key] && file.mimeType !== FOLDER && (!target || file.id !== target || key === kind));
-      privateItem(file, folders[key], owner());
+      requirePrivate(folders[key] && file.mimeType !== FOLDER && (!target || file.id !== target || key === kind), "FILE");
+      await checked(labels[key] + "-FILE", () => privateItem(file, folders[key], owner()));
       // files.permissions is the full ACL for shareable My Drive items.
-      if ((!file.permissions || file.id === target) && !checked.has(file.id)) {
-        await acl(file.id);
-        checked.add(file.id);
+      if ((!file.permissions || file.id === target) && !checkedFiles.has(file.id)) {
+        await checked(labels[key] + "-FILE-ACL", () => acl(file.id));
+        checkedFiles.add(file.id);
       }
     }
     // Read effective permissions last, including every page, immediately before dispatch.
-    await Promise.all([...ids].map(acl));
+    await Promise.all(Object.entries(folders).map(([key, id]) => checked(labels[key] + "-ACL", () => acl(id))));
     check();
     persist(folders);
     return folders;
@@ -145,7 +186,11 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
       } catch (error) {
         suspend();
         if (["driveReconnect", "driveAuthorisation", "driveQuota", "driveRateLimit"].includes(error.code)) throw error;
-        throw Object.assign(new Error("Drive privacy check failed"), { code: dispatched ? "drivePrivacyChanged" : "drivePrivacy" });
+        const reason = Number.isInteger(error.status) ? error.status : error.reason || "READ";
+        const detail = `D-${error.stage || "PATH"}-${reason}`;
+        throw Object.assign(new Error("Drive privacy check failed"), {
+          code: dispatched ? "drivePrivacyChanged" : "drivePrivacy", detail,
+        });
       }
     };
     try {

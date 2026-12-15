@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 — 2026-12-15
+
+- Verify an existing XPENG Analytics folder using a top-level Drive search when reading My Drive root metadata returns an access or missing-file error.
+- Keep owner, sharing, folder identity and account checks. Add local diagnostic codes to sync warnings.
+
 ## 3.0.1 — 2026-12-15
 
 - Restore reprocessing from optimized 2.8 ZIP collections, with measurement and GPS checks before activation.

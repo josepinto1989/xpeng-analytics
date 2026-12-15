@@ -55,7 +55,7 @@ function driveQuery(parameters) {
 function parseDriveError(response, payload) {
   const reason = payload?.error?.errors?.[0]?.reason || payload?.error?.status || "";
   const message = payload?.error?.message || `${response.status} ${response.statusText}`;
-  const error = new Error(message);
+  const error = Object.assign(new Error(message), { status: response.status });
   if (["storageQuotaExceeded", "quotaExceeded"].includes(reason)) error.code = "driveQuota";
   else if (["rateLimitExceeded", "userRateLimitExceeded", "sharingRateLimitExceeded"].includes(reason) || response.status === 429) error.code = "driveRateLimit";
   else if (response.status === 401 || response.status === 403) error.code = "driveAuthorisation";

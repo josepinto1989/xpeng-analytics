@@ -36,7 +36,7 @@ async function scenario() {
     const json = Response.json;
     if (opts.method) writes.push(opts.method);
     if (pathname.endsWith("/about")) return json({ user: { permissionId: identity } });
-    if (pathname.endsWith("/root")) return json({ id:"home", mimeType:folderMime });
+    if (pathname.endsWith("/root")) return env.rootStatus ? json({}, {status:env.rootStatus}) : json({ id:"home", mimeType:folderMime });
     if (pathname.endsWith("/permissions")) {
       const result = await env.permissions?.(id, searchParams.get("pageToken"));
       return result || json({ permissions: objects.get(id).permissions });
@@ -57,6 +57,10 @@ async function scenario() {
     }
     if (pathname.endsWith("/files")) {
       assert(!opts.method);
+      if (searchParams.get("q")?.includes("'root' in parents")) {
+        assert.equal(searchParams.get("q"), "trashed=false and 'root' in parents and name='XPENG Analytics'");
+        return env.top?.() || json({ incompleteSearch:false, files:main.parents[0] === "home" ? [main] : [] });
+      }
       if (opts.cache === "no-store") return env.inventory?.(searchParams.get("pageToken")) ||
         json({incompleteSearch:false,files:[...objects.values()]});
       const q = searchParams.get("q");
@@ -83,7 +87,28 @@ async function scenario() {
   return Object.assign(env,{client,allow,send,switchAccount:async()=>{identity="B";await client.authorise();}});
 }
 
+for (const status of [403, 404]) {
+  const legacy = await scenario();
+  legacy.rootStatus = status;
+  for (const i of [0,1,2]) await legacy.send(i);
+  assert.deepEqual(legacy.bytes, contents.map(f => f.size));
+  legacy.raw.permissions.push(extra("user"));
+  const writes = legacy.writes.length;
+  await assert.rejects(legacy.send(0), { code:"drivePrivacy", detail:"D-ZIP-ACCESS" });
+  assert.equal(legacy.writes.length, writes);
+}
+console.log("Private legacy hierarchy verified by root membership for 403 and 404. Subsequent sharing blocked.");
+const restricted = (s, top) => { s.rootStatus=404; s.top=()=>Response.json(top); };
 const negative = {
+  movedRoot: s=>{ s.rootStatus=403; s.main.parents=["other"]; },
+  unknownRoot: s=>restricted(s,{ incompleteSearch:false, files:[] }),
+  differentRoot: s=>restricted(s,{ incompleteSearch:false, files:[{ ...s.main, id:"wrong" }] }),
+  wrongParent: s=>restricted(s,{ incompleteSearch:false, files:[{ ...s.main, parents:["other"] }] }),
+  multipleRoots: s=>restricted(s,{ incompleteSearch:false, files:[s.main,s.main] }),
+  incompleteRoot: s=>restricted(s,{ incompleteSearch:true, files:[s.main] }),
+  inaccessibleRoot: s=>{ s.rootStatus=403; s.top=()=>Response.json({}, {status:403}); },
+  deniedAcl: s=>{ s.rootStatus=404; s.permissions=()=>Response.json({}, {status:403}); },
+  failedRootRead: s=>{ s.rootStatus=500; },
   user: s=>s.main.permissions.push(extra("user")),
   link: s=>s.main.permissions.push(extra("anyone")),
   group: s=>s.main.permissions.push(extra("group")),

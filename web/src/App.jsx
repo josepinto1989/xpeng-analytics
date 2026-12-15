@@ -630,7 +630,7 @@ export default function App() {
             console.error("Could not save the Google Drive backup:", driveError);
             clearDriveConsent();
             if (["driveReconnect", "driveAuthorisation"].includes(driveError.code)) driveConnectedRef.current = false;
-            setDrive((current) => ({ ...current, connected: driveConnectedRef.current, busy: false, error: driveError.code || "driveUpload" }));
+            setDrive((current) => ({ ...current, connected: driveConnectedRef.current, busy: false, privacyDetail: driveError.detail, error: driveError.code || "driveUpload" }));
             setBusy(false);
             setProgress({ percent: 100, phase: "complete" });
           });
@@ -880,7 +880,7 @@ export default function App() {
           if (["driveReconnect", "driveAuthorisation"].includes(archiveError.code)) {
             driveConnectedRef.current = false;
             setDrive((current) => ({ ...current, connected: false, originalArchiveBusy: false, error: archiveError.code }));
-          } else setDrive((current) => ({ ...current, originalArchiveBusy: false, originalArchiveError: archiveError.code || "driveOriginalUpload" }));
+          } else setDrive((current) => ({ ...current, originalArchiveBusy: false, archiveDetail: archiveError.detail, originalArchiveError: archiveError.code || "driveOriginalUpload" }));
         }
       }
     }
@@ -1388,7 +1388,7 @@ export default function App() {
       }
     } catch (error) {
       clearDriveConsent();
-      setDrive(current => ({ ...current, originalArchiveError: error.code || "driveOriginalDeleteError" }));
+      setDrive(current => ({ ...current, archiveDetail: error.detail, originalArchiveError: error.code || "driveOriginalDeleteError" }));
     } finally {
       setDrive(current => ({ ...current, originalArchiveBusy: false }));
       if (!automatic) {
@@ -1414,7 +1414,7 @@ export default function App() {
       setDrive((current) => ({ ...current, originals: sources.originals, gpsOriginals: sources.gpsOriginals, originalArchiveBusy: false, originalArchiveError: null }));
     } catch (driveError) {
       clearDriveConsent();
-      setDrive((current) => ({ ...current, originalArchiveBusy: false, originalArchiveError: driveError.code || "driveOriginalDeleteError" }));
+      setDrive((current) => ({ ...current, originalArchiveBusy: false, archiveDetail: driveError.detail, originalArchiveError: driveError.code || "driveOriginalDeleteError" }));
     }
   };
 

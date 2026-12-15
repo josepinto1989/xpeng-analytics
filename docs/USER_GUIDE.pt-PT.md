@@ -488,6 +488,8 @@ original.
 
 #### Arquivar os ZIPs XPENG originais
 
+**Se a sincronização parar**, exporta o histórico atual antes de recarregar. Confirma a conta ligada e mantém XPENG Analytics na raiz de O meu disco. Se a pasta já estiver privada, deixa-a onde está. Confirma também o acesso às subpastas e cópias anteriores. Tenta guardar manualmente. Se voltar a falhar, indica apenas o código entre parênteses, como `D-ROOT-403`. O código identifica a verificação que falhou sem revelar a conta ou os identificadores dos ficheiros.
+
 **Reprocessar um histórico otimizado.** Um indicador como 4/30 significa que há quatro ZIP correspondentes a 30 importações registadas. Se as datas abrangerem o período, podes autorizar a tentativa. A aplicação verifica as medições, viagens e percursos GPS antes de aceitar o resultado. Se a validação falhar, continua a usar o histórico atual. Guarda uma cópia portátil e revê o resultado antes de gravar no Drive.
 
 **Otimizar ZIP originais** está disponível na área do Drive quando há vários ZIP. A aplicação também propõe a verificação depois de arquivar ZIP sobrepostos. Dá preferência a um dia de sobreposição e pede autorização para descarregar e comparar os originais. Só propõe remover ZIP cujas linhas completas dos CSV reconhecidos existem nos ficheiros a manter. Confirma a conta e a lista antes de autorizar a passagem para o lixo do Drive. Guarda cópias separadas se precisares dos arquivos exatos. Os GPX e os históricos ficam de fora.
