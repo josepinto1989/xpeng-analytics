@@ -46,10 +46,15 @@ await page.addInitScript(()=>{
       if(req.origin===location.origin) return local(target,options);
       const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json",...headers}});
       if(options.cache==="no-store") {
-        if(req.pathname.endsWith("/root")) return json({},404);
-        if(req.searchParams.get("q")?.includes("'root' in parents") && window.denyRootCheck)
+        if(req.pathname.endsWith("/root") || req.pathname.endsWith("/permissions"))
           return json({error:{message:"Private response must not be displayed"}},403);
-        return window.privateFixture(target,"account-a","folder-test");
+        const item=await window.privateFixture(target,"account-a","folder-test").json();
+        if(item.id==="folder-test") {
+          delete item.owners;
+          item.permissions=[{type:"user",role:"owner",id:"account-a",permissionDetails:[{role:"writer",inherited:true}]}];
+          item.shared=Boolean(window.sharedDestination);
+        }
+        return json(item);
       }
       if(req.pathname.includes("/about"))return json({user:{permissionId:"account-a",displayName:"Synthetic account"}});
       if(req.pathname.includes("/upload/drive/")){
@@ -109,14 +114,14 @@ try {
   await p.getByRole("checkbox",{name:/Remember this history on this device/}).check();
   await p.waitForFunction(()=>document.querySelector(".persistent-history-panel .danger-link:enabled"));
   await button(p,"Connect Google Drive").click();
-  await p.evaluate(()=>{window.denyRootCheck=true});
+  await p.evaluate(()=>{window.sharedDestination=true});
   p.once("dialog", d=>d.accept());
   await button(p,"Save to Drive").click();
-  await p.getByText(/D-ROOT-403/).first().waitFor();
+  await p.getByText(/D-MAIN-SHARED/).first().waitFor();
   assert.equal(uploads,0);
   assert(!await p.getByText(/Private response must not/).count());
-  await p.evaluate(()=>{window.denyRootCheck=false});
-  console.log("Blocked unverified root, displayed only a diagnostic code, retrying private folder");
+  await p.evaluate(()=>{window.sharedDestination=false});
+  console.log("Shared destination blocked. Retrying with private 2.8 folder and no owner metadata");
   p.once("dialog", d=>d.accept());
   await p.getByRole("checkbox",{name:/Update automatically while connected/}).check();
   let panel=await xos(p);

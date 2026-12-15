@@ -453,7 +453,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       await confirm(uploaded.id);
       if (Number(uploaded.size) !== file.size) throw Object.assign(new Error("Incomplete archive"), { code: "driveUpload" });
       return { skipped: false, file: uploaded, ...(await optimiseOriginalExports([uploaded])) };
-    });
+    }, { append: true });
   };
 
   const uploadGpsExport = async (file, { sha256, onProgress = () => {} } = {}) => {
@@ -484,7 +484,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       if (Number(uploaded.size) !== file.size) throw Object.assign(new Error("Incomplete archive"), { code: "driveUpload" });
       const gpsOriginals = [uploaded, ...(await listGpsExports()).filter((candidate) => candidate.id !== uploaded.id)];
       return { skipped: false, file: uploaded, gpsOriginals };
-    });
+    }, { append: true });
   };
 
   const downloadOriginalExport = async (fileId) => {
@@ -567,7 +567,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       const enriched = fileMetadata({ ...file, appProperties });
       persist({ fileId: file.id, folderId: id, modifiedTime: file.modifiedTime || new Date().toISOString(), size: Number(file.size || blob.size), coverageStartUtc: enriched.coverageStartUtc, coverageEndUtc: enriched.coverageEndUtc, historyVersion: enriched.historyVersion });
       return { ...settings, file: enriched, backups: await listBackups() };
-    });
+    }, { append: true });
   };
 
   const downloadHistory = async (fileId = null) => {

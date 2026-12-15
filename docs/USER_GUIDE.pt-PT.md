@@ -488,7 +488,9 @@ original.
 
 #### Arquivar os ZIPs XPENG originais
 
-**Se a sincronização parar**, exporta o histórico atual antes de recarregar. Confirma a conta ligada e mantém XPENG Analytics na raiz de O meu disco. Se a pasta já estiver privada, deixa-a onde está. Confirma também o acesso às subpastas e cópias anteriores. Tenta guardar manualmente. Se voltar a falhar, indica apenas o código entre parênteses, como `D-ROOT-403`. O código identifica a verificação que falhou sem revelar a conta ou os identificadores dos ficheiros.
+Na versão 3.0.3, a aplicação usa o identificador da pasta ou procura-a pelo nome, como na 2.8. Verifica diretamente o destino do envio. Confirma em separado as partilhas das cópias antigas. Cada gravação cria uma nova versão do histórico.
+
+**Se a sincronização parar**, exporta o histórico atual antes de recarregar. Confirma a conta ligada e mantém XPENG Analytics na raiz de O meu disco. Se a pasta já estiver privada, deixa-a onde está. Confirma também o acesso às subpastas e cópias anteriores. Tenta guardar manualmente. Se voltar a falhar, indica apenas o código entre parênteses, como `D-MAIN-SHARED`. O código identifica a verificação que falhou sem revelar a conta ou os identificadores dos ficheiros.
 
 **Reprocessar um histórico otimizado.** Um indicador como 4/30 significa que há quatro ZIP correspondentes a 30 importações registadas. Se as datas abrangerem o período, podes autorizar a tentativa. A aplicação verifica as medições, viagens e percursos GPS antes de aceitar o resultado. Se a validação falhar, continua a usar o histórico atual. Guarda uma cópia portátil e revê o resultado antes de gravar no Drive.
 

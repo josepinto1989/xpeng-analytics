@@ -1,3 +1,4 @@
+import { driveWriteGuard } from "../src/drive-privacy.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,6 +36,12 @@ async function scenario() {
     const id = pathname.split("/")[4];
     const json = Response.json;
     if (opts.method) writes.push(opts.method);
+    if (opts.cache === "no-store") {
+      env.reads ??= [];
+      env.reads.push(pathname);
+      const override = await env.onRead?.(id, searchParams);
+      if (override) return override;
+    }
     if (pathname.endsWith("/about")) return json({ user: { permissionId: identity } });
     if (pathname.endsWith("/root")) return env.rootStatus ? json({}, {status:env.rootStatus}) : json({ id:"home", mimeType:folderMime });
     if (pathname.endsWith("/permissions")) {
@@ -84,20 +91,36 @@ async function scenario() {
     ()=>client.uploadOriginalExport(contents[1],{sha256:digests[1]}),
     ()=>client.uploadGpsExport(contents[2],{sha256:digests[2]}),
   ][i]();
-  return Object.assign(env,{client,allow,send,switchAccount:async()=>{identity="B";await client.authorise();}});
+  // Existing-file operations retain the full tree and access-list checks.
+  const removalGuard = driveWriteGuard({ api:"https://www.googleapis.com/drive/v3",
+    owner:()=>identity, check:()=>{}, settings:()=>({}), persist:()=>{}, suspend:()=>client.clearConsent(),
+    send:async (...args)=>{
+      const response=await fetchImpl(...args);
+      if(!response.ok) throw Object.assign(new Error("denied"), {status:response.status,
+        code:response.status===404?"driveFileMissing":"drivePrivacy"});
+      return response;
+    } });
+  const strict = i => removalGuard.run(["folderId","originalFolderId","gpsFolderId"][i],
+    () => { throw Object.assign(new Error("Unexpected access"),{code:"unexpected"}); }, {create:false});
+  return Object.assign(env,{client,allow,send,strict,switchAccount:async()=>{identity="B";await client.authorise();}});
 }
 
 for (const status of [403, 404]) {
   const legacy = await scenario();
   legacy.rootStatus = status;
+  legacy.main.permissions[0].permissionDetails = [{ inherited:true, role:"writer" }];
+  delete legacy.main.owners;
+  legacy.prior.shared = true;
+  legacy.permissions = () => Response.json({}, {status:403});
   for (const i of [0,1,2]) await legacy.send(i);
   assert.deepEqual(legacy.bytes, contents.map(f => f.size));
-  legacy.raw.permissions.push(extra("user"));
+  assert(!legacy.reads.some(path=>path.endsWith("/permissions") || path.endsWith("/root") || path.endsWith("/old")));
+  legacy.raw.shared = true;
   const writes = legacy.writes.length;
-  await assert.rejects(legacy.send(0), { code:"drivePrivacy", detail:"D-ZIP-ACCESS" });
+  await assert.rejects(legacy.send(1), { code:"drivePrivacy", detail:"D-ZIP-SHARED" });
   assert.equal(legacy.writes.length, writes);
 }
-console.log("Private legacy hierarchy verified by root membership for 403 and 404. Subsequent sharing blocked.");
+console.log("2.8 folder lookup and three upload types passed without owner details, root reads or ACL requests.");
 const restricted = (s, top) => { s.rootStatus=404; s.top=()=>Response.json(top); };
 const negative = {
   movedRoot: s=>{ s.rootStatus=403; s.main.parents=["other"]; },
@@ -137,7 +160,7 @@ for (const [label, change] of Object.entries(negative)) {
   change(s);
   for (let i=0;i<3;i++) {
     s.allow();
-    await assert.rejects(s.send(i),{code:"drivePrivacy"},label);
+    await assert.rejects(s.strict(i),{code:"drivePrivacy"},label);
     const settings=s.client.settings();
     assert.deepEqual([settings.autoSync,settings.archiveOriginals,settings.archiveGps],[false,false,false]);
   }
@@ -145,11 +168,24 @@ for (const [label, change] of Object.entries(negative)) {
   assert.deepEqual(s.bytes,[],label);
   assert.equal(await (await s.client.downloadHistory("old")).blob.text(),"existing private backup");
 }
-console.log("Zero write requests across three payloads in each case:",Object.keys(negative).join(", "));
+console.log("Existing file operations blocked before writes for all three folder types:",Object.keys(negative).join(", "));
+for (const change of [
+  s=>s.main.shared=true, s=>s.main.ownedByMe=false, s=>delete s.main.shared,
+  s=>s.main.driveId="team", s=>s.main.shortcutDetails={}, negative.ambiguous, negative.incompleteList,
+  s=>s.onRead=id=>id==="base"?Response.json({}, {status:403}):null,
+]) {
+  const s = await scenario();
+  change(s);
+  for(const i of [0,1,2]) {
+    s.allow();
+    await assert.rejects(s.send(i),{code:"drivePrivacy"});
+  }
+  assert.deepEqual(s.writes,[]);
+}
 const normal = await scenario();
-normal.main.permissions.push(extra("user"));
+normal.main.shared=true;
 await assert.rejects(normal.send(0),{code:"drivePrivacy"});
-normal.main.permissions.pop();
+normal.main.shared=false;
 await assert.rejects(normal.send(0),{code:"driveReconnect"});
 normal.allow();
 for (const i of [0,1,2]) await normal.send(i);
@@ -157,14 +193,14 @@ assert.deepEqual(normal.bytes,contents.map(f=>f.size));
 console.log("Private again after explicit consent, confirmed bytes",normal.bytes);
 for (const label of ["start","chunk","resume","after"]) {
   const s = await scenario();
-  const share=()=>s.main.permissions.push(extra("user"));
+  const share=()=>{s.main.shared=true;};
   if(label==="start")s.afterStart=share;
   if(label==="chunk"||label==="resume")s.chunk=()=>{
     share();
     if(label==="resume")throw new TypeError("network interrupted");
     return new Response(null,{status:308,headers:{Range:"bytes=0-8388607"}});
   };
-  if(label==="after")s.afterSave=file=>file.permissions.push(extra("user"));
+  if(label==="after")s.afterSave=file=>{file.shared=true;};
   const payload=label==="after"?contents[0]:new Blob([new Uint8Array(8388609)]);
   await assert.rejects(s.client.uploadHistory(payload),{code:"drivePrivacyChanged"});
   assert.deepEqual(s.bytes,label==="start"?[]:[Math.min(payload.size,8388608)]);
@@ -175,7 +211,7 @@ for (const label of ["start","chunk","resume","after"]) {
 for (const label of ["switch","expires","revoked","lateShare","concurrent"]) {
   const s = await scenario(), started=Promise.withResolvers(), release=Promise.withResolvers();
   const now=Date.now;
-  s.permissions=async id=>{
+  s.onRead=async id=>{
     if(id!=="base")return;
     started.resolve();
     await release.promise;
@@ -186,11 +222,11 @@ for (const label of ["switch","expires","revoked","lateShare","concurrent"]) {
   if(label==="switch")await s.switchAccount();
   if(label==="expires")Date.now=()=>now()+3600000;
   if(label==="concurrent")await assert.rejects(s.send(1),{code:"driveUpload"});
-  if(["lateShare","concurrent"].includes(label))s.main.permissions.push(extra("user"));
+  if(["lateShare","concurrent"].includes(label))s.main.shared=true;
   release.resolve();
   try{
     await assert.rejects(pending,{code:label==="revoked"?"driveAuthorisation":["expires","switch"].includes(label)?"driveReconnect":"drivePrivacy"});
     assert.deepEqual(s.writes,[]);
   }finally{Date.now=now;}
 }
-console.log("Account switch, expiry, 401, delayed ACL and concurrent writes passed.");
+console.log("Account switch, expiry, 401, delayed folder check and concurrent writes passed.");

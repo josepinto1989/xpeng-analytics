@@ -1,6 +1,6 @@
 // The only write transport. Read-only recovery never depends on a writable ACL.
 const FOLDER = "application/vnd.google-apps.folder";
-const ACL = "id,type,role,deleted,pendingOwner,view,permissionDetails(inherited,role)";
+const ACL = "id,type,role,deleted,pendingOwner,view";
 const FIELDS = `id,name,mimeType,parents,trashed,ownedByMe,shared,owners(permissionId),driveId,shortcutDetails,appProperties,permissions(${ACL})`;
 const PATHS = {
   folderId: ["XPENG Analytics"],
@@ -32,8 +32,7 @@ function privateOwner(permissions, owner) {
   requirePrivate(Array.isArray(permissions) && permissions.length === 1, "ACCESS");
   const p = permissions[0];
   requirePrivate(p?.type === "user" && p.id === owner && p.role === "owner" &&
-    !p.deleted && !p.pendingOwner && !p.view &&
-    (!p.permissionDetails || p.permissionDetails.every(d => d.role === "owner" && !d.inherited)), "OWNER");
+    !p.deleted && !p.pendingOwner && !p.view, "OWNER");
 }
 
 function privateItem(file, parent, owner) {
@@ -166,9 +165,65 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     return folders;
   }
 
+  // The 2.8 upload path discovers folders by ID or by name. A new copy
+  // needs only its actual destination, not the ACL of every previous backup.
+  const uploadFields = "id,name,mimeType,parents,trashed,ownedByMe,shared,driveId,shortcutDetails";
+  async function uploadItem(id, parent, folder) {
+    requirePrivate(validId(id), "ITEM");
+    const file = await read("/" + id, { fields: uploadFields });
+    requirePrivate(file.id === id && file.trashed === false, "ITEM");
+    requirePrivate(file.ownedByMe === true && !file.driveId && !file.shortcutDetails, "TYPE");
+    requirePrivate(file.shared === false, file.shared ? "SHARED" : "FLAG");
+    requirePrivate(Boolean(file.mimeType) && (file.mimeType === FOLDER) === folder &&
+      file.mimeType !== "application/vnd.google-apps.shortcut", "TYPE");
+    if (parent) requirePrivate(file.parents?.length === 1 && file.parents[0] === parent, "PARENT");
+    return file;
+  }
+
+  async function uploadFolder(key, parent) {
+    const names = PATHS[key];
+    let id = settings()[key];
+    if (!id) {
+      for (const name of names) {
+        const scope = parent ? ` and '${parent}' in parents` : "";
+        const matches = await pages("", "files", {
+          q: `name='${name}' and mimeType='${FOLDER}'${scope} and trashed=false`,
+          spaces: "drive", fields: "incompleteSearch,nextPageToken,files(id,name,mimeType,parents)", pageSize: 100,
+        });
+        const folders = matches.filter(file => file.name === name && file.mimeType === FOLDER);
+        requirePrivate(folders.length <= 1, "DUPLICATE");
+        if (folders.length) {
+          id = folders[0].id;
+          requirePrivate(validId(id), "ITEM");
+          break;
+        }
+      }
+    }
+    if (!id) return null;
+    const folder = await uploadItem(id, parent, true);
+    requirePrivate(names.includes(folder.name), "FOLDER");
+    return id;
+  }
+
+  async function inspectUpload(kind, pinned, target) {
+    const folderId = await checked("MAIN", () => uploadFolder("folderId", null));
+    const folders = { folderId };
+    if (kind !== "folderId" && folderId) {
+      folders[kind] = await checked(labels[kind], () => uploadFolder(kind, folderId));
+    }
+    if (pinned) requirePrivate(folders[kind] === pinned, "PIN");
+    if (target) {
+      requirePrivate(folders[kind], "FOLDER");
+      await checked(labels[kind] + "-FILE", () => uploadItem(target, folders[kind], false));
+    }
+    check();
+    persist(folders);
+    return folders;
+  }
+
   let generation = 0, writing = false;
   const cancel = () => { generation++; };
-  async function run(kind, operation, { create = true, existing } = {}) {
+  async function run(kind, operation, { create = true, existing, append = false } = {}) {
     if (writing) throw Object.assign(new Error("Drive write in progress"), { code: "driveUpload" });
     writing = true;
     const ticket = generation;
@@ -180,7 +235,8 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     const verify = async (key, pin, file) => {
       current();
       try {
-        const folders = await inspect(key, pin, file);
+        const inspectDestination = append && create && !existing ? inspectUpload : inspect;
+        const folders = await inspectDestination(key, pin, file);
         current();
         return folders;
       } catch (error) {

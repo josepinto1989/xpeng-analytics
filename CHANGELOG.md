@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.3 — 2026-12-15
+
+- Restore Drive folder lookup by ID or name for history, ZIP and GPX uploads. Remove the dependency on detailed owner and permission records that could block backups with D-MAIN-OWNER.
+- Check the current destination directly. Preserve separate history versions, session consent and the optimized ZIP workflow.
+
 ## 3.0.2 — 2026-12-15
 
 - Verify an existing XPENG Analytics folder using a top-level Drive search when reading My Drive root metadata returns an access or missing-file error.

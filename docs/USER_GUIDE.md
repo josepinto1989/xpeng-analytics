@@ -465,7 +465,9 @@ coordinates. Protect them like the original XPENG export.
 
 #### Archive the original XPENG ZIPs
 
-**If sync pauses**, export your current history before reloading. Check the connected account and leave XPENG Analytics at the top of My Drive. If it is already private, keep it in place. Check the subfolders and previous backups too. Retry a manual save. If it still fails, report just the code in parentheses, such as `D-ROOT-403`. The code identifies the failed check without revealing your account or file IDs.
+In 3.0.3, uploads use the saved folder ID or look up the folder by name as in 2.8. The app checks the destination directly. Review sharing on older copies separately. Each history save creates another version.
+
+**If sync pauses**, export your current history before reloading. Check the connected account and leave XPENG Analytics at the top of My Drive. If it is already private, keep it in place. Check the subfolders and previous backups too. Retry a manual save. If it still fails, report just the code in parentheses, such as `D-MAIN-SHARED`. The code identifies the failed check without revealing your account or file IDs.
 
 **Reprocessing an optimized history.** A count such as 4/30 means four original ZIPs match 30 recorded imports. When the dates cover the relevant period, choose **Authorise and refresh** to try those files. The app checks recorded measurements, journeys and GPS before accepting the result. If validation fails, keep using the current history. Keep a portable backup and review the result before saving to Drive.
 
