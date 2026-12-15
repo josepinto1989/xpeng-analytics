@@ -470,6 +470,8 @@ In 3.0.4, uploads use the saved folder ID or look up the folder by name as in 2.
 
 **Reprocessing an optimized history.** A count such as 4/30 means four original ZIPs match 30 recorded imports. When the dates cover the relevant period, choose **Authorise and refresh** to try those files. The app checks recorded measurements, journeys and GPS before accepting the result. If validation fails, keep using the current history. Keep a portable backup and review the result before saving to Drive.
 
+When you reprocess an older history, several segments may belong to one GPX. The app keeps their individual points and trims. If a previously unselected recording would replace a selected route, the existing choice is kept. If GPS verification fails, keep the current history and export a copy before retrying.
+
 **Optimize original ZIPs**
 
 When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept. Manual optimization still asks before downloading and before moving files. Keep an independent .xpeng export for edits and personal settings. The app never empties Drive trash.

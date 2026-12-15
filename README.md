@@ -13,7 +13,7 @@ Free, open-source and independent. This community project is unofficial and has 
 
 <p align="center">
   <a href="https://josepinto1989.github.io/xpeng-analytics/"><img alt="Open XPENG Analytics" src="https://img.shields.io/badge/open_XPENG_Analytics-00a77e?style=for-the-badge"></a>
-  <img alt="Latest release" src="https://img.shields.io/badge/release-v3.0.4-00a77e?style=for-the-badge">
+  <img alt="Latest release" src="https://img.shields.io/badge/release-v3.0.5-00a77e?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/josepinto1989/xpeng-analytics?style=for-the-badge&color=667f7d"></a>
 </p>
 
@@ -196,6 +196,7 @@ Read the full [privacy notes](PRIVACY.md), [security guidance](SECURITY.md), and
 
 | Document | Purpose |
 | --- | --- |
+| [v3.0.5 release notes](docs/RELEASE_NOTES_3.0.5.md) | Preserve legacy GPS segments and route selections during refresh |
 | [v3.0.4 release notes](docs/RELEASE_NOTES_3.0.4.md) | Two history backups and automatic verified ZIP cleanup |
 | [v3.0.3 release notes](docs/RELEASE_NOTES_3.0.3.md) | Restore 2.8 folder lookup for uploads and keep previous backups |
 | [v3.0.2 release notes](docs/RELEASE_NOTES_3.0.2.md) | Verify private Drive folders and explain sync failures |

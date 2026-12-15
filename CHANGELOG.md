@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.5 — 2026-12-15
+
+- Preserve distinct GPS segments from older histories when several segments share one GPX source. Repeated refreshes retain their stored identifiers and trimming choices.
+- Keep existing route selections when an alternative GPS recording would displace them. Continue verifying source checksums, measurements, GPS coordinates, timestamps and trim settings before accepting a rebuilt history.
+
 ## 3.0.4 — 2026-12-15
 
 - After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place.

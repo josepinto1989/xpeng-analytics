@@ -493,6 +493,8 @@ Na versão 3.0.4, a aplicação usa o identificador da pasta ou procura-a pelo n
 
 **Reprocessar um histórico otimizado.** Um indicador como 4/30 significa que há quatro ZIP correspondentes a 30 importações registadas. Se as datas abrangerem o período, podes autorizar a tentativa. A aplicação verifica as medições, viagens e percursos GPS antes de aceitar o resultado. Se a validação falhar, continua a usar o histórico atual. Guarda uma cópia portátil e revê o resultado antes de gravar no Drive.
 
+Ao reprocessar um histórico antigo, vários segmentos podem pertencer ao mesmo GPX. A aplicação preserva os pontos e os cortes de cada segmento. Quando há gravações alternativas para a mesma viagem, a aplicação mantém o percurso já escolhido. Se a verificação do GPS falhar, mantém o histórico atual e exporta uma cópia antes de repetir.
+
 **Otimizar ZIP originais**
 
 Ao ativar o arquivo de ZIP, autorizas a descarga e comparação local automática após o arquivo. A aplicação prefere um dia de sobreposição. Só envia para o lixo ZIP cujas linhas completas dos CSV reconhecidos existam nos ficheiros a manter. Guarda cada GPX distinto. A otimização manual continua a pedir confirmação. Guarda uma exportação .xpeng independente para preservar edições e definições. A aplicação nunca esvazia o lixo do Drive.

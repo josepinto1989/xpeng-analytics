@@ -96,3 +96,57 @@ assert.equal(verified.inputManifest.extra.future, "preserve");
 assert.deepEqual(verified.snapshot.daily, saved.snapshot.daily);
 assert.equal((await E.importHistory(backup)).processingRevision, 0);
 console.log("Independent index and processing revisions, exact source set, recovery, GPS, duplicate, metadata and cancellation passed");
+
+// 2.8 could store a trimmed slice and a longer pending recording under one
+// source ID, both without a trip binding after another monthly ZIP import.
+const first = (await E.importArchive(E.emptyState(), sources[0], sources[0].name)).state;
+const legacy = (await E.importGps(first, tracks[0], tracks[0].name, { trimMeters: 100 })).state;
+const shard = legacy.shards[0];
+function unpack(bytes) {
+  const end = 12 + bytes.readUInt32BE(8);
+  return { manifest: JSON.parse(bytes.subarray(12, end)), body: bytes.subarray(end) };
+}
+const bytes = Buffer.from(await shard.payload.arrayBuffer());
+const { manifest, body } = unpack(bytes);
+const slice = manifest.gps.tracks.find(track => track.matchedTripId);
+const pending = manifest.gps.tracks.find(track => !track.matchedTripId);
+assert.equal(slice.sourceTrackId, pending.sourceTrackId);
+assert.notEqual(slice.time.rawBytes, pending.time.rawBytes);
+slice.matchedTripId = null;
+slice.trackId += "@" + shard.key;
+const encoded = Buffer.from(JSON.stringify(manifest));
+bytes.writeUInt32BE(encoded.length, 8);
+shard.payload = new Blob([bytes.subarray(0, 12), encoded, body]);
+let portable = await E.exportHistory(legacy);
+for (let pass = 0; pass < 2; pass++) {
+  const refreshed = await E.rebuildHistoryFromSources(portable, [sources[0]], [tracks[0]]);
+  portable = await E.exportHistory(refreshed);
+  const reopened = await E.importHistory(portable);
+  const records = unpack(Buffer.from(await reopened.shards[0].payload.arrayBuffer())).manifest.gps.tracks;
+  for (const original of [slice, pending]) {
+    const restored = records.find(track => track.trackId === original.trackId);
+    assert.equal(restored.requestedTrimMeters, 100);
+    assert.equal(restored.trimMeters, original.trimMeters);
+    for (const field of ["time", "lat", "lon", "speedMps", "elevation", "segment"])
+      assert.equal(restored[field].sha256, original[field].sha256);
+  }
+  assert.equal(reopened.snapshot.gps.matchedTripCount, 1);
+}
+console.log("Distinct legacy GPS slices and trim settings survived two rebuilds and reopenings.");
+
+// A GPX listed in the import registry can have no surviving coordinates.
+// Replaying it must not replace an already selected, trimmed route.
+const chosen = (await E.importGps(first, tracks[0], tracks[0].name, { trimMeters: 100 })).state;
+const alternative = new File([await tracks[0].text(), "\n"], "alternative.gpx");
+const competing = (await E.importGps(chosen, alternative, alternative.name)).state;
+const selectedId = chosen.snapshot.gps.tracks[0].trackId;
+assert.notEqual(competing.snapshot.gps.tracks[0].trackId, selectedId);
+const listed = await E.exportHistory({ ...chosen, gpsImports: competing.gpsImports });
+const replayed = await E.rebuildHistoryFromSources(listed, [sources[0]], [tracks[0], alternative]);
+assert.equal(replayed.snapshot.gps.tracks[0].trackId, selectedId);
+assert.equal(replayed.snapshot.gps.tracks[0].trimMeters, 100);
+assert.equal(replayed.gpsImports.length, 2);
+const replay = await E.addHistoryRebuildSource(await E.beginHistoryRebuild(listed), sources[0], "xpeng");
+await assert.rejects(E.addHistoryRebuildSource(replay,
+  { file: alternative, expectedDigest: chosen.gpsImports[0].sha256 }, "gps"), /history_integrity/);
+console.log("GPS alternatives preserve selected routes and changed source bytes are rejected.");

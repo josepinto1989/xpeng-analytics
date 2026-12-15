@@ -1250,7 +1250,8 @@ function sliceTrack(track, startTime, endTime, key) {
   if (end - start < 2) return null;
   return {
     ...track,
-    trackId: `${track.trackId}@${key}`,
+    // A stored monthly slice already has an identity. Keep it across rebuilds.
+    trackId: track.trackId.endsWith(`@${key}`) ? track.trackId : `${track.trackId}@${key}`,
     sourceTrackId: track.sourceTrackId || track.trackId,
     // A matched GPX slice already has its private endpoints removed.
     matchedTripId: track.matchedTripId || null,
@@ -1679,7 +1680,11 @@ async function updateSegmentedWithRaw(state, fresh, report = () => {}) {
 }
 
 // One GPX can supply several independently trimmed trips.
-const gpsSliceKey = track => (track.sourceTrackId || track.trackId) + "|" + (track.matchedTripId || "");
+// Older monthly histories can have multiple distinct slices of one source
+// without matchedTripId. Keep their stored IDs, including legacy suffixes.
+const gpsSliceKey = track => track.matchedTripId
+  ? JSON.stringify([track.sourceTrackId || track.trackId, track.matchedTripId])
+  : JSON.stringify([track.trackId]);
 
 async function updateSegmentedWithGps(state, gpsState, report = () => {}) {
   const keys = rawMonthKeys(gpsState), byKey = new Map(state.shards.map((shard) => [shard.key, shard]));
@@ -1750,7 +1755,7 @@ function verifyRefreshCoverage(before, after) {
   }
 }
 
-async function carryForwardGps(previous, rebuilt, report = () => {}) {
+async function carryForwardGps(previous, rebuilt, report = () => {}, knownGps = new Set()) {
   const tracks = [];
   if (previous?.segmented) {
     for (let index = 0; index < previous.shards.length; index++) {
@@ -1764,6 +1769,14 @@ async function carryForwardGps(previous, rebuilt, report = () => {}) {
       report(78 + (index + 1) / Math.max(1, previous.shards.length) * 8, "drive_history_refresh", shard.key);
     }
   } else tracks.push(...(previous?.gpsTracks || []));
+  // A file can be present as pending slices or as a rejected duplicate
+  // without appearing in the dashboard's list of selected routes.
+  for (const track of tracks) {
+    for (const id of [track.sourceTrackId || track.trackId, ...(track.ignoredSourceIds || [])]) {
+      const prefix = /^gps_([a-f0-9]{16})_/.exec(id);
+      if (prefix) knownGps.add(prefix[1]);
+    }
+  }
   const gpsImports = previous.gpsImports || [];
   const base = { ...rebuilt, gpsImports, snapshot: { ...rebuilt.snapshot, gpsImports } };
   return tracks.length ? updateSegmentedWithGps(base, { gpsTracks: tracks }, report) : base;
@@ -1798,17 +1811,28 @@ export async function addHistoryRebuildSource(context, source, kind, report = ()
   const input = source.file ?? source.blob ?? source;
   const filename = source.name || source.file?.name || (kind === "gps" ? "gps-source.gpx" : "xpeng-source.zip");
   if (kind === "gps") {
-    const rebuilt = context.gpsCarried ? context.rebuilt : await carryForwardGps(context.previous, context.rebuilt, report);
+    const knownGps = context.knownGps || new Set();
+    const rebuilt = context.gpsCarried ? context.rebuilt : await carryForwardGps(context.previous, context.rebuilt, report, knownGps);
     const digest = await sourceDigest(input);
     // Keep existing slices and trimming decisions when Drive has the same source.
     if (source.expectedDigest && digest !== source.expectedDigest) throw new Error("history_integrity");
     const prior = rebuilt.gpsImports.find(record => record.sha256 === digest);
     if (source.expectedDigest && !prior) throw new Error("missing_raw_sources");
-    if (prior && rebuilt.snapshot.gps.tracks.some(track => track.trackId.startsWith("gps_" + digest.slice(0, 16) + "_"))) {
-      return { ...context, rebuilt, gpsCarried: true };
+    if (prior && knownGps.has(digest.slice(0, 16))) {
+      return { ...context, rebuilt, knownGps, gpsCarried: true };
     }
     const result = await importGps(rebuilt, input, filename, { trimMeters: prior?.trimMeters || 0 }, report, digest);
-    return { ...context, rebuilt: result.state, gpsCarried: true };
+    // A previously unselected alternative may now score higher. Only accept
+    // enrichment that preserves the user's existing route choices.
+    const keepsRoutes = (before, after) => {
+      const ids = new Set(after.gps.tracks.map(row => row.trackId));
+      return before.gps.tracks.every(row => ids.has(row.trackId));
+    };
+    if (prior && (!keepsRoutes(rebuilt.snapshot, result.state.snapshot) || rebuilt.shards.some(shard => {
+      const next = result.state.shards.find(item => item.key === shard.key);
+      return !next || (next !== shard && !keepsRoutes(shard.summary, next.summary));
+    }))) return { ...context, rebuilt, knownGps, gpsCarried: true };
+    return { ...context, rebuilt: result.state, knownGps, gpsCarried: true };
   }
   if (context.gpsCarried) throw new Error("history_integrity");
   if (!context.xpengSourceCount && processingProfile?.confirmVehicle &&
@@ -1831,7 +1855,7 @@ async function verifyRetainedGps(previous, rebuilt, report) {
     const tracks = new Map(after.gpsTracks.map(track => [gpsSliceKey(track), track]));
     for (const original of before.gpsTracks) {
       const match = tracks.get(gpsSliceKey(original));
-      if (!match || match.requestedTrimMeters !== original.requestedTrimMeters) throw new Error("missing_raw_sources_gps");
+      if (!match || match.requestedTrimMeters !== original.requestedTrimMeters || match.trimMeters !== original.trimMeters) throw new Error("missing_raw_sources_gps");
       for (const field of ["time", "lat", "lon", "elevation", "speedMps", "segment"]) {
         if (match[field].length !== original[field].length ||
             original[field].some((value, i) => !Object.is(value, match[field][i]))) throw new Error("missing_raw_sources_gps");
