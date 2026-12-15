@@ -4,18 +4,25 @@
 
 XPENG Analytics turns an XPENG Data Act export into a private dashboard inside
 your browser. There is no application account or vehicle-data server. Your
-files are processed on your computer and remain in the current browser tab.
+files are processed on your device. Browser storage and Drive backups are optional.
 
-## Finding your way around the 3.0 Beta
+## Updating from 2.8
 
-Open the [Beta site](https://josepinto1989.github.io/xpeng-analytics-staging/),
+1. Export a portable `.xpeng` copy, keep it safe and close old tabs after saving your changes.
+2. Open the usual address in the same browser profile. If necessary, import the copy or select **Open from Drive** with your usual account.
+3. Check the vehicle, dates and trips. The app updates local indexes as needed. A full ZIP import is optional.
+4. Check the destination before saving. Choose history sync, ZIP and GPX archiving separately. Avoid saving a 3.0 history with 2.8 because that can discard XOS records.
+
+## Finding your way around 3.0
+
+Open the [XPENG Analytics site](https://josepinto1989.github.io/xpeng-analytics/),
 import your history and use **Simple** or **Advanced** at the top. Both use
 the same history and keep the selected date range when you switch.
 
 - **Simple** gives you Overview, Journeys, Charging, Battery and My Car. The vehicle card dates each available reading. Select **View map** in a journey with a GPS match.
 - **Advanced** groups the full analysis into Period insights, Driving, Energy, Vehicle and Tools. Open **Energy → Charging** for Charging Lab, the personal curve and its simulator. Open **Energy → Battery** for capacity, range and parked-energy analysis.
 - Open **Tools → Data** in Advanced or **My Car → Imports and backups** in Simple to add files, manage backups or export a `.xpeng` history. Find **My charts**, **Report** and **Quality** under **Tools** in Advanced.
-- Use **Settings** for theme, language and units. See the [Beta checklist](design/CANDIDATE_VALIDATION.md) for a step-by-step tour.
+- Use **Settings** for theme, language and units.
 
 ## 1. Before you start
 
@@ -435,11 +442,11 @@ Interrupted resumable uploads are probed and continued when Google reports a
 recoverable position. Quota, rate-limit, expired-authorisation, and missing-file
 errors remain explicit instead of being reported as a successful save.
 
-When an older Drive backup is opened, the app may offer to refresh it for the
-latest calculations. The rebuild requires explicit approval, verifies
-continuous RAW coverage, processes sources one at a time, preserves personal
-metadata and GPS. Review the rebuilt history before saving it to Drive. You may
-instead open the existing history without refreshing it.
+If your history uses an earlier processing revision, you can keep using it.
+When connected to Drive, the app checks which originals are available.
+It asks before downloading ZIP and GPX files for an update, keeps a recovery
+copy and retains custom data. Missing originals leave existing records in place.
+Review the result and save a new Drive copy manually when ready.
 
 The Data page may also highlight long breaks between the coverage periods of
 imported XPENG files. These are **likely import gaps**, not proof that vehicle

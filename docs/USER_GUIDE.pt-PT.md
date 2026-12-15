@@ -4,19 +4,26 @@
 
 O XPENG Analytics transforma uma exportação XPENG Data Act num painel privado
 dentro do teu browser. Não existe conta da aplicação nem servidor para os dados
-do veículo. Os ficheiros são processados no teu computador e permanecem apenas
-no separador atual.
+do veículo. Os ficheiros são processados no teu dispositivo. Guardar o histórico
+no navegador ou no Google Drive é opcional.
 
-## Navegar na beta 3.0
+## Atualizar da versão 2.8
 
-Abre o [site beta](https://josepinto1989.github.io/xpeng-analytics-staging/),
+1. Exporta o histórico em formato `.xpeng` e guarda essa cópia. Fecha os separadores antigos depois de guardar as alterações.
+2. Abre o endereço habitual no mesmo navegador e perfil. Se for preciso, importa a cópia ou escolhe **Abrir do Drive** com a conta habitual.
+3. Confirma o veículo, as datas e as viagens. A aplicação atualiza os índices locais quando necessário. Não precisas de voltar a importar todos os ZIP.
+4. Confirma o destino antes de guardar. Autoriza em separado a sincronização do histórico e o arquivo dos ZIP e dos GPX. Evita voltar a gravar um histórico 3.0 na versão 2.8, que pode perder dados XOS.
+
+## Navegar na versão 3.0
+
+Abre o [XPENG Analytics](https://josepinto1989.github.io/xpeng-analytics/),
 importa o histórico e escolhe **Simples** ou **Avançado** no topo. Os dois
 modos usam o mesmo histórico e mantêm o período selecionado quando alternas.
 
 - **Simples** reúne Visão geral, Viagens, Carregamentos, Bateria e O meu carro. O cartão do veículo mostra a data de cada leitura disponível. Escolhe **Ver mapa** numa viagem com GPS associado.
 - **Avançado** agrupa as análises em Análises do período, Condução, Energia, Veículo e Ferramentas. Abre **Energia → Carregamentos** para o Laboratório, a curva pessoal e o simulador. Em **Energia → Bateria**, consulta a capacidade, a autonomia e o consumo em estacionamento.
 - Abre **Ferramentas → Dados** em Avançado ou **O meu carro → Importação e cópias de segurança** em Simples para adicionar ficheiros, gerir cópias ou exportar `.xpeng`. **Os meus gráficos**, **Relatório** e **Qualidade** estão em **Ferramentas** no modo Avançado.
-- Usa **Definições** para escolher tema, idioma e unidades. O [guia de validação](design/CANDIDATE_VALIDATION.md) inclui um percurso para experimentar as vistas.
+- Usa **Definições** para escolher tema, idioma e unidades.
 
 ## 1. Antes de começar
 
@@ -455,11 +462,12 @@ pela Google e continua quando isso é possível. Falta de espaço, limite
 temporário, autorização expirada e ficheiro inexistente continuam a produzir
 mensagens claras em vez de uma falsa confirmação de sucesso.
 
-Ao abrir uma cópia antiga do Drive, a aplicação pode propor a atualização para
-os cálculos mais recentes. A reconstrução exige autorização explícita, confirma
-cobertura RAW contínua, processa um ficheiro de cada vez, preserva GPS e dados
-pessoais. Revê o resultado antes de o guardares no Drive. Também podes
-abrir o histórico existente sem o atualizar.
+Se a revisão dos cálculos for antiga, podes continuar a usar o histórico.
+Com o Drive ligado, a aplicação verifica os originais disponíveis. Só com a tua
+autorização descarrega os ZIP e GPX para atualizar o histórico. Mantém uma
+cópia de recuperação e preserva os dados personalizados. Se faltarem fontes,
+conserva os dados existentes. Revê o resultado e guarda a nova cópia
+manualmente no Drive quando estiveres satisfeito.
 
 A página Dados também pode assinalar pausas longas entre os períodos cobertos
 pelos ficheiros XPENG importados. São **possíveis falhas de importação**, não

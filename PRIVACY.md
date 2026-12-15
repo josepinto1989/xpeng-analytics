@@ -29,6 +29,8 @@ opened with it. Google access tokens remain in tab memory and are not stored;
 the user may need to authorise again after closing the tab or when the token
 expires. Disconnecting does not delete the Drive copy.
 
+When connected, the app can list metadata for archived originals to check whether a history update is possible. It asks before downloading ZIP and GPX files for reprocessing on your device. Review the result before saving a new Drive version.
+
 Every Drive save creates a separate file. Existing versions consume account
 space until the owner removes them. The browser caches the Drive permission ID
 with destination identifiers. Consent applies to one session and history.
@@ -106,3 +108,7 @@ keys must be rejected and removed from history before publication.
 ## Personal Drive and sharing
 
 With drive.file, the app checks the owner, hierarchy and permissions of visible backup destinations before writes, again before each chunk and after upload. Shared, moved or unverifiable destinations pause sync. Review Manage access on XPENG Analytics in My Drive, its folders and files. Only your account should have access. Save again to recheck and explicitly enable any automatic options you want. Local history and existing backups remain available. No sharing settings are changed. You control sharing in Drive. Changes during transfers or after a save can expose bytes already sent. Keep independent private exports.
+
+## Optional support
+
+Support is voluntary. The Ko-fi link opens an external site only when you select it. The app embeds no Ko-fi scripts and sends no history to Ko-fi.

@@ -1,3 +1,4 @@
+import SupportLink from "./SupportLink.jsx";
 import { staging, storageKey } from "./environment.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultLocale, translator } from "./i18n.js";
@@ -1653,7 +1654,7 @@ export default function App() {
 
       <section className="support-card">
         <div><span>{t("supportKicker")}</span><h2>{t("supportTitle")}</h2><p>{t("supportBody")}</p></div>
-        <a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">{t("supportCta")}</a>
+        <SupportLink t={t}/>
       </section>
 
       {history.length ? <section className="history-card">
@@ -1668,7 +1669,7 @@ export default function App() {
         </div>
       </section> : null}
 
-      <footer className="site-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><a href="https://ko-fi.com/mpinto" target="_blank" rel="noreferrer">Ko-fi</a></footer>
+      <footer className="site-footer"><span>{t("unofficial")}</span><span>{t("ownerLabel")}: Miguel Pinto</span><span>v{APP_VERSION}</span><a href={`${import.meta.env.BASE_URL}about.html`} target="_blank" rel="noreferrer">{t("aboutProject")}</a><a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">{t("privacyPolicy")}</a><a href={ISSUE_URL} target="_blank" rel="noreferrer">{t("reportIssue")}</a><SupportLink t={t} className="footer-support"/></footer>
       {tutorialMode ? <TutorialOverlay steps={tutorialSteps} onComplete={finishTutorial} onSkip={skipTutorial} t={t} /> : null}
       {driveRefreshDialog}
     </main>

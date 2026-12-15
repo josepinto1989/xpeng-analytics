@@ -2,11 +2,9 @@
   <img src="web/public/assets/xpeng-analytics-mark-minimal.png" width="88" alt="XPENG Analytics logo">
 </p>
 
-<h1 align="center">XPENG Analytics · Staging</h1>
+<h1 align="center">XPENG Analytics 3.0</h1>
 
-**[Open the public beta on GitHub Pages](https://josepinto1989.github.io/xpeng-analytics-staging/)** · [Build and storage separation](docs/STAGING.md) · [Deployment workflow](.github/workflows/pages.yml)
-
-This repository contains the beta source. Google Drive is disabled here. Keep a separate copy of your history. The stable release is linked below.
+Free, open-source and independent. This community project is unofficial and has no affiliation with XPENG.
 
 <p align="center">
   Turn your XPENG Data Act export into useful, private vehicle insights.<br>
@@ -15,7 +13,7 @@ This repository contains the beta source. Google Drive is disabled here. Keep a 
 
 <p align="center">
   <a href="https://josepinto1989.github.io/xpeng-analytics/"><img alt="Open XPENG Analytics" src="https://img.shields.io/badge/open_XPENG_Analytics-00a77e?style=for-the-badge"></a>
-  <img alt="Latest release" src="https://img.shields.io/badge/release-v2.8.0-00a77e?style=for-the-badge">
+  <img alt="Latest release" src="https://img.shields.io/badge/release-v3.0.0-00a77e?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/josepinto1989/xpeng-analytics?style=for-the-badge&color=667f7d"></a>
 </p>
 
@@ -31,8 +29,8 @@ This repository contains the beta source. Google Drive is disabled here. Keep a 
 
 ## Why this exists
 
-The [3.0 roadmap](docs/ROADMAP_3.0.md) describes the work under test in staging.
-See the [Phase A checklist](docs/PHASE_A_VALIDATION.md) for local testing.
+Read the [3.0 release notes](docs/RELEASE_NOTES_3.0.md) before updating from 2.8.
+The user guide is available in [English](docs/USER_GUIDE.md) and [Português](docs/USER_GUIDE.pt-PT.md).
 
 XPENG's Data Act export contains a surprising amount of useful information,
 but it is not easy to explore. I built XPENG Analytics to turn that export
@@ -168,9 +166,9 @@ verified.
 - There is no XPENG Analytics application server, account, or tracking
   database. Google Drive upload is optional, explicit, and goes directly from
   the browser to the user's Google account.
-- Persistent history is disabled by default. When enabled, one unencrypted
-  processed history is stored in that browser's private IndexedDB storage and
-  can be deleted from the **Data** page.
+- Persistent history is disabled by default. When enabled, the browser keeps the
+  current history and, when available, the previous copy in IndexedDB.
+  These copies are unencrypted. Export your history before clearing site data.
 - Vehicle identifiers are not retained by the fast import engine or included in
   the dashboard snapshot.
 - The public repository contains synthetic tests only — never real vehicle
@@ -196,6 +194,7 @@ Read the full [privacy notes](PRIVACY.md), [security guidance](SECURITY.md), and
 
 | Document | Purpose |
 | --- | --- |
+| [v3.0.0 release notes](docs/RELEASE_NOTES_3.0.md) | Simple and Advanced views, safe history updates, Drive controls and recovery |
 | [v2.8.0 release notes](docs/RELEASE_NOTES_2.8.0.md) | Practical intelligence, ownership tools, route analysis, visual refinement, and advanced CSV exports |
 | [User guide](docs/USER_GUIDE.md) | Complete English instructions for using the application |
 | [User guide — European Portuguese](docs/USER_GUIDE.pt-PT.md) | Complete instructions in European Portuguese |
@@ -219,7 +218,7 @@ Read the full [privacy notes](PRIVACY.md), [security guidance](SECURITY.md), and
 | [v1.6.0 beta notes](docs/RELEASE_NOTES_1.6.0-beta.2.md) | Private-staging notes for persistent local history testing |
 | [v1.5.1 release notes](docs/RELEASE_NOTES_1.5.1.md) | Historical notes for the mobile import update |
 | [Deployment](docs/DEPLOYMENT.md) | GitHub Pages build and deployment notes |
-| [Private staging](docs/STAGING.md) | Safety rules and the pre-release owner test checklist |
+| [Staging](docs/STAGING.md) | Safety rules and the pre-release owner test checklist |
 | [Contributing](CONTRIBUTING.md) | How to propose a safe change |
 | [Changelog](CHANGELOG.md) | User-visible changes by version |
 

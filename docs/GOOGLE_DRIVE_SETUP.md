@@ -5,16 +5,9 @@ visible **XPENG Analytics** folder in the user's own Google Drive. The static
 site uses Google Identity Services
 directly; there is no XPENG Analytics backend and no client secret.
 
-## Google Cloud configuration
+## Existing production configuration
 
-1. Create or select a Google Cloud project.
-2. Enable the **Google Drive API**.
-3. Configure the OAuth consent screen for an external application. Add the
-   public homepage, privacy-policy, and terms/project links.
-4. Create an **OAuth client ID** of type **Web application**.
-5. For production use only the production origin. For RC4 tests use a separate project, a separate Web client and only the origin `http://127.0.0.1:4175`. Never register public staging.
-6. For a consent screen still in testing, add dedicated synthetic test accounts under
-   **Test users**. Publish the consent configuration before a public release.
+Users can reconnect from the application with their usual account. Keep the existing Google Cloud project, Drive API, consent screen, web client and authorised production origin. Do not register public staging or expand permissions. Real integration tests require isolated accounts and a separately authorised test environment.
 
 Use these public branding URLs:
 
@@ -47,7 +40,7 @@ Vite environment variable.
 
 ## GitHub Pages
 
-Create a repository Actions variable named `GOOGLE_CLIENT_ID` containing the
+Keep the existing repository Actions variable `GOOGLE_CLIENT_ID` containing the
 same browser client ID. Only the production repository exposes it to Vite as
 `VITE_GOOGLE_CLIENT_ID` during the static build.
 
@@ -86,4 +79,4 @@ Use one XPENG Analytics folder directly under My Drive. Keep Raw Files (or the l
 
 ## Validation before release
 
-Follow the [RC4 checklist](audit/RC4_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.
+Follow the [Drive validation scenarios](audit/RC4_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.

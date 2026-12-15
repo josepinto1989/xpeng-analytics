@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+
+- Added Simple and Advanced views, charging analysis, XOS comparisons and clearer daily energy coverage.
+- Preserved older histories with index updates, optional reprocessing from original files, recovery copies and protection against stale local writes.
+- Added account and sharing checks for Drive backups, separate upload choices and versioned saves.
+- Restored the optional Ko-fi link on the landing page, both dashboards, mobile settings and footers.
+
+See the [upgrade and recovery instructions](docs/RELEASE_NOTES_3.0.md).
+
 ## 3.0.0-rc.4 — Local candidate
 
 - Pause Drive writes if ownership, hierarchy or sharing cannot be verified. Recheck before each upload chunk and after completion. Keep read-only recovery available and retain drive.file.

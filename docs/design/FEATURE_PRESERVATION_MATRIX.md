@@ -1,5 +1,9 @@
 # Matriz de preservação funcional · XPENG Analytics 3.0
 
+## 3.0.0 · Apoio voluntário
+
+O link Ko-fi mantém-se na entrada e nos rodapés. Nos dois modos, também está na barra lateral ou nas Definições em ecrãs compactos. Só abre por ação do utilizador.
+
 ## 3.0.0-rc.4 · DAT-05 e DAT-06
 
 Mantêm-se os acessos. Escritas Drive exigem destino privado verificável. Leitura e exportação local continuam disponíveis. [Ensaios e limites](../audit/RC4_READINESS.md). O staging independente bloqueia mosaicos externos.

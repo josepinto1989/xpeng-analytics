@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'josepinto1989/xpeng-analytics-staging' && github.ref == 'refs/heads/main'
+    if: github.repository == 'josepinto1989/xpeng-analytics' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -43,11 +43,11 @@ jobs:
         run: pnpm --dir web test:phase-a
       - name: Build static site
         env:
-          VITE_GOOGLE_CLIENT_ID: ""
-          VITE_RELEASE_CHANNEL: staging
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com' }}
+          VITE_RELEASE_CHANNEL: production
         run: pnpm --dir web build
-      - name: Require local resources and reject OAuth clients
-        run: node web/scripts/prepare-staging.mjs web/dist
+      - name: Verify the production channel and original public OAuth client
+        run: node web/scripts/check-production.mjs web/dist
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact
