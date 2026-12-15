@@ -150,7 +150,7 @@ async function handle(message) {
     const snapshot = { ...buildSnapshot(restored, guardedProgress), ownership: restored.ownership };
     state = restored;
     progress(100, "complete", "Done");
-    self.postMessage({ type: "history_imported", engine: "native", metadata: { format: state.format, version: state.version, sourceVersion: restored.sourceHistoryVersion }, snapshot });
+    self.postMessage({ type: "history_imported", engine: "native", metadata: { format: state.format, version: state.version, sourceVersion: restored.sourceHistoryVersion, processingRevision: restored.processingRevision, indicesUpdated: restored.indicesUpdated }, snapshot });
     return;
   }
   if (message?.type === "refresh_history_begin") {
@@ -164,17 +164,22 @@ async function handle(message) {
   if (message?.type === "refresh_history_source") {
     if (!historyRefreshContext) throw new Error("history_integrity");
     const index = Number(message.index || 0), total = Math.max(1, Number(message.total || 1));
-    historyRefreshContext = await addHistoryRebuildSource(historyRefreshContext, { file: message.file, name: message.filename }, message.kind, (percent, _phase, detail) => guardedProgress(8 + ((index + percent / 100) / total) * 82, "drive_history_refresh", `${index + 1}/${total} · ${detail || message.filename || "Source"}`), importProfile(message));
+    historyRefreshContext = await addHistoryRebuildSource(historyRefreshContext, { file: message.file, name: message.filename, expectedDigest: message.digest }, message.kind, (percent, _phase, detail) => guardedProgress(8 + ((index + percent / 100) / total) * 82, "drive_history_refresh", `${index + 1}/${total} · ${detail || message.filename || "Source"}`), message.digest ? message.processingProfile : importProfile(message));
     self.postMessage({ type: "history_refresh_source_imported", index });
     return;
   }
   if (message?.type === "refresh_history_finish") {
     if (!historyRefreshContext) throw new Error("history_integrity");
-    state = await finishHistoryRebuild(historyRefreshContext, (percent, _phase, detail) => guardedProgress(90 + percent * .09, "drive_history_refresh", detail));
+    const candidate = await finishHistoryRebuild(historyRefreshContext, (percent, _phase, detail) => guardedProgress(90 + percent * .05, "drive_history_refresh", detail));
     historyRefreshContext = null;
+    const payload = await exportHistory(candidate, percent => guardedProgress(95 + percent * .02, "drive_history_refresh"));
+    state = await importHistory(payload, percent => guardedProgress(97 + percent * .02, "drive_history_refresh"));
+    if (state.processingRevision !== candidate.processingRevision || state.imports.length !== candidate.imports.length ||
+        state.snapshot.trips.length !== candidate.snapshot.trips.length || state.snapshot.charges.length !== candidate.snapshot.charges.length ||
+        JSON.stringify(state.ownership) !== JSON.stringify(candidate.ownership)) throw new Error("history_integrity");
     const snapshot = snapshotWithMetadata(state.snapshot || buildSnapshot(state, guardedProgress));
     progress(100, "complete", "Done");
-    self.postMessage({ type: "history_refreshed", engine: "native", metadata: { format: state.format, version: state.version, sourceVersion: state.sourceHistoryVersion }, snapshot });
+    self.postMessage({ type: "history_refreshed", payload, engine: "native", metadata: { format: state.format, version: state.version, sourceVersion: state.sourceHistoryVersion }, snapshot });
     return;
   }
   if (message?.type === "import_gps") {

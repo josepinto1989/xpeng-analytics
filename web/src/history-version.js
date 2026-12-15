@@ -1,3 +1,8 @@
+// RAW processing is independent of the container and derived indices.
+// Zero denotes missing provenance, including older v8 exports.
+export const PROCESSING_REVISION = 1;
+export const ANALYSIS_VERSION = 2;
+export const INTERVAL_VERSION = 2;
 export const CURRENT_HISTORY_VERSION = 8;
 export const SUPPORTED_HISTORY_VERSIONS = [3, 4, 5, 6, 7, CURRENT_HISTORY_VERSION];
 export const HISTORY_SIGNATURE_BYTES = 8;

@@ -135,11 +135,15 @@ function revision(record) {
   return record ? record.revision || [record.savedAtUtc, record.byteLength, record.importCount].join("/") : null;
 }
 
-async function commit(expected, next) {
+async function commit(expected, next, guard) {
   let conflict = false;
   await transactionRequest("readwrite", (store) => {
     const read = store.get(ACTIVE_HISTORY_KEY);
     read.onsuccess = () => {
+      if (guard && !guard()) {
+        store.transaction.abort();
+        return;
+      }
       if (revision(read.result) !== revision(expected)) {
         conflict = true;
         return;
@@ -157,7 +161,7 @@ async function commit(expected, next) {
   if (conflict) throw new Error("persistent_history_conflict");
 }
 
-export async function savePersistentHistory(payload, metadata = {}, expected = null) {
+export async function savePersistentHistory(payload, metadata = {}, expected = null, guard) {
   const blob = payload instanceof Blob ? payload : new Blob([payload], { type: "application/octet-stream" });
   // WebKit can reopen a composite Blob with the wrong ranges and rejects
   // Blob persistence in some transient contexts. Store plain buffers there.
@@ -180,7 +184,7 @@ export async function savePersistentHistory(payload, metadata = {}, expected = n
     importCount: Number(metadata.importCount || 0),
     historyVersion: Number(metadata.historyVersion || 0),
   };
-  await commit(expected, record);
+  await commit(expected, record, guard);
   return { ...record, parts: undefined, blob };
 }
 

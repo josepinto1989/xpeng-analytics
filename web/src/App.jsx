@@ -8,9 +8,9 @@ import TutorialOverlay from "./TutorialOverlay.jsx";
 import { completeTutorialMode, nextTutorialMode, readTutorialState, shouldShowDashboardTutorialForHistory, tutorialStates, writeTutorialState } from "./onboarding.js";
 import { driveSessionKey, createGoogleDriveClient, googleDriveConfiguration, readGoogleDriveSettings } from "./google-drive.js";
 import { buildDriveBackupMetadata } from "./drive-backup-metadata.js";
-import { rawSourcesCoverBackup } from "./drive-history-refresh.js";
+import { planHistoryRefresh } from "./drive-history-refresh.js";
 import { mergeRawArchiveRegistry } from "./raw-archive-registry.js";
-import { CURRENT_HISTORY_VERSION, HISTORY_SIGNATURE_BYTES, MAX_LEGACY_HISTORY_BYTES, identifyHistory } from "./history-version.js";
+import { PROCESSING_REVISION, CURRENT_HISTORY_VERSION, HISTORY_SIGNATURE_BYTES, MAX_LEGACY_HISTORY_BYTES, identifyHistory } from "./history-version.js";
 import { forgetUploadedSessionArchives, rememberSessionArchive, sessionArchivesToUpload } from "./session-archive-cache.js";
 import {
   deletePersistentHistory,
@@ -79,6 +79,7 @@ const errorKeys = {
   invalid_history: "errorInvalidHistory",
   history_version: "errorHistoryVersion",
   history_integrity: "errorHistoryIntegrity",
+  refresh_save_failed: "persistentHistorySaveError",
   persistent_history_conflict: "historyConflict",
   missing_raw_sources: "driveRefreshCoverageUnavailable",
   engine_error: "errorEngine",
@@ -199,6 +200,9 @@ export default function App() {
       error: null,
     };
   });
+  const [committingRefresh, setCommittingRefresh] = useState(false);
+  const [refreshSuggested, setRefreshSuggested] = useState(false);
+  const [refreshRecovery, setRefreshRecovery] = useState(null);
   const [driveRefreshPrompt, setDriveRefreshPrompt] = useState(null);
   const inputRef = useRef(null);
   const workerRef = useRef(null);
@@ -252,7 +256,7 @@ export default function App() {
       if ((event.key === driveSessionKey || event.key === null) && !driveClientRef.current.isAuthorised() && driveConnectedRef.current) {
         driveClientRef.current.invalidate();
         suspendDrive();
-        if (driveReadRef.current) stagedHistoryRef.current?.cancel();
+        if (driveReadRef.current && !driveRefreshQueueRef.current?.committing) stagedHistoryRef.current?.cancel();
       }
     };
     window.addEventListener("storage", changed);
@@ -368,12 +372,17 @@ export default function App() {
   useEffect(() => {
     const onMessage = (event) => {
       const message = event.data ?? {};
+      if (driveRefreshQueueRef.current && message.requestId && message.type === "error") {
+        detailRequestsRef.current.delete(message.requestId);
+        return;
+      }
       if (message.type === "confirm_vehicle") {
         const accepted = window.confirm(translatorRef.current("confirmSameVehicle").replace("{file}", message.filename));
         (stagedHistoryRef.current?.worker || workerRef.current).postMessage({ type: "vehicle_decision", accepted });
         return;
       }
       if (message.type === "progress") {
+        if (driveRefreshQueueRef.current && !driveRefreshQueueRef.current.recovery) return;
         const exportingForDrive = exportPurposeRef.current === "drive" && ["history_export", "history_export_complete"].includes(message.phase);
         setProgress(exportingForDrive
           ? { percent: 5 + Math.min(100, message.percent ?? 0) * .62, phase: "drive_backup_save", detail: message.detail || "" }
@@ -402,6 +411,8 @@ export default function App() {
         clearDriveConsent();
         pendingOriginalArchivesRef.current = [];
         driveReadRef.current = null;
+        setRefreshSuggested(message.engine === "native" && message.metadata?.processingRevision !== PROCESSING_REVISION);
+        setRefreshRecovery(null);
         const sourceHistoryVersion = Number(message.metadata?.sourceVersion ?? message.metadata?.version ?? 0);
         setDashboardTutorialEligible(shouldShowDashboardTutorialForHistory(sourceHistoryVersion));
         snapshotRef.current = message.snapshot;
@@ -417,7 +428,7 @@ export default function App() {
         if (followupArchives.length) {
           queueRef.current = followupArchives;
           processNext();
-        } else if (persistenceEnabledRef.current && !restoredSavedHistory) {
+        } else if (persistenceEnabledRef.current && (!restoredSavedHistory || message.metadata?.indicesUpdated)) {
           driveAfterPersistenceRef.current = driveConnectedRef.current && driveAutoSyncRef.current && !restoredDriveHistory;
           queuePersistentSave();
         } else if (driveConnectedRef.current && driveAutoSyncRef.current && !restoredDriveHistory) {
@@ -429,6 +440,8 @@ export default function App() {
       } else if (message.type === "history_refresh_ready" || message.type === "history_refresh_source_imported") {
         processDriveRefreshNextRef.current?.();
       } else if (message.type === "history_refreshed") {
+        setRefreshRecovery(driveRefreshQueueRef.current.recovery);
+        setRefreshSuggested(false);
         driveRefreshQueueRef.current = null;
         driveReadRef.current = null;
         pendingOriginalArchivesRef.current = [];
@@ -439,8 +452,8 @@ export default function App() {
         setHistory([{ name: activeFileRef.current?.name ?? "Google Drive", status: "historyRefreshed", rows: message.snapshot?.overview?.tripCount ?? 0 }]);
         activeFileRef.current = null;
         setDrive((current) => ({ ...current, historyVersion: Number(message.metadata?.version || CURRENT_HISTORY_VERSION), busy: false, error: null }));
-        if (persistenceEnabledRef.current) queuePersistentSave();
-        else setBusy(false);
+        setBusy(false);
+        setProgress({ percent: 100, phase: "complete" });
       } else if (message.type === "additional_imported") {
         const importedFile = activeFileRef.current;
         if (message.kind !== "gps" && importedFile?.name?.toLowerCase().endsWith(".zip")) pendingOriginalArchivesRef.current = rememberSessionArchive(pendingOriginalArchivesRef.current, { kind: "xpeng", file: importedFile, sha256: message.result?.archiveSha256, coverageStartUtc: message.result?.sourceStartUtc, coverageEndUtc: message.result?.sourceEndUtc });
@@ -527,6 +540,22 @@ export default function App() {
         const blob = new Blob([message.payload], { type: "application/octet-stream" });
         const purpose = message.purpose || exportPurposeRef.current || "download";
         exportPurposeRef.current = null;
+        if (purpose === "refresh_recovery") {
+          const queue = driveRefreshQueueRef.current;
+          if (!queue) { setBusy(false); return; }
+          if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) {
+            driveRefreshQueueRef.current = null;
+            driveReadRef.current = null;
+            suspendDrive();
+            setBusy(false);
+            return;
+          }
+          // Re-open this exact export in the candidate worker before downloading
+          // anything. The current worker stays alive until validation and commit.
+          queue.recovery = blob;
+          stageHistoryWorkerRef.current("native", { type: "refresh_history_begin", history: blob });
+          return;
+        }
         if (purpose === "persist") {
           const currentSnapshot = snapshotRef.current;
           const metadata = {
@@ -634,6 +663,8 @@ export default function App() {
         driveAfterPersistenceRef.current = false;
         setDashboardTutorialEligible(null);
         snapshotRef.current = null;
+        setRefreshSuggested(false);
+        setRefreshRecovery(null);
         setSnapshot(null);
         setHistory([]);
         setBusy(false);
@@ -646,7 +677,7 @@ export default function App() {
           restoringDriveRef.current = false;
           driveReadRef.current = null;
         }
-        driveRefreshQueueRef.current = null;
+        if (!message.requestId) driveRefreshQueueRef.current = null;
         exportPurposeRef.current = null;
         driveAfterPersistenceRef.current = false;
         setDrive((current) => ({ ...current, busy: false, originalArchiveBusy: false }));
@@ -707,7 +738,7 @@ export default function App() {
         onMessage({ data: { type: "error", code, detail } });
       };
       const onCandidateError = () => fail("engine_error");
-      const onCandidateMessage = (event) => {
+      const onCandidateMessage = async (event) => {
         const { type, code, detail } = event.data || {};
         if (session && driveClientRef.current.context() !== session) return fail("cancelled");
         if (type === "ready") {
@@ -719,6 +750,32 @@ export default function App() {
         } else if (type === "history_refresh_ready" || type === "history_refresh_source_imported") {
           onMessage(event);
         } else if (type === "history_imported" || type === "history_refreshed") {
+          if (type === "history_refreshed" && persistenceEnabledRef.current) {
+            const queue = driveRefreshQueueRef.current;
+            const candidate = event.data.snapshot;
+            const valid = () => queue && queue === driveRefreshQueueRef.current &&
+              stagedHistoryRef.current?.worker === worker && session === driveClientRef.current.context();
+            if (!valid()) return fail("cancelled");
+            // End cancellation at the atomic hand-off, never between the
+            // IndexedDB commit and activating the verified worker.
+            setCommittingRefresh(true);
+            queue.committing = true;
+            try {
+              const record = await savePersistentHistory(event.data.payload, {
+                lastImportAtUtc: latestImportAt(candidate), importCount: candidate.imports.length,
+                historyVersion: event.data.metadata.version,
+              }, savedHistoryRef.current, valid);
+              savedHistoryRef.current = record;
+              if (stagedHistoryRef.current?.worker !== worker) return;
+              setPersistence(current => ({ ...current, hasSavedHistory: true, savedAtUtc: record.savedAtUtc,
+                lastImportAtUtc: record.lastImportAtUtc, byteLength: record.byteLength, importCount: record.importCount, error: null }));
+            } catch (error) {
+              if (stagedHistoryRef.current?.worker !== worker) return;
+              return fail(error.message === "persistent_history_conflict" ? error.message : "refresh_save_failed");
+            } finally {
+              setCommittingRefresh(false);
+            }
+          }
           stop();
           attach(worker, mode);
           onMessage(event);
@@ -1122,17 +1179,26 @@ export default function App() {
     }
   };
 
-  const importDriveHistory = (metadata, blob) => {
-    setDriveRefreshPrompt(null);
-    if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) {
-      suspendDrive();
-      setBusy(false);
-      return;
+  const checkRefresh = useCallback(async (manual = false) => {
+    const client = driveClientRef.current, session = client.context(), current = snapshotRef.current;
+    if (!session) return suspendDrive();
+    if (!current || workerModeRef.current !== "native") return;
+    try {
+      const [originals, gpsOriginals] = await Promise.all([client.listOriginalExports(), client.listGpsExports()]);
+      if (client.context() !== session || snapshotRef.current?.imports !== current.imports) return;
+      const plan = planHistoryRefresh(current, originals, gpsOriginals);
+      setDrive(value => ({ ...value, originals, gpsOriginals }));
+      if (manual || plan.rawFiles.length) setDriveRefreshPrompt({ ...plan, session, current });
+    } catch (error) {
+      if (session === client.context()) setDrive(value => ({ ...value, error: error.code || "driveDownload" }));
     }
-    restoringDriveRef.current = true;
-    const file = new File([blob], metadata.name || "xpeng-analytics-history.xpeng", { type: "application/octet-stream" });
-    importHistoryFile(file, [], { skipConfirm: true });
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!refreshSuggested || !drive.connected || drive.busy || drive.originalArchiveBusy || busy || !snapshot) return;
+    setRefreshSuggested(false);
+    void checkRefresh();
+  }, [refreshSuggested, drive.connected, drive.busy, drive.originalArchiveBusy, busy, snapshot, checkRefresh]);
 
   const failDriveHistoryRefresh = (driveError) => {
     stagedHistoryRef.current?.cancel();
@@ -1160,20 +1226,24 @@ export default function App() {
       }
       const result = await driveClientRef.current.downloadOriginalExport(source.id);
       if (driveRefreshQueueRef.current !== queue) return;
+      if (driveReadRef.current !== driveClientRef.current.context()) throw Object.assign(new Error("Session changed"), { code: "driveReconnect" });
+      if (result.file.digest !== source.digest) throw Object.assign(new Error("Source changed"), { code: "driveFileMissing" });
       queue.index += 1;
       queue.downloading = false;
       const file = new File([result.blob], result.file.name || source.name, { type: result.file.mimeType || result.blob.type || "application/octet-stream" });
-      stagedHistoryRef.current.worker.postMessage({ type: "refresh_history_source", kind: source.kind, file, filename: file.name, index, total: queue.sources.length, processingProfile: processingProfile() });
+      stagedHistoryRef.current.worker.postMessage({ type: "refresh_history_source", digest: source.digest, kind: source.kind, file, filename: file.name, index, total: queue.sources.length, processingProfile: processingProfile() });
     } catch (driveError) {
-      failDriveHistoryRefresh(driveError);
+      if (driveRefreshQueueRef.current === queue) failDriveHistoryRefresh(driveError);
     }
   };
 
   const refreshDriveHistory = async () => {
     const pending = driveRefreshPrompt;
     if (!pending?.canRefresh || busy) return;
-    if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) return suspendDrive();
+    if (pending.session !== driveClientRef.current.context()) return suspendDrive();
     setDriveRefreshPrompt(null);
+    if (pending.current.imports !== snapshotRef.current?.imports || pending.current.gpsImports !== snapshotRef.current?.gpsImports) return checkRefresh(true);
+    driveReadRef.current = pending.session;
     setDrive((current) => ({ ...current, busy: true, error: null }));
     setBusy(true);
     setError(null);
@@ -1183,9 +1253,8 @@ export default function App() {
         ...pending.rawFiles.map((source) => ({ ...source, kind: "xpeng" })),
         ...pending.gpsFiles.map((source) => ({ ...source, kind: "gps" })),
       ];
-      activeFileRef.current = new File([pending.blob], pending.metadata.name || "xpeng-analytics-history.xpeng", { type: "application/octet-stream" });
       driveRefreshQueueRef.current = { sources, index: 0, downloading: false };
-      stageHistoryWorkerRef.current("native", { type: "refresh_history_begin", history: pending.blob });
+      workerRef.current.postMessage({ type: "export_history", purpose: "refresh_recovery" });
     } catch (driveError) {
       failDriveHistoryRefresh(driveError);
     }
@@ -1215,14 +1284,14 @@ export default function App() {
         historyVersion: Number(metadata.historyVersion || current.historyVersion || 0),
         error: null,
       }));
-      const sourceVersion = Number(metadata.historyVersion || 0);
-      if (sourceVersion < CURRENT_HISTORY_VERSION) {
-        const [rawFiles, gpsFiles] = await Promise.all([driveClientRef.current.listOriginalExports(), driveClientRef.current.listGpsExports()]);
-        setDriveRefreshPrompt({ metadata, blob, sourceVersion, rawFiles, gpsFiles, canRefresh: rawSourcesCoverBackup(rawFiles, metadata) });
-        setDrive((current) => ({ ...current, busy: false, originals: rawFiles, gpsOriginals: gpsFiles }));
+      if (!driveReadRef.current || driveReadRef.current !== driveClientRef.current.context()) {
+        suspendDrive();
         setBusy(false);
-        setProgress({ percent: 0, phase: null });
-      } else importDriveHistory(metadata, blob);
+        return;
+      }
+      restoringDriveRef.current = true;
+      const file = new File([blob], metadata.name || "xpeng-analytics-history.xpeng", { type: "application/octet-stream" });
+      importHistoryFile(file, [], { skipConfirm: true });
     } catch (driveError) {
       console.error("Could not open the Google Drive backup:", driveError);
       if (["driveReconnect", "driveAuthorisation"].includes(driveError.code)) driveConnectedRef.current = false;
@@ -1365,7 +1434,12 @@ export default function App() {
   };
 
   const cancelProcessing = () => {
-    if (!busy || workerModeRef.current !== "native") return;
+    if (!busy || workerModeRef.current !== "native" || driveRefreshQueueRef.current?.committing) return;
+    if (driveRefreshQueueRef.current && !stagedHistoryRef.current) {
+      driveRefreshQueueRef.current = null;
+      driveReadRef.current = null;
+      setDrive(value => ({ ...value, busy: false }));
+    }
     if (stagedHistoryRef.current) {
       stagedHistoryRef.current.cancel();
       return;
@@ -1383,20 +1457,50 @@ export default function App() {
       ? t(errorKeys[error] ?? "errorUnknown")
       : t(phaseKeys[progress.phase] ?? "ready");
   const longDriveOperation = ["drive_backup_save", "drive_original_archive", "drive_history_refresh"].includes(progress.phase);
-  const driveRefreshDialog = driveRefreshPrompt ? <div className="drive-refresh-backdrop" role="presentation">
-    <section className="drive-refresh-dialog" role="dialog" aria-modal="true" aria-labelledby="drive-refresh-title">
+  const closeRefresh = () => { setDriveRefreshPrompt(null); setRefreshRecovery(null); };
+  const refreshing = busy && Boolean(driveRefreshQueueRef.current);
+  const driveRefreshDialog = refreshing || refreshRecovery || driveRefreshPrompt ? <dialog className="drive-refresh-backdrop"
+    ref={element => { if (element && !element.open) element.showModal(); }}
+    onCancel={event => {
+      event.preventDefault();
+      if (refreshing) cancelProcessing();
+      else closeRefresh();
+    }} aria-labelledby={refreshRecovery ? "refresh-success" : "drive-refresh-title"}>
+    {refreshing ? <section className="drive-refresh-dialog">
+      <h2 id="drive-refresh-title">{t("phaseDriveHistoryRefresh")}</h2>
+      <progress aria-label={t("phaseDriveHistoryRefresh")} max="100" value={progress.percent}/>
+      <p role="status">{Math.round(progress.percent)}%</p>
+      <div className="drive-refresh-actions">
+        <button className="secondary-button cancel-processing" disabled={committingRefresh} onClick={cancelProcessing}>{t("cancelProcessing")}</button>
+      </div>
+    </section> : refreshRecovery ?
+    <section className="drive-refresh-dialog">
+      <h2 id="refresh-success">{t("historyRefreshed")}</h2>
+      <p>{t("refreshComplete")}</p>
+      <div className="drive-refresh-actions">
+        <button className="secondary-button" onClick={() => {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(refreshRecovery);
+          link.download = "xpeng-before-update.xpeng";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        }}>{t("refreshRecovery")}</button>
+        <button autoFocus className="primary-action" onClick={() => setRefreshRecovery(null)}>{t("refreshDone")}</button>
+      </div>
+    </section> :
+    <section className="drive-refresh-dialog">
       <span>{t("driveRefreshKicker")}</span>
       <h2 id="drive-refresh-title">{t("driveRefreshTitle")}</h2>
-      <p>{t("driveRefreshBody").replace("{old}", String(driveRefreshPrompt.sourceVersion || "—")).replace("{current}", String(CURRENT_HISTORY_VERSION))}</p>
-      <div className="drive-refresh-summary"><span><strong>{driveRefreshPrompt.rawFiles.length}</strong>{t("driveRefreshRawFiles")}</span><span><strong>{driveRefreshPrompt.gpsFiles.length}</strong>{t("driveRefreshGpsFiles")}</span></div>
+      <p>{t("driveRefreshBody")}</p>
+      <div className="drive-refresh-summary"><span><strong>{driveRefreshPrompt.rawFiles.length}/{driveRefreshPrompt.required}</strong>{t("driveRefreshRawFiles")}</span><span><strong>{driveRefreshPrompt.gpsFiles.length}</strong>{t("driveRefreshGpsFiles")}</span></div>
+      {driveRefreshPrompt.coversDates && <p>{t("refreshDates")}</p>}
       {driveRefreshPrompt.canRefresh ? <p className="drive-refresh-warning">{t("driveRefreshWarning")}</p> : <p className="drive-refresh-warning is-error">{t(driveRefreshPrompt.rawFiles.length?"driveRefreshCoverageUnavailable":"driveRefreshUnavailable")}</p>}
       <div className="drive-refresh-actions">
-        <button type="button" className="secondary-button" onClick={()=>importDriveHistory(driveRefreshPrompt.metadata,driveRefreshPrompt.blob)}>{t("driveOpenWithoutRefresh")}</button>
-        <button type="button" className="secondary-button" onClick={()=>setDriveRefreshPrompt(null)}>{t("cancel")}</button>
+        <button type="button" autoFocus className="secondary-button" onClick={()=>setDriveRefreshPrompt(null)}>{t("driveOpenWithoutRefresh")}</button>
         <button type="button" className="primary-action" disabled={!driveRefreshPrompt.canRefresh} onClick={refreshDriveHistory}>{t("driveRefreshNow")}</button>
       </div>
-    </section>
-  </div> : null;
+    </section>}
+  </dialog> : null;
 
   if (snapshot) {
     return <><BetaBanner t={t}/><React.Suspense fallback={<main className="app-shell product-theme"><div className="section-empty" role="status"><strong>{t("loadingEngine")}</strong></div></main>}><Dashboard
@@ -1420,14 +1524,14 @@ export default function App() {
       detailTransportFailed={detailTransportFailed}
       onReset={reset}
       onCancel={cancelProcessing}
-      canCancel={workerModeRef.current === "native" && !longDriveOperation}
+      canCancel={workerModeRef.current === "native" && !longDriveOperation && !refreshing}
       history={history}
       persistence={persistence}
       onToggleRememberHistory={toggleRememberHistory}
       onToggleImportReminder={toggleImportReminder}
       onSetImportReminderDays={changeImportReminderDays}
       onForgetSavedHistory={forgetSavedHistory}
-      drive={drive}
+      drive={{ ...drive, onRefresh: workerModeRef.current === "native" ? () => checkRefresh(true) : null }}
       onConnectDrive={connectGoogleDrive}
       onSaveDrive={saveGoogleDrive}
       onOpenDrive={openGoogleDrive}

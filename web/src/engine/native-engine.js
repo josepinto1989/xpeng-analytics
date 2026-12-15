@@ -6,7 +6,8 @@ import { validateJourneyGroups } from "../journey-groups.js";
 import { validateOwnershipMetadata } from "../ownership-metadata.js";
 import { mergeRawArchiveRegistry, normaliseRawArchiveRegistry, rawArchiveRecord } from "../raw-archive-registry.js";
 import { bestZeroToHundredSeconds } from "../lifetime-highlights.js";
-import { CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "../history-version.js";
+import { APP_VERSION } from "../version.js";
+import { PROCESSING_REVISION, ANALYSIS_VERSION, INTERVAL_VERSION, CURRENT_HISTORY_VERSION, SUPPORTED_HISTORY_VERSIONS } from "../history-version.js";
 import { ExportFileBuilder, createStoredZip, csvCell, updateCrc32 } from "./csv-export.js";
 import { chargeCurveSummary } from "../charging-lab.js";
 
@@ -510,7 +511,7 @@ function observe(stats, value) { if (!finite(value)) return; stats.sum += value;
 function sampleAverage(stats) { return stats.count ? stats.sum / stats.count : NaN; }
 
 const TELEMETRY_LIMIT = 1200;
-const INTERVAL_VERSION = 2;
+
 
 // The compact history keeps an evenly spaced sample of the newest-first
 // trip series. Plan those exact bins before building the expensive replay
@@ -1143,7 +1144,8 @@ function sliceTrack(track, startTime, endTime, key) {
     ...track,
     trackId: `${track.trackId}@${key}`,
     sourceTrackId: track.sourceTrackId || track.trackId,
-    matchedTripId: null,
+    // A matched GPX slice already has its private endpoints removed.
+    matchedTripId: track.matchedTripId || null,
     time: copyRange(track.time, start, end),
     lat: copyRange(track.lat, start, end),
     lon: copyRange(track.lon, start, end),
@@ -1201,7 +1203,7 @@ function archiveCoverageAlreadyAnalysed(state, archive) {
   const keys = coverageMonths(archive?.sourceStartUtc, archive?.sourceEndUtc);
   if (!keys.length) return false;
   const shards = new Map((state.shards || []).map((shard) => [shard.key, shard]));
-  return keys.every((key) => Number(shards.get(key)?.summary?.quality?.analysisVersion || 0) >= 2);
+  return keys.every((key) => Number(shards.get(key)?.summary?.quality?.analysisVersion || 0) >= ANALYSIS_VERSION);
 }
 
 // Include even single-sample activity at a month boundary. It can extend
@@ -1364,7 +1366,7 @@ async function analyseMonths(shards, metadata, report) {
         ...metadata.journeyGroups.flatMap(group => [...group.tripIds, ...group.journeyIds]),
       ]);
       view.summary = compactSnapshot(useExistingIds(buildSnapshot(raw, report, true), view.references));
-      view.summary.quality = { ...view.summary.quality, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
+      view.summary.quality = { ...view.summary.quality, analysisVersion: ANALYSIS_VERSION, consumptionCurveReady: true, batteryExposureReady: true };
     }
     analysis.push(view);
   }
@@ -1405,7 +1407,7 @@ function combineSnapshots(shards, metadata = {}) {
     battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: rows(["battery", "parking"]).sort((a, b) => String(b.startedAtUtc).localeCompare(String(a.startedAtUtc))), daily: uniqueRows(rows(["battery", "daily"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))), rangeSamples: rows(["battery", "rangeSamples"]), tyres: uniqueRows(rows(["battery", "tyres"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))) },
     activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: rows(["activity", "heatmap"]) },
     gps: { tracks: gpsTracks, matchedCount: journeys.filter((row) => row.gps).length, matchedTripCount: mappedTripIds.size, duplicateCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.duplicateCount || 0), 0), ignoredTrackCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.ignoredTrackCount || 0), 0), diagnosticCounts: { partial: gpsTracks.filter((row) => row.partialMatch).length, sparse: gpsTracks.filter((row) => row.sparseRecording).length, clockAdjusted: gpsTracks.filter((row) => Number(row.clockOffsetMinutes)).length } },
-    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= 2) ? 2 : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])), pendingExposureMonths: shards.filter((shard) => !shard.summary.quality?.batteryExposureReady && shard.summary.battery?.daily?.length).map((shard) => shard.key) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
+    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= ANALYSIS_VERSION) ? ANALYSIS_VERSION : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])), pendingExposureMonths: shards.filter((shard) => !shard.summary.quality?.batteryExposureReady && shard.summary.battery?.daily?.length).map((shard) => shard.key) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
   };
 }
 
@@ -1419,7 +1421,7 @@ export async function loadConsumptionMonth(state, month, kind = "consumption") {
 
 async function createShard(rawState, key, report = () => {}) {
   const shardState = sliceRawState(rawState, key), full = buildSnapshot(shardState, report, true), summary = compactSnapshot(full), payload = new Blob([await exportLegacyHistory(shardState)]);
-  summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
+  summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: ANALYSIS_VERSION, consumptionCurveReady: true, batteryExposureReady: true };
   return { key, summary, payload, rawBytes: Object.values(shardState.streams).reduce((total, stream) => total + stream.time.byteLength + Object.values(stream.columns).reduce((sumBytes, column) => sumBytes + column.byteLength, 0), 0) };
 }
 
@@ -1427,7 +1429,7 @@ async function toSegmentedState(rawState, report = () => {}) {
   const keys = rawMonthKeys(rawState), shards = [];
   for (let index = 0; index < keys.length; index++) { report(70 + index / Math.max(1, keys.length) * 24, "history_segment", keys[index]); shards.push(await createShard(rawState, keys[index], report)); }
   const metadata = { imports: rawState.imports || [], rawArchives: normaliseRawArchiveRegistry(rawState.rawArchives, rawState.imports), gpsImports: rawState.gpsImports || [], customCharts: rawState.customCharts || [], journeyGroups: rawState.journeyGroups || [], ownership: validateOwnershipMetadata(rawState.ownership) };
-  return { inputManifest: rawState.inputManifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: rawState.sourceHistoryVersion || rawState.version || LEGACY_HISTORY_VERSION, segmented: true, model: rawState.model || "", shards, ...metadata, ...await analyseMonths(shards, metadata, report) };
+  return { processingRevision: rawState.inputManifest ? 0 : PROCESSING_REVISION, inputManifest: rawState.inputManifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: rawState.sourceHistoryVersion || rawState.version || LEGACY_HISTORY_VERSION, segmented: true, model: rawState.model || "", shards, ...metadata, ...await analyseMonths(shards, metadata, report) };
 }
 
 async function loadShard(shard, report = () => {}) {
@@ -1568,12 +1570,15 @@ async function updateSegmentedWithRaw(state, fresh, report = () => {}) {
   return { ...state, shards, ...await analyseMonths(shards, metadata, report) };
 }
 
+// One GPX can supply several independently trimmed trips.
+const gpsSliceKey = track => (track.sourceTrackId || track.trackId) + "|" + (track.matchedTripId || "");
+
 async function updateSegmentedWithGps(state, gpsState, report = () => {}) {
   const keys = rawMonthKeys(gpsState), byKey = new Map(state.shards.map((shard) => [shard.key, shard]));
   for (let index = 0; index < keys.length; index++) {
     const key = keys[index], { start, end } = monthRange(key), oldShard = byKey.get(key);
-    const raw = oldShard ? await loadShard(oldShard, report) : emptyRawMonthState(state.model), incoming = (gpsState.gpsTracks || []).map((track) => sliceTrack(track, start, end, key)).filter(Boolean), tracks = new Map((raw.gpsTracks || []).map((track) => [track.sourceTrackId || track.trackId, track]));
-    for (const track of incoming) tracks.set(track.sourceTrackId || track.trackId, track);
+    const raw = oldShard ? await loadShard(oldShard, report) : emptyRawMonthState(state.model), incoming = (gpsState.gpsTracks || []).map((track) => sliceTrack(track, start, end, key)).filter(Boolean), tracks = new Map((raw.gpsTracks || []).map((track) => [gpsSliceKey(track), track]));
+    for (const track of incoming) tracks.set(gpsSliceKey(track), track);
     raw.gpsTracks = [...tracks.values()]; raw.gpsSelectedTracks = [];
     report(72 + index / Math.max(1, keys.length) * 23, "history_segment", key);
     byKey.set(key, await createShard(raw, key, report));
@@ -1631,7 +1636,7 @@ function verifyRefreshCoverage(before, after) {
       if (updated.time[next] !== timestamp) throw new Error("missing_raw_sources");
       for (let j = 0; j < columns.length; j++) {
         const pair = columns[j];
-        if (Number.isFinite(pair[0][i]) && !Number.isFinite(pair[1]?.[next])) throw new Error("missing_raw_sources");
+        if (Number.isFinite(pair[0][i]) && pair[0][i] !== pair[1]?.[next]) throw new Error("missing_raw_sources");
       }
     }
   }
@@ -1644,7 +1649,9 @@ async function carryForwardGps(previous, rebuilt, report = () => {}) {
       const shard = previous.shards[index];
       const raw = await loadShard(shard, report);
       const replacement = rebuilt.shards.find((item) => item.key === shard.key);
-      verifyRefreshCoverage(raw, replacement && await loadShard(replacement, report));
+      const updated = replacement && await loadShard(replacement, report);
+      compatibleModel(raw.model, updated?.model);
+      verifyRefreshCoverage(raw, updated);
       tracks.push(...(raw.gpsTracks || []));
       report(78 + (index + 1) / Math.max(1, previous.shards.length) * 8, "drive_history_refresh", shard.key);
     }
@@ -1686,28 +1693,68 @@ export async function addHistoryRebuildSource(context, source, kind, report = ()
     const rebuilt = context.gpsCarried ? context.rebuilt : await carryForwardGps(context.previous, context.rebuilt, report);
     const digest = await sourceDigest(input);
     // Keep existing slices and trimming decisions when Drive has the same source.
-    if (rebuilt.gpsImports.some((record) => record.sha256 === digest)) return { ...context, rebuilt, gpsCarried: true };
-    const result = await importGps(rebuilt, input, filename, {}, report, digest);
+    if (source.expectedDigest && digest !== source.expectedDigest) throw new Error("history_integrity");
+    const prior = rebuilt.gpsImports.find(record => record.sha256 === digest);
+    if (source.expectedDigest && !prior) throw new Error("missing_raw_sources");
+    if (prior && rebuilt.snapshot.gps.tracks.some(track => track.trackId.startsWith("gps_" + digest.slice(0, 16) + "_"))) {
+      return { ...context, rebuilt, gpsCarried: true };
+    }
+    const result = await importGps(rebuilt, input, filename, { trimMeters: prior?.trimMeters || 0 }, report, digest);
     return { ...context, rebuilt: result.state, gpsCarried: true };
   }
+  if (context.gpsCarried) throw new Error("history_integrity");
   if (!context.xpengSourceCount && processingProfile?.confirmVehicle &&
       !await processingProfile.confirmVehicle(filename)) throw new Error("cancelled");
   const result = await importArchive(context.rebuilt, input, filename, report, processingProfile);
+  if (source.expectedDigest && result.archiveSha256 !== source.expectedDigest) throw new Error("history_integrity");
+  if (!context.previous.imports.some(row => row.sha256 === result.archiveSha256)) throw new Error("missing_raw_sources");
   compatibleModel(context.previous.model, result.state.model);
   return { ...context, rebuilt: result.state, xpengSourceCount: context.xpengSourceCount + 1 };
+}
+
+async function verifyRetainedGps(previous, rebuilt, report) {
+  if (!previous.gpsImports.length && !previous.snapshot.gps.tracks.length) return;
+  for (const shard of previous.shards) {
+    const before = await loadShard(shard, report);
+    if (!before.gpsTracks.length) continue;
+    const target = rebuilt.shards.find(item => item.key === shard.key);
+    if (!target) throw new Error("missing_raw_sources");
+    const after = await loadShard(target, report);
+    const tracks = new Map(after.gpsTracks.map(track => [gpsSliceKey(track), track]));
+    for (const original of before.gpsTracks) {
+      const match = tracks.get(gpsSliceKey(original));
+      if (!match || match.requestedTrimMeters !== original.requestedTrimMeters) throw new Error("missing_raw_sources");
+      for (const field of ["time", "lat", "lon", "elevation", "speedMps", "segment"]) {
+        if (match[field].length !== original[field].length ||
+            original[field].some((value, i) => !Object.is(value, match[field][i]))) throw new Error("missing_raw_sources");
+      }
+    }
+  }
 }
 
 export async function finishHistoryRebuild(context, report = () => {}) {
   if (!context?.xpengSourceCount) throw new Error("missing_raw_sources");
   const { previous } = context;
   let rebuilt = context.rebuilt;
+  const digests = new Set(rebuilt.imports.map(source => source.sha256));
+  if (!previous.imports.length || previous.imports.some(source => !digests.has(source.sha256))) throw new Error("missing_raw_sources");
   if (!context.gpsCarried) rebuilt = await carryForwardGps(previous, rebuilt, report);
+  // Reject even a fully covered timeline if edits would lose their targets.
+  for (const [collection, id] of [["trips", "tripId"], ["journeys", "journeyId"], ["charges", "chargeId"]]) {
+    const ids = new Set(rebuilt.snapshot[collection].map(row => row[id]));
+    if (previous.snapshot[collection].some(row => !ids.has(row[id]))) throw new Error("missing_raw_sources");
+  }
+  await verifyRetainedGps(previous, rebuilt, report);
+  // Keep the user's original names, import dates and extension fields.
+  const gpsImports = rebuilt.gpsImports.map(row => previous.gpsImports.find(old => old.sha256 === row.sha256) ?? row);
+  rebuilt = { ...rebuilt, imports: previous.imports, gpsImports,
+    snapshot: { ...rebuilt.snapshot, imports: previous.imports, gpsImports } };
   rebuilt = setRawArchives(rebuilt, mergeRawArchiveRegistry(rebuilt.rawArchives, previous.rawArchives));
   rebuilt = setCustomCharts(rebuilt, previous.customCharts);
   rebuilt = setJourneyGroups(rebuilt, previous.journeyGroups);
   rebuilt = setOwnershipMetadata(rebuilt, previous.ownership);
   report(99, "drive_history_refresh", "Finalising refreshed history");
-  return { ...rebuilt, inputManifest: previous.inputManifest, version: HISTORY_VERSION, sourceHistoryVersion: HISTORY_VERSION };
+  return { ...rebuilt, processingRevision: PROCESSING_REVISION, inputManifest: previous.inputManifest, version: HISTORY_VERSION, sourceHistoryVersion: HISTORY_VERSION };
 }
 
 // Keep opaque fields out of calculations. Overlay validated edits only at the
@@ -1716,7 +1763,7 @@ function preserveFields(previous, current) {
   if (!previous || !current || typeof previous !== "object" || typeof current !== "object") return current;
   if (Array.isArray(current)) {
     if (!Array.isArray(previous)) return current;
-    const key = row => row?.id ?? row?.key ?? row?.sha256;
+    const key = row => row?.id ?? row?.groupId ?? row?.key ?? row?.sha256;
     const prior = new Map(previous.map(row => [key(row), row]));
     return current.map(row => key(row) == null ? row : preserveFields(prior.get(key(row)), row));
   }
@@ -1739,7 +1786,7 @@ async function exportSegmentedHistory(state, report = () => {}) {
   }
   // Legacy stream offsets are relative to the old container.
   const { streams, gps, ...prior } = state.inputManifest || {};
-  const manifest = new TextEncoder().encode(JSON.stringify(preserveFields(prior, { format: SEGMENTED_HISTORY_FORMAT, version: HISTORY_VERSION, exportedAtUtc: new Date().toISOString(), model: state.model, imports: state.imports || [], rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [], customCharts: validateCustomCharts(state.customCharts), journeyGroups: validateJourneyGroups(state.journeyGroups), ownership: validateOwnershipMetadata(state.ownership), shards: shardRecords })));
+  const manifest = new TextEncoder().encode(JSON.stringify(preserveFields(prior, { appVersion: APP_VERSION, processingRevision: state.processingRevision ?? 0, format: SEGMENTED_HISTORY_FORMAT, version: HISTORY_VERSION, exportedAtUtc: new Date().toISOString(), model: state.model, imports: state.imports || [], rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [], customCharts: validateCustomCharts(state.customCharts), journeyGroups: validateJourneyGroups(state.journeyGroups), ownership: validateOwnershipMetadata(state.ownership), shards: shardRecords })));
   const length = new Uint8Array(4); new DataView(length.buffer).setUint32(0, manifest.byteLength, false);
   return new Blob([HISTORY_MAGIC, length, manifest, ...chunks], { type: "application/octet-stream" });
 }
@@ -1748,6 +1795,7 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
   if (!Array.isArray(manifest.shards) || !manifest.shards.length) throw new Error("history_integrity");
   const sourceSize = sourceLength(source), payloadStart = 12 + manifestLength, shards = [];
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let indicesUpdated = false;
   for (let index = 0; index < manifest.shards.length; index++) {
     const record = manifest.shards[index], summaryRecord = record?.summary, payloadRecord = record?.payload;
     for (const item of [summaryRecord, payloadRecord]) if (!item || !Number.isSafeInteger(item.offset) || !Number.isSafeInteger(item.bytes) || item.offset < 0 || item.bytes < 0 || payloadStart + item.offset + item.bytes > sourceSize) throw new Error("history_integrity");
@@ -1762,19 +1810,22 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
     const payload = source instanceof Blob ? source.slice(start, end) : new Blob([payloadBytes]);
     // Old indices treated absent current as zero or discarded measured
     // intervals around a gap. Rebuild from the verified monthly payload.
-    if (!summary.quality?.intervalCoverage || summary.quality.intervalVersion !== INTERVAL_VERSION || summary.timezone !== timezone) {
+    const quality = summary.quality;
+    if (!quality?.intervalCoverage || quality.intervalVersion !== INTERVAL_VERSION ||
+        quality.analysisVersion !== ANALYSIS_VERSION || summary.timezone !== timezone) {
+      indicesUpdated = true;
       // The entire compressed month was just read and authenticated. A
       // subarray avoids thousands of additional File.slice() reads.
       const raw = await importLegacyHistory(payloadBytes, report);
       summary = compactSnapshot(buildSnapshot(raw, report, true));
-      summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
+      summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: ANALYSIS_VERSION, consumptionCurveReady: true, batteryExposureReady: true };
     }
     shards.push({ key: record.key, rawBytes: Number(record.rawBytes || 0), summary, payload });
     report(8 + (index + 1) / manifest.shards.length * 86, "history_read", record.key);
   }
   const imports = Array.isArray(manifest.imports) ? manifest.imports : [];
   const metadata = { imports, rawArchives: normaliseRawArchiveRegistry(manifest.rawArchives, imports), gpsImports: Array.isArray(manifest.gpsImports) ? manifest.gpsImports : [], customCharts: validateCustomCharts(manifest.customCharts), journeyGroups: validateJourneyGroups(manifest.journeyGroups), ownership: validateOwnershipMetadata(manifest.ownership) };
-  return { inputManifest: manifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: Number(manifest.version || HISTORY_VERSION), segmented: true, model: manifest.model || "", shards, ...metadata, ...await analyseMonths(shards, metadata, report) };
+  return { indicesUpdated, processingRevision: Number.isSafeInteger(manifest.processingRevision) ? manifest.processingRevision : 0, inputManifest: manifest, format: HISTORY_FORMAT, version: HISTORY_VERSION, sourceHistoryVersion: Number(manifest.version || HISTORY_VERSION), segmented: true, model: manifest.model || "", shards, ...metadata, ...await analyseMonths(shards, metadata, report) };
 }
 
 export async function exportHistory(state, report = () => {}) {

@@ -22,3 +22,20 @@ export function rawSourcesCoverBackup(files, metadata, toleranceMs = DAY_MS) {
   }
   return false;
 }
+
+// Dates are useful for display only. Match the exact input set in original
+// import order, excluding unrelated vehicles, later exports and duplicates.
+export function planHistoryRefresh(snapshot, originals, gpsOriginals) {
+  function matching(records, files) {
+    const byDigest = new Map(files.filter(f => f.id && /^[a-f0-9]{64}$/.test(f.digest)).map(f => [f.digest, f]));
+    const needed = new Set(records.map(r => r.sha256));
+    return { count: needed.size, files: [...needed].reverse().map(key => byDigest.get(key)).filter(Boolean) };
+  }
+  const raw = matching(snapshot.imports || [], originals);
+  const gps = matching(snapshot.gpsImports || [], gpsOriginals);
+  const canRefresh = raw.count > 0 && raw.files.length === raw.count;
+  return { rawFiles: raw.files, gpsFiles: gps.files, required: raw.count, canRefresh,
+    coversDates: rawSourcesCoverBackup(raw.files, {
+      coverageStartUtc: snapshot.overview?.firstUtc, coverageEndUtc: snapshot.overview?.lastUtc,
+    }) };
+}
