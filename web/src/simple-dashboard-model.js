@@ -25,13 +25,27 @@ export function simpleDistanceSeries(daily, range, expanded = false) {
     const date = shiftDay(start, offset);
     bins.set(offset, { date, end: shiftDay(start, Math.min(offset + resolution, span) - 1), distanceKm: null, netEnergyKwh: null });
   }
+  const paired = new Map();
   for (const row of visible) {
     const elapsed = (Date.parse(row.date) - Date.parse(start)) / DAY_MS;
     const bin = bins.get(Math.floor(elapsed / resolution) * resolution);
+    if (!paired.has(bin)) paired.set(bin, []);
+    paired.get(bin).push(row);
     if (hasValue(row.distanceKm)) bin.distanceKm = (bin.distanceKm ?? 0) + Number(row.distanceKm);
     if (hasValue(row.netEnergyKwh)) bin.netEnergyKwh = (bin.netEnergyKwh ?? 0) + Number(row.netEnergyKwh);
   }
-  return { rows: [...bins.values()], start, end, recordedDays: visible.length, canExpand, resolution };
+  // Pair readings before grouping so a day without energy cannot dilute
+  // consumption for the other days in a weekly or monthly bin.
+  for (const bin of bins.values()) bin.consumptionKwh100 = consumptionForDays(paired.get(bin));
+  return { rows: [...bins.values()], start, end, recordedDays: visible.length, canExpand, resolution,
+    hasGaps: visible.some(row => row.gapCount > 0) };
+}
+
+// Only for the labelled energy-flow chart. Do not use partial totals
+// for ratios, battery capacity or cost calculations.
+export function observedEnergy(rows, field) {
+  const measured = rows.filter(row => hasValue(row[field]));
+  return { energyKwh: measured.length ? total(measured, field) : null, count: measured.length };
 }
 
 export function chargingCosts(charges, ownership) {

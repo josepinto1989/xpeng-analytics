@@ -23,3 +23,10 @@
 - RC4 preservada. RC5 cd7c12b67b56c7358c03fd28fded7869ea938351 em codex/rc5-staging-alerts corrige alertas de modelo e conflito PT/EN. Teste de regressão em web/scripts/test-i18n.mjs.
 - O alojamento externo foi eliminado. O aviso 61e9e08 foi substituído pelo staging público original no GitHub Pages. A aplicação usa o prefixo staging. no armazenamento, com Drive desligado. A origem do navegador é partilhada com produção. Ver [configuração atual](../STAGING.md).
 - Testes sintéticos públicos em tmp/rc5. Chrome XOS, conflito, integridade e recusas. Edge e Firefox incremento, reinício e resgate 3/2 fontes. Firefox precisou de repetir a abertura do painel após reinício. WebKit tablet e Chrome móvel emulados com toque. Curva PT/EN, confiança por teste separado. 58 contratos documentados com evidência anterior. Sem reprodução da anomalia do gráfico. 66 bloqueios simulados sem escrita. Drive real, Safari físico e leitor de ecrã pendentes. Sem autorização de produção.
+
+## 15/12/2026 · RC6 · Abertura, energia e Journeys
+
+- A migração reutiliza os blocos verificados. O motor só evita reconstruir fronteiras mensais quando os dias locais e as sessões estão separados. Mantêm-se os hashes e os detalhes a pedido.
+- Distância e energia usam os mesmos intervalos medidos. A corrente em falta mantém o valor desconhecido. Simple e Advanced partilham a escala temporal. Journeys usa os separadores acessíveis do sistema de design.
+- Testes locais com dados sintéticos passaram para pausas, energia nula, zero e negativa, migração, leituras repetidas e amostragem. Suíte web, Python, build de staging e verificação da árvore pública concluídos.
+- Destino aprovado em [GitHub Pages](../STAGING.md), com chaves de staging separadas e Drive desligado. RC5 preservada em 5deef62. Sem publicação em produção.

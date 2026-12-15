@@ -77,9 +77,66 @@ for(let day=1;day<=30;day++) for(const hour of [8,17]) for(let i=0;i<=1200;i+=10
   op.push(key+"60");en.push(key+"400,10,0");status.push(key+"250");
 }
 const June = createStoredZip([csv("operation",op),csv("power_energy",en),csv("status",status)]);
-const { daily: days } = (await reopen((await E.importArchive(E.emptyState(),June,"month.zip")).state)).snapshot;
+const restoredJune = await reopen((await E.importArchive(E.emptyState(),June,"month.zip")).state);
+const { daily: days, trips: juneTrips, telemetry } = restoredJune.snapshot;
+const replay = await E.loadRecordDetails(restoredJune, { tripIds: juneTrips.map(t => t.tripId) });
+const byId = new Map(replay.trips.map(t => [t.tripId, t.series]));
+const detailed = juneTrips.flatMap(t => byId.get(t.tripId));
+assert(detailed.length > 1200);
+const step = (detailed.length - 1) / 1199;
+assert.deepEqual(telemetry, Array.from({ length: 1200 }, (_, i) => detailed[Math.round(i * step)]));
 assert.equal(days.length,30);
 assert(days.every(day => day.drivingSeconds===2400));
 assert.equal(summarisePeriod({daily:days}).drivingHours,20);
 assert.equal(summarisePeriod({daily:days},"2026-06-07","2026-06-09").drivingHours,2);
 console.log("Missing, partial, measured zero, DST, 20 h/30 days, partial period and midnight round trip passed");
+
+// Two measured minutes at 60 km/h, with a logging gap in between.
+// The gap adds neither distance nor energy. A missing current inside
+// either measured minute must still invalidate the energy.
+for (const amps of [30, 0, -30, null]) {
+  const operation = [op[0]], power = [en[0]], tyres = [status[0]];
+  for (const offset of [0, 121]) for (let i = 0; i <= 60; i++) {
+    const key = Date.UTC(2026, 0, 12, 12) / 1000 + offset + i + ",G6,";
+    operation.push(key + "60");
+    power.push(key + "400," + (amps ?? (i === 30 ? "" : 30)) + ",0");
+    tyres.push(key + "250");
+  }
+  const zip = createStoredZip([csv("operation", operation), csv("power_energy", power), csv("status", tyres)]);
+  const { state } = await E.importArchive(E.emptyState(), zip, "gap.zip");
+  const expected = amps === null ? null : amps / 75;
+  const check = ({ trips, daily, journeys, activity }) => {
+    assert.equal(trips.length, 1);
+    assert.equal(daily[0].gapCount, 1);
+    assert(trips[0].energyCoveragePct < 100);
+    for (const row of [trips[0], daily[0], journeys[0], activity.monthly[0]]) {
+      assert.equal(row.distanceKm, 2);
+      assert.equal(row.netEnergyKwh, expected);
+    }
+  };
+  check(state.snapshot);
+  check((await reopen(state)).snapshot);
+  if (amps === 30) {
+    const stale = state.shards[0].summary;
+    delete stale.quality.intervalVersion;
+    stale.trips[0].netEnergyKwh = stale.daily[0].netEnergyKwh = null;
+    check((await reopen(state)).snapshot);
+  }
+}
+console.log("Compact telemetry, measured intervals, missing current and old index migration passed");
+
+// Two adjacent UTC months, less than 26 hours apart, with no shared day
+// or active event. Count physical reads instead of timing a CI machine.
+const winter = await add(await add(E.emptyState(), 60, "2026-01-31T16:00:00Z"), 80, "2026-02-01T04:00:00Z");
+assert.equal(winter.shards.length, 2);
+for (const shard of winter.shards) delete shard.summary.quality.intervalVersion;
+let reads = 0;
+class CountedBlob extends Blob {
+  slice(...args) { return new CountedBlob([super.slice(...args)]); }
+  arrayBuffer() { reads++; return super.arrayBuffer(); }
+}
+const migrated = await E.importHistory(new CountedBlob([await E.exportHistory(winter)]));
+assert.equal(migrated.snapshot.daily.length, 2);
+assert.equal(migrated.snapshot.overview.distanceKm, 7);
+assert.equal(reads, 2 + 2 * winter.shards.length, "Header, manifest, and each summary and payload once");
+console.log("Disjoint months reuse verified bytes without repeated file reads");

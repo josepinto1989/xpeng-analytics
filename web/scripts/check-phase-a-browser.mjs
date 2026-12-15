@@ -469,6 +469,17 @@ async function compareAdvanced(browser) {
       if (screen === "journeys") await page.locator(".journey-detail-shell:not(.is-updating) .journey-workspace").waitFor();
       if (screen === "journeys" && label === "candidate") {
         assert.equal(await page.locator(".workspace-heading p").first().innerText(), "1 segment");
+        const tabs = page.locator(".journey-workspace [role=tablist] [role=tab]");
+        assert.equal(await tabs.count(), 5);
+        await tabs.first().focus();
+        for (const [key, index] of [["ArrowRight", 1], ["End", 4], ["ArrowLeft", 3], ["Home", 0]]) {
+          await page.keyboard.press(key);
+          const tab = tabs.nth(index);
+          assert.equal(await tab.getAttribute("aria-selected"), "true");
+          assert(await tab.evaluate(el => document.activeElement === el && el.offsetHeight >= 44 &&
+            document.getElementById(el.getAttribute("aria-controls"))?.getAttribute("aria-labelledby") === el.id));
+        }
+        await tabs.first().blur();
         const ticks = page.locator(".workspace-chart-stack .recharts-xAxis-tick-labels").first().locator(".recharts-cartesian-axis-tick-value");
         await ticks.first().waitFor();
         const labels = await ticks.allTextContents();

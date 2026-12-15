@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { initialDashboardMode, pageForMode, readPreference, simplePages } from "../src/dashboard-preferences.js";
 import { consumptionForDays, dashboardPeriod, estimatedRangeFor, efficiencyForCharges, comparedWithTypical, shiftDay } from "../src/dashboard-metrics.js";
-import { chargingCosts, coveredPreviousPeriod, simpleDistanceSeries, simplePeriodModel } from "../src/simple-dashboard-model.js";
+import { chargingCosts, coveredPreviousPeriod, simpleDistanceSeries, simplePeriodModel, observedEnergy } from "../src/simple-dashboard-model.js";
 import { distanceValue, consumptionValue, pressureValue, speedValue, temperatureValue } from "../src/units.js";
 import { ownershipMaps } from "../src/ownership-metadata.js";
 import { translator } from "../src/i18n.js";
@@ -112,4 +112,27 @@ assert.equal(groupedChart.resolution, 7);
 assert.equal(groupedChart.rows.reduce((total, row) => total + row.distanceKm, 0), 95 * 20);
 assert.equal(groupedChart.rows.at(-1).end, observations.at(-1).date);
 assert.equal(simpleDistanceSeries([], selectedRange), null);
+const readings = [
+  { ...observations[4], netEnergyKwh: -1, gapCount: 1 },
+  { ...observations[3], netEnergyKwh: null },
+  { ...observations[1], netEnergyKwh: 0 },
+  observations[0],
+];
+const series = simpleDistanceSeries(readings, {});
+assert.equal(series.hasGaps, true);
+assert.equal(series.recordedDays, 4);
+assert.deepEqual(series.rows.map(d => d.netEnergyKwh), [3, 0, null, null, -1]);
+assert.deepEqual(series.rows.map(d => d.distanceKm), [20, 20, null, 20, 20]);
+assert.deepEqual(series.rows.map(d => d.consumptionKwh100), [15, 0, null, null, -5]);
+const weekly = simpleDistanceSeries([...readings, observations.at(-1)], {}, true);
+assert.equal(weekly.rows[0].consumptionKwh100, 2 / 60 * 100);
+assert.deepEqual(observedEnergy(readings, "netEnergyKwh"), { energyKwh: 2, count: 3 });
+assert.deepEqual(observedEnergy(readings, "unavailable"), { energyKwh: null, count: 0 });
+for (const n of [7, 15, 30, 60, 90]) {
+  const range = { start: observations.at(-n).date, end: observations.at(-1).date };
+  const result = simpleDistanceSeries(observations, range, true);
+  assert.equal(result.recordedDays, n);
+  assert.deepEqual(result.rows.map(d => d.date), observations.slice(-n).map(d => d.date));
+  assert(result.rows.every(d => d.netEnergyKwh === 3 && d.consumptionKwh100 === 15));
+}
 console.log("Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed.");

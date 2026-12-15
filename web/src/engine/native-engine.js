@@ -509,10 +509,42 @@ function sampleStats() { return { sum: 0, count: 0, max: NaN, last: NaN }; }
 function observe(stats, value) { if (!finite(value)) return; stats.sum += value; stats.count++; stats.last = value; if (!finite(stats.max) || value > stats.max) stats.max = value; }
 function sampleAverage(stats) { return stats.count ? stats.sum / stats.count : NaN; }
 
-function binnedSeries(operation, energy, status, startTime, endTime, limit = 180) {
+const TELEMETRY_LIMIT = 1200;
+const INTERVAL_VERSION = 2;
+
+// The compact history keeps an evenly spaced sample of the newest-first
+// trip series. Plan those exact bins before building the expensive replay
+// fields. Opening a trip still builds its complete replay on demand.
+function sampleTripSeries(trips, operation, energy, status) {
+  const ranges = [];
+  let count = 0;
+  for (let i = trips.length - 1; i >= 0; i--) {
+    const trip = trips[i];
+    const start = Date.parse(trip.startedAtUtc) / 1000, end = Date.parse(trip.endedAtUtc) / 1000;
+    const from = start - REPLAY_CONTEXT_SECONDS, to = end + REPLAY_CONTEXT_SECONDS;
+    const base = lowerBound(operation.time, from), stop = upperBound(operation.time, to);
+    const width = Math.max(1, Math.ceil((stop - base) / REPLAY_SERIES_LIMIT));
+    const first = Math.ceil((lowerBound(operation.time, start) - base) / width);
+    const until = Math.ceil((upperBound(operation.time, end) - base) / width);
+    ranges.push({ trip, from, to, first, offset: count, length: until - first });
+    count += until - first;
+  }
+  const step = count > TELEMETRY_LIMIT ? (count - 1) / (TELEMETRY_LIMIT - 1) : 1;
+  let index = 0;
+  for (const { trip, from, to, first, offset, length } of ranges) {
+    const bins = new Set();
+    while (index < TELEMETRY_LIMIT && Math.round(index * step) < offset + length) {
+      bins.add(first + Math.round(index++ * step) - offset);
+    }
+    if (bins.size) trip.series = binnedSeries(operation, energy, status, from, to, REPLAY_SERIES_LIMIT, bins);
+  }
+}
+
+function binnedSeries(operation, energy, status, startTime, endTime, limit = 180, bins = null) {
   const start = lowerBound(operation.time, startTime), end = upperBound(operation.time, endTime), width = Math.max(1, Math.ceil((end - start) / limit)), rows = [];
   const energyAt = monotonicIndex(energy.time, operation.time[start]), statusAt = monotonicIndex(status.time, operation.time[start]);
   for (let base = start; base < end; base += width) {
+    if (bins && !bins.has((base - start) / width)) continue;
     const stop = Math.min(end, base + width), samples = { speed: sampleStats(), power: sampleStats(), soc: sampleStats(), range: sampleStats(), temp: sampleStats(), accelerator: sampleStats(), brake: sampleStats(), longitudinal: sampleStats(), lateral: sampleStats(), steering: sampleStats(), gear: sampleStats(), frontRpm: sampleStats(), frontTorque: sampleStats(), frontRotorTemp: sampleStats(), rearRpm: sampleStats(), rearTorque: sampleStats(), rearRotorTemp: sampleStats(), tyreFl: sampleStats(), tyreFr: sampleStats(), tyreRl: sampleStats(), tyreRr: sampleStats(), doorDriver: sampleStats(), doorPassenger: sampleStats(), doorRearLeft: sampleStats(), doorRearRight: sampleStats(), windowFrontLeft: sampleStats(), windowFrontRight: sampleStats(), windowRearLeft: sampleStats(), windowRearRight: sampleStats(), trunk: sampleStats() };
     for (let i = base; i < stop; i++) {
       const timestamp = operation.time[i], ei = energyAt(timestamp), si = statusAt(timestamp), brake = val(operation, "brake_status", i), frontRotorTemp = val(energy, "front_rotor_temp_c", ei), rearRotorTemp = val(energy, "rear_rotor_temp_c", ei);
@@ -662,13 +694,14 @@ function finishContextBlock(block, trip, position) {
   };
 }
 
-function buildTrips(operation, energy, status, local) {
+function buildTrips(operation, energy, status, local, compact = false) {
   const trips = [], contexts = [], speed = operation.columns.speed_kmh;
   for (const [startTime, endTime] of boundaries(operation.time, speed, 0.999, TRIP_BREAK)) {
-    const start = lowerBound(operation.time, startTime), end = upperBound(operation.time, endTime), energyAt = monotonicIndex(energy.time, operation.time[start]), contextBlocks = new Map(); let observed = 0, distance = 0, used = 0, regenerated = 0, moving = 0, gaps = 0, peakDrive = NaN, peakRegen = NaN, e1 = energyAt(operation.time[start]);
+    const start = lowerBound(operation.time, startTime), end = upperBound(operation.time, endTime), energyAt = monotonicIndex(energy.time, operation.time[start]), contextBlocks = new Map(); let sampled = 0, observed = 0, distance = 0, used = 0, regenerated = 0, moving = 0, gaps = 0, peakDrive = NaN, peakRegen = NaN, e1 = energyAt(operation.time[start]);
     for (let i = start + 1; i < end; i++) {
       const e2 = energyAt(operation.time[i]), dt = operation.time[i] - operation.time[i - 1]; if (dt <= 0 || dt > MAX_GAP) { if (dt > MAX_GAP) gaps++; e1 = e2; continue; }
       const s1 = finite(speed[i - 1]) ? speed[i - 1] : 0, s2 = finite(speed[i]) ? speed[i] : 0, avgSpeed = (s1 + s2) / 2; distance += avgSpeed * dt / 3600; if (avgSpeed >= MOVING) moving += dt;
+      sampled += dt;
       const p1 = powerAt(energy, e1), p2 = powerAt(energy, e2);
       let amount = NaN;
       if (finite(p1) && finite(p2)) { observed += dt; const p = (p1 + p2) / 2; amount = p * dt / 3600; if (amount >= 0) used += amount; else regenerated -= amount; peakDrive = !finite(peakDrive) ? Math.max(p1, p2) : Math.max(peakDrive, p1, p2); peakRegen = !finite(peakRegen) ? Math.min(p1, p2) : Math.min(peakRegen, p1, p2); }
@@ -685,12 +718,15 @@ function buildTrips(operation, energy, status, local) {
       e1 = e2;
     }
     if (distance < .05) continue;
-    if (observed !== endTime - startTime) used = regenerated = NaN;
+    // Compare power against the exact intervals used for distance. A gap
+    // contributes neither distance nor energy. Missing power *within* a
+    // measured interval still makes consumption unknown.
+    if (!observed || observed !== sampled) used = regenerated = NaN;
     const eStart = lowerBound(energy.time, startTime), eEnd = upperBound(energy.time, endTime), sStart = lowerBound(status.time, startTime), sEnd = upperBound(status.time, endTime), gross = used + regenerated;
     const replayStart = startTime - REPLAY_CONTEXT_SECONDS, replayEnd = endTime + REPLAY_CONTEXT_SECONDS;
-    const replaySeries = binnedSeries(operation, energy, status, replayStart, replayEnd, REPLAY_SERIES_LIMIT);
+    const replaySeries = compact ? [] : binnedSeries(operation, energy, status, replayStart, replayEnd, REPLAY_SERIES_LIMIT);
     const startedAtUtc = iso(startTime), endedAtUtc = iso(endTime), series = replaySeries.filter((point) => point.timestampUtc >= startedAtUtc && point.timestampUtc <= endedAtUtc);
-    const trip = { energyObservedSeconds: observed, energyCoveragePct: rounded(100 * observed / (endTime - startTime), 2), tripId: id("trip", startTime, endTime), date: local(startTime).date, startedAtUtc, endedAtUtc, durationMinutes: rounded((endTime - startTime) / 60, 1), movingMinutes: rounded(moving / 60, 1), distanceKm: rounded(distance), maxSpeedKmh: rounded(maxFinite(speed, start, end), 1), avgSpeedKmh: rounded(distance / ((endTime - startTime) / 3600), 1), zeroToHundredSeconds: bestZeroToHundredSeconds(operation.time, speed, start, end), energyUsedKwh: rounded(used, 3), netEnergyKwh: rounded(used - regenerated, 3), regeneratedKwh: rounded(regenerated, 3), regenerationSharePct: rounded(gross ? regenerated / gross * 100 : NaN, 1), consumptionKwh100: rounded((used - regenerated) / distance * 100), socStartPct: rounded(firstFinite(energy.columns.soc_pct, eStart, eEnd), 1), socEndPct: rounded(lastFinite(energy.columns.soc_pct, eStart, eEnd), 1), batteryTempMinC: rounded(minFinite(energy.columns.battery_temp_min_c, eStart, eEnd), 1), batteryTempMaxC: rounded(maxFinite(energy.columns.battery_temp_max_c, eStart, eEnd), 1), maxAccelerationG: rounded(maxFinite(operation.columns.longitudinal_accel, start, end), 3), maxBrakingG: rounded(Math.abs(Math.min(0, minFinite(operation.columns.longitudinal_accel, start, end))), 3), maxLateralG: rounded(maxAbsFinite(operation.columns.lateral_accel, start, end), 3), maxSteeringAngleDeg: rounded(maxAbsFinite(operation.columns.steering_angle_deg, start, end), 1), peakDrivePowerKw: rounded(peakDrive, 1), peakRegenPowerKw: rounded(finite(peakRegen) ? Math.abs(Math.min(0, peakRegen)) : NaN, 1), maxRearMotorRpm: rounded(maxFinite(energy.columns.rear_motor_rpm, eStart, eEnd), 0), maxRearTorqueNm: rounded(maxFinite(energy.columns.rear_motor_torque_nm, eStart, eEnd), 1), maxRearRotorTempC: rounded(maxPositiveFinite(energy.columns.rear_rotor_temp_c, eStart, eEnd), 1), tyrePressureMinKpa: rounded(Math.min(...["tyre_pressure_fl_kpa", "tyre_pressure_fr_kpa", "tyre_pressure_rl_kpa", "tyre_pressure_rr_kpa"].map((key) => minFinite(status.columns[key], sStart, sEnd)).filter(finite)), 1), tyrePressureMaxKpa: rounded(Math.max(...["tyre_pressure_fl_kpa", "tyre_pressure_fr_kpa", "tyre_pressure_rl_kpa", "tyre_pressure_rr_kpa"].map((key) => maxFinite(status.columns[key], sStart, sEnd)).filter(finite)), 1), gapCount: gaps, series, replaySeries, replayEvents: replayStateEvents(operation, status, replayStart, replayEnd) };
+    const trip = { energyObservedSeconds: observed, energyCoveragePct: rounded(100 * observed / (endTime - startTime), 2), tripId: id("trip", startTime, endTime), date: local(startTime).date, startedAtUtc, endedAtUtc, durationMinutes: rounded((endTime - startTime) / 60, 1), movingMinutes: rounded(moving / 60, 1), distanceKm: rounded(distance), maxSpeedKmh: rounded(maxFinite(speed, start, end), 1), avgSpeedKmh: rounded(distance / ((endTime - startTime) / 3600), 1), zeroToHundredSeconds: bestZeroToHundredSeconds(operation.time, speed, start, end), energyUsedKwh: rounded(used, 3), netEnergyKwh: rounded(used - regenerated, 3), regeneratedKwh: rounded(regenerated, 3), regenerationSharePct: rounded(gross ? regenerated / gross * 100 : NaN, 1), consumptionKwh100: rounded((used - regenerated) / distance * 100), socStartPct: rounded(firstFinite(energy.columns.soc_pct, eStart, eEnd), 1), socEndPct: rounded(lastFinite(energy.columns.soc_pct, eStart, eEnd), 1), batteryTempMinC: rounded(minFinite(energy.columns.battery_temp_min_c, eStart, eEnd), 1), batteryTempMaxC: rounded(maxFinite(energy.columns.battery_temp_max_c, eStart, eEnd), 1), maxAccelerationG: rounded(maxFinite(operation.columns.longitudinal_accel, start, end), 3), maxBrakingG: rounded(Math.abs(Math.min(0, minFinite(operation.columns.longitudinal_accel, start, end))), 3), maxLateralG: rounded(maxAbsFinite(operation.columns.lateral_accel, start, end), 3), maxSteeringAngleDeg: rounded(maxAbsFinite(operation.columns.steering_angle_deg, start, end), 1), peakDrivePowerKw: rounded(peakDrive, 1), peakRegenPowerKw: rounded(finite(peakRegen) ? Math.abs(Math.min(0, peakRegen)) : NaN, 1), maxRearMotorRpm: rounded(maxFinite(energy.columns.rear_motor_rpm, eStart, eEnd), 0), maxRearTorqueNm: rounded(maxFinite(energy.columns.rear_motor_torque_nm, eStart, eEnd), 1), maxRearRotorTempC: rounded(maxPositiveFinite(energy.columns.rear_rotor_temp_c, eStart, eEnd), 1), tyrePressureMinKpa: rounded(Math.min(...["tyre_pressure_fl_kpa", "tyre_pressure_fr_kpa", "tyre_pressure_rl_kpa", "tyre_pressure_rr_kpa"].map((key) => minFinite(status.columns[key], sStart, sEnd)).filter(finite)), 1), tyrePressureMaxKpa: rounded(Math.max(...["tyre_pressure_fl_kpa", "tyre_pressure_fr_kpa", "tyre_pressure_rl_kpa", "tyre_pressure_rr_kpa"].map((key) => maxFinite(status.columns[key], sStart, sEnd)).filter(finite)), 1), gapCount: gaps, series, replaySeries, replayEvents: compact ? [] : replayStateEvents(operation, status, replayStart, replayEnd) };
     trip.maxFrontMotorRpm = rounded(maxFinite(energy.columns.front_motor_rpm, eStart, eEnd), 0);
     trip.maxFrontTorqueNm = rounded(maxFinite(energy.columns.front_motor_torque_nm, eStart, eEnd), 1);
     trip.maxFrontRotorTempC = rounded(maxPositiveFinite(energy.columns.front_rotor_temp_c, eStart, eEnd), 1);
@@ -705,6 +741,7 @@ function buildTrips(operation, energy, status, local) {
       contexts.push(context);
     }
   }
+  if (compact) sampleTripSeries(trips, operation, energy, status);
   return { trips, contexts };
 }
 
@@ -736,7 +773,22 @@ function buildCharges(operation, energy, local) {
     for (let i = start + 1; i < end; i++) { const dt = energy.time[i] - energy.time[i - 1]; if (dt <= 0 || dt > MAX_GAP) continue; if (finite(chargePower[i - 1]) && finite(chargePower[i])) wallSeconds += dt; const p = Math.max(0, ((finite(chargePower[i - 1]) ? chargePower[i - 1] : 0) + (finite(chargePower[i]) ? chargePower[i] : 0)) / 2); wall += p * dt / 3600; weighted += p * dt; integrated += dt; const b1 = powerAt(energy, i - 1), b2 = powerAt(energy, i); if (finite(b1) && finite(b2)) { batterySeconds += dt; battery += Math.max(0, -(b1 + b2) / 2) * dt / 3600; } }
     if (endTime - startTime < 30 && wall < .02) continue;
     const op = indexAt(operation.time, startTime), series = [], width = Math.max(1, Math.ceil((end - start) / 180));
-    for (let base = start; base < end; base += width) { const stop = Math.min(end, base + width), powers = [], volts = [], currents = [], socs = [], temps = []; for (let i = base; i < stop; i++) { powers.push(chargePower[i]); volts.push(val(energy, "pack_voltage_v", i)); const current = val(energy, "pack_current_a", i); currents.push(finite(current) ? -current : NaN); socs.push(val(energy, "soc_pct", i)); temps.push(val(energy, "battery_temp_max_c", i)); } series.push({ elapsedMinutes: rounded((energy.time[base] - startTime) / 60, 1), powerKw: rounded(average(powers), 2), powerPeakKw: rounded(maxFinite(powers), 2), socPct: rounded(lastFinite(socs, 0, socs.length), 1), voltageV: rounded(average(volts), 1), currentA: rounded(average(currents), 1), batteryTempC: rounded(maxFinite(temps), 1) }); }
+    for (let base = start; base < end; base += width) {
+      const stop = Math.min(end, base + width);
+      const power = sampleStats(), volts = sampleStats(), amps = sampleStats();
+      for (let i = base; i < stop; i++) {
+        observe(power, chargePower[i]);
+        observe(volts, energy.columns.pack_voltage_v[i]);
+        observe(amps, -energy.columns.pack_current_a[i]);
+      }
+      series.push({
+        elapsedMinutes: rounded((energy.time[base] - startTime) / 60, 1),
+        powerKw: rounded(sampleAverage(power), 2), powerPeakKw: rounded(power.max, 2),
+        socPct: rounded(lastFinite(energy.columns.soc_pct, base, stop), 1),
+        voltageV: rounded(sampleAverage(volts), 1), currentA: rounded(sampleAverage(amps), 1),
+        batteryTempC: rounded(maxFinite(energy.columns.battery_temp_max_c, base, stop), 1),
+      });
+    }
     const socStart = firstFinite(energy.columns.soc_pct, start, end), socEnd = lastFinite(energy.columns.soc_pct, start, end), maxPower = maxFinite(chargePower, start, end);
     if (batterySeconds !== endTime - startTime) battery = NaN;
     if (wallSeconds !== endTime - startTime) wall = NaN;
@@ -788,10 +840,20 @@ function batteryExposure(energy, local) {
   return days;
 }
 
+// Rolling acceleration windows always contain exactly three finite values.
+function middleOfThree(values) {
+  const a = values[0], b = values[1], c = values[2];
+  return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+}
+
 function advanced(operation, energy, status, local) {
   const speedBands = ["0–30", "30–50", "50–90", "90–120", "120–150", "150+"], pedalBands = ["0–10", "10–25", "25–50", "50–75", "75–100"];
   const band = (v, limits, labels) => labels[limits.findIndex((x) => v < x)] ?? labels.at(-1), speed = new Map(), pedal = new Map(), heat = new Map(), gg = new Map(), events = new Map();
-  const accelWindow = [], lateralWindow = []; let previous = null;
+  const accelWindow = [], lateralWindow = [];
+  // A given acceleration cell always has the same label. Avoid reformatting
+  // both coordinates for every sample of a parked or steady vehicle.
+  const cellLabels = new Map();
+  let previous = null;
   const keepEvent = (date, kind, timestamp, value, speedKmh) => { if (value < .12) return; const key = `${date}|${kind}`, rows = events.get(key) || [], near = rows.findIndex((row) => Math.abs(row.timestamp - timestamp) < 60), candidate = { timestamp, value, speedKmh }; if (near >= 0) { if (value > rows[near].value) rows[near] = candidate; } else rows.push(candidate); rows.sort((a, b) => b.value - a.value); events.set(key, rows.slice(0, 8)); };
   for (let i = 0; i < operation.time.length; i++) {
     const timestamp = operation.time[i], elapsed = previous == null ? 1 : timestamp - previous, seconds = elapsed > 0 && elapsed <= 10 ? elapsed : 1, context = local(timestamp), speedKmh = val(operation, "speed_kmh", i), pedalPct = val(operation, "accelerator_pct", i), longitudinal = val(operation, "longitudinal_accel", i), lateral = val(operation, "lateral_accel", i);
@@ -799,14 +861,48 @@ function advanced(operation, energy, status, local) {
     if (finite(speedKmh) && speedKmh >= 1) { const sb = band(speedKmh, [30, 50, 90, 120, 150], speedBands), sk = `${context.date}|${sb}`; speed.set(sk, (speed.get(sk) || 0) + seconds); const hk = `${context.date}|${context.weekday}|${context.hour}`; heat.set(hk, (heat.get(hk) || 0) + seconds); if (finite(pedalPct) && pedalPct > 0) { const pb = band(pedalPct, [10, 25, 50, 75], pedalBands), pk = `${context.date}|${pb}`; pedal.set(pk, (pedal.get(pk) || 0) + seconds); } }
     if (finite(longitudinal)) { accelWindow.push(longitudinal); if (accelWindow.length > 3) accelWindow.shift(); }
     if (finite(lateral)) { lateralWindow.push(lateral); if (lateralWindow.length > 3) lateralWindow.shift(); }
-    if (finite(longitudinal) && finite(lateral) && Math.abs(longitudinal) <= 1.5 && Math.abs(lateral) <= 1.5) { const lg = Math.round(lateral / .05) * .05, ag = Math.round(longitudinal / .05) * .05, key = `${context.date}|${lg.toFixed(2)}|${ag.toFixed(2)}`; gg.set(key, (gg.get(key) || 0) + seconds); }
-    if (accelWindow.length === 3) { const smoothed = median(accelWindow); keepEvent(context.date, "acceleration", timestamp, Math.max(0, smoothed), speedKmh); keepEvent(context.date, "braking", timestamp, Math.abs(Math.min(0, smoothed)), speedKmh); }
-    if (lateralWindow.length === 3) keepEvent(context.date, "cornering", timestamp, Math.abs(median(lateralWindow)), speedKmh);
+    if (finite(longitudinal) && finite(lateral) && Math.abs(longitudinal) <= 1.5 && Math.abs(lateral) <= 1.5) {
+      const x = Math.round(lateral / .05), y = Math.round(longitudinal / .05);
+      const cell = x * 61 + y;
+      let label = cellLabels.get(cell);
+      if (!label) {
+        label = `${(x * .05).toFixed(2)}|${(y * .05).toFixed(2)}`;
+        cellLabels.set(cell, label);
+      }
+      const key = `${context.date}|${label}`;
+      gg.set(key, (gg.get(key) || 0) + seconds);
+    }
+    if (accelWindow.length === 3) { const smoothed = middleOfThree(accelWindow); keepEvent(context.date, "acceleration", timestamp, Math.max(0, smoothed), speedKmh); keepEvent(context.date, "braking", timestamp, Math.abs(Math.min(0, smoothed)), speedKmh); }
+    if (lateralWindow.length === 3) keepEvent(context.date, "cornering", timestamp, Math.abs(middleOfThree(lateralWindow)), speedKmh);
   }
   const tyres = new Map(); let lastTyre = 0;
   for (let i = 0; i < status.time.length; i++) { if (status.time[i] - lastTyre < 300) continue; lastTyre = status.time[i]; const date = local(status.time[i]).date, row = tyres.get(date) || { fl: [], fr: [], rl: [], rr: [], temp: [] }, ei = indexAt(energy.time, status.time[i]); [["fl", "tyre_pressure_fl_kpa"], ["fr", "tyre_pressure_fr_kpa"], ["rl", "tyre_pressure_rl_kpa"], ["rr", "tyre_pressure_rr_kpa"]].forEach(([target, key]) => { const value = val(status, key, i); if (finite(value)) row[target].push(value); }); const temp = val(energy, "battery_temp_min_c", ei); if (finite(temp)) row.temp.push(temp); tyres.set(date, row); }
   const battery = new Map(), rangeSamples = [], exposure = batteryExposure(energy, local); let lastRange = 0;
-  for (let i = 0; i < energy.time.length; i++) { const timestamp = energy.time[i], date = local(timestamp).date, row = battery.get(date) || { soc: [], min: [], max: [], spread: [], range: [] }, soc = val(energy, "soc_pct", i), tempMin = val(energy, "battery_temp_min_c", i), tempMax = val(energy, "battery_temp_max_c", i), displayed = val(energy, "displayed_range_km", i); if (finite(soc)) row.soc.push(soc); if (finite(tempMin)) row.min.push(tempMin); if (finite(tempMax)) row.max.push(tempMax); if (finite(tempMin) && finite(tempMax)) row.spread.push(tempMax - tempMin); if (finite(soc) && finite(displayed) && soc >= 30 && soc <= 95 && timestamp - lastRange >= 600) { lastRange = timestamp; const implied = displayed / soc * 100; if (implied >= 200 && implied <= 800) { row.range.push(implied); rangeSamples.push({ date, timestampUtc: iso(timestamp), socPct: rounded(soc, 1), displayedRangeKm: rounded(displayed, 1), impliedFullRangeKm: rounded(implied, 1) }); } } battery.set(date, row); }
+  const cols = energy.columns;
+  for (let i = 0; i < energy.time.length; i++) {
+    const timestamp = energy.time[i], date = local(timestamp).date;
+    let row = battery.get(date);
+    if (!row) {
+      row = { socMin: Infinity, socMax: -Infinity, min: Infinity, max: -Infinity, spread: -Infinity, range: [] };
+      battery.set(date, row);
+    }
+    const soc = cols.soc_pct[i], tempMin = cols.battery_temp_min_c[i], tempMax = cols.battery_temp_max_c[i], displayed = cols.displayed_range_km[i];
+    if (finite(soc)) {
+      row.socMin = Math.min(row.socMin, soc);
+      row.socMax = Math.max(row.socMax, soc);
+    }
+    if (finite(tempMin)) row.min = Math.min(row.min, tempMin);
+    if (finite(tempMax)) row.max = Math.max(row.max, tempMax);
+    if (finite(tempMin) && finite(tempMax)) row.spread = Math.max(row.spread, tempMax - tempMin);
+    if (finite(soc) && finite(displayed) && soc >= 30 && soc <= 95 && timestamp - lastRange >= 600) {
+      lastRange = timestamp;
+      const implied = displayed / soc * 100;
+      if (implied >= 200 && implied <= 800) {
+        row.range.push(implied);
+        rangeSamples.push({ date, timestampUtc: iso(timestamp), socPct: rounded(soc, 1), displayedRangeKm: rounded(displayed, 1), impliedFullRangeKm: rounded(implied, 1) });
+      }
+    }
+  }
   return {
     speed: [...speed].map(([key, seconds]) => { const [date, bandName] = key.split("|"); return { date, band: bandName, seconds: Math.round(seconds) }; }),
     pedal: [...pedal].map(([key, seconds]) => { const [date, bandName] = key.split("|"); return { date, band: bandName, seconds: Math.round(seconds) }; }),
@@ -814,7 +910,7 @@ function advanced(operation, energy, status, local) {
     events: [...events].flatMap(([key, rows]) => { const [date, kind] = key.split("|"); return rows.slice(0, 5).map((row) => ({ date, kind, timestampUtc: iso(row.timestamp), valueG: rounded(row.value, 3), speedKmh: rounded(row.speedKmh, 1) })); }),
     heatmap: [...heat].map(([key, seconds]) => { const [date, weekdayIndex, hourIndex] = key.split("|"); return { date, weekdayIndex: Number(weekdayIndex), hourIndex: Number(hourIndex), drivingMinutes: rounded(seconds / 60, 1) }; }),
     tyres: [...tyres].sort().map(([date, row]) => { const fl = median(row.fl), fr = median(row.fr), rl = median(row.rl), rr = median(row.rr), values = [fl, fr, rl, rr].filter(finite); return { date, frontLeftKpa: rounded(fl, 1), frontRightKpa: rounded(fr, 1), rearLeftKpa: rounded(rl, 1), rearRightKpa: rounded(rr, 1), averageKpa: rounded(average(values), 1), frontImbalanceKpa: rounded(finite(fl) && finite(fr) ? Math.abs(fl - fr) : NaN, 1), rearImbalanceKpa: rounded(finite(rl) && finite(rr) ? Math.abs(rl - rr) : NaN, 1), batteryTempMinC: rounded(median(row.temp), 1), samples: Math.max(row.fl.length, row.fr.length, row.rl.length, row.rr.length) }; }),
-    batteryDaily: [...battery].sort().map(([date, row]) => ({ date, ...exposure.get(date), socMinPct: rounded(minFinite(row.soc), 1), socMaxPct: rounded(maxFinite(row.soc), 1), batteryTempMinC: rounded(minFinite(row.min), 1), batteryTempMaxC: rounded(maxFinite(row.max), 1), temperatureSpreadMaxC: rounded(maxFinite(row.spread), 1), impliedRangeMedianKm: rounded(median(row.range), 1), impliedRangeP10Km: rounded(percentile(row.range, .1), 1), impliedRangeP90Km: rounded(percentile(row.range, .9), 1), impliedRangeSamples: row.range.length })),
+    batteryDaily: [...battery].sort().map(([date, row]) => ({ date, ...exposure.get(date), socMinPct: rounded(row.socMin, 1), socMaxPct: rounded(row.socMax, 1), batteryTempMinC: rounded(row.min, 1), batteryTempMaxC: rounded(row.max, 1), temperatureSpreadMaxC: rounded(row.spread, 1), impliedRangeMedianKm: rounded(median(row.range), 1), impliedRangeP10Km: rounded(percentile(row.range, .1), 1), impliedRangeP90Km: rounded(percentile(row.range, .9), 1), impliedRangeSamples: row.range.length })),
     rangeSamples,
   };
 }
@@ -831,6 +927,7 @@ function dailyTotals(trips, journeys, charges) {
     row.trips++;
     row.distanceKm += trip.distanceKm;
     row.drivingSeconds += durationSeconds(trip);
+    if (trip.gapCount) row.gapCount = (row.gapCount ?? 0) + trip.gapCount;
     for (const field of ["energyUsedKwh", "netEnergyKwh", "regeneratedKwh"]) row[field] += trip[field] ?? NaN;
   }
   for (const journey of journeys) day(journey.date).journeys++;
@@ -849,11 +946,11 @@ function dailyTotals(trips, journeys, charges) {
   }));
 }
 
-export function buildSnapshot(state, report = () => {}) {
+export function buildSnapshot(state, report = () => {}, compact = false) {
   if (state?.segmented && state.snapshot) return state.snapshot;
   const { operation, energy, status } = state.streams; if (!operation || !energy || !status) throw new Error("missing_families");
   const local = timeContext(); report(74, "native_analytics", "Trips and charging sessions");
-  const tripBuild = buildTrips(operation, energy, status, local), trips = tripBuild.trips, contexts = tripBuild.contexts, charges = buildCharges(operation, energy, local);
+  const tripBuild = buildTrips(operation, energy, status, local, compact), trips = tripBuild.trips, contexts = tripBuild.contexts, charges = buildCharges(operation, energy, local);
   const journeys = []; let current = [];
   for (const trip of trips) { const previous = current.at(-1); if (!previous || new Date(trip.startedAtUtc) / 1000 - new Date(previous.endedAtUtc) / 1000 <= JOURNEY_BREAK) current.push(trip); else { journeys.push(current); current = [trip]; } } if (current.length) journeys.push(current);
   const journeyRows = journeys.map((group) => { const first = group[0], last = group.at(-1), distance = sum(group, "distanceKm"), net = sum(group, "netEnergyKwh"), regenerated = sum(group, "regeneratedKwh"), used = sum(group, "energyUsedKwh"), duration = (new Date(last.endedAtUtc) - new Date(first.startedAtUtc)) / 60000; return { journeyId: id("journey", new Date(first.startedAtUtc) / 1000, new Date(last.endedAtUtc) / 1000), date: first.date, startedAtUtc: first.startedAtUtc, endedAtUtc: last.endedAtUtc, durationMinutes: rounded(duration, 1), drivingMinutes: rounded(sum(group, "durationMinutes"), 1), stoppedMinutes: rounded(duration - sum(group, "durationMinutes"), 1), distanceKm: rounded(distance), netEnergyKwh: rounded(net, 3), regeneratedKwh: rounded(regenerated, 3), energyUsedKwh: rounded(used, 3), regenerationSharePct: rounded(used + regenerated ? regenerated / (used + regenerated) * 100 : NaN, 1), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...group.map((row) => row.maxSpeedKmh || 0)), 1), tripIds: group.map((row) => row.tripId) }; });
@@ -874,11 +971,18 @@ export function buildSnapshot(state, report = () => {}) {
   for (const [family, stream] of Object.entries(state.streams)) { if (stream.stats.duplicates) qualityEvents.push({ family, field: null, rule: "duplicate_timestamp", severity: "low", affectedRows: stream.stats.duplicates, totalRows: stream.stats.inputRows }); if (stream.stats.invalidTimers) qualityEvents.push({ family, field: "timer", rule: "invalid_timer", severity: "high", affectedRows: stream.stats.invalidTimers, totalRows: stream.stats.inputRows }); if (stream.stats.wasUnsorted) qualityEvents.push({ family, field: "timer", rule: "unsorted_rows", severity: "low", affectedRows: 1, totalRows: stream.stats.inputRows }); for (const [field, count] of Object.entries(stream.stats.invalidFields || {})) qualityEvents.push({ family, field, rule: "invalid_values", severity: "low", affectedRows: count, totalRows: stream.stats.inputRows }); }
   const distance = sum(trips, "distanceKm"), net = sum(trips, "netEnergyKwh"), wall = sum(charges, "wallEnergyKwh"), batteryEnergy = sum(charges, "batteryEnergyKwh");
   report(96, "native_snapshot", "Preparing dashboard");
-  return { format: "xpeng-analytics-dashboard/v2", generatedAtUtc: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local", overview: { activeDays: daily.filter((row) => row.trips || row.charges).length, tripCount: trips.length, journeyCount: journeyRows.length, chargeCount: charges.length, distanceKm: rounded(distance), drivingHours: sum(daily, "drivingSeconds") / 3600, netEnergyKwh: rounded(net), regeneratedKwh: rounded(sum(trips, "regeneratedKwh")), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...trips.map((row) => row.maxSpeedKmh || 0)), 1), wallEnergyKwh: rounded(wall), batteryEnergyKwh: rounded(batteryEnergy), chargeEfficiencyPct: rounded(wall ? batteryEnergy / wall * 100 : NaN, 1), maxChargePowerKw: rounded(Math.max(...charges.map((row) => row.maxPowerKw || 0)), 1), firstUtc: trips.at(0)?.startedAtUtc || null, lastUtc: trips.at(-1)?.endedAtUtc || null }, daily, trips: trips.slice().reverse(), journeys: enrichedJourneyRows.slice().reverse(), journeyGroups: validateJourneyGroups(state.journeyGroups), charges: charges.slice().reverse(), driving: { speed: advancedData.speed, pedal: advancedData.pedal, gg: advancedData.gg, events: advancedData.events, contexts }, battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: parking.reverse(), daily: advancedData.batteryDaily, rangeSamples: advancedData.rangeSamples, tyres: advancedData.tyres }, activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: advancedData.heatmap }, gps: gpsData.gps, customCharts: validateCustomCharts(state.customCharts), quality: { coverage: Object.entries(state.streams).map(([family, stream]) => { const emptyColumns = stream.stats?.emptyColumns || [], availableColumns = Object.keys(stream.columns).filter((column) => !emptyColumns.includes(column)); return { family, rows: stream.time.length, firstUtc: iso(stream.time[0]), lastUtc: iso(stream.time.at(-1)), totalColumns: Object.keys(stream.columns).length, availableColumns, emptyColumns, unknownColumns: stream.stats?.unknownColumns || [] }; }), events: qualityEvents }, imports: state.imports, rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [] };
+  return { format: "xpeng-analytics-dashboard/v2", generatedAtUtc: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local", overview: { activeDays: daily.filter((row) => row.trips || row.charges).length, tripCount: trips.length, journeyCount: journeyRows.length, chargeCount: charges.length, distanceKm: rounded(distance), drivingHours: sum(daily, "drivingSeconds") / 3600, netEnergyKwh: rounded(net), regeneratedKwh: rounded(sum(trips, "regeneratedKwh")), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...trips.map((row) => row.maxSpeedKmh || 0)), 1), wallEnergyKwh: rounded(wall), batteryEnergyKwh: rounded(batteryEnergy), chargeEfficiencyPct: rounded(wall ? batteryEnergy / wall * 100 : NaN, 1), maxChargePowerKw: rounded(Math.max(...charges.map((row) => row.maxPowerKw || 0)), 1), firstUtc: trips.at(0)?.startedAtUtc || null, lastUtc: trips.at(-1)?.endedAtUtc || null }, daily, trips: trips.slice().reverse(), journeys: enrichedJourneyRows.slice().reverse(), journeyGroups: validateJourneyGroups(state.journeyGroups), charges: charges.slice().reverse(), driving: { speed: advancedData.speed, pedal: advancedData.pedal, gg: advancedData.gg, events: advancedData.events, contexts }, battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: parking.reverse(), daily: advancedData.batteryDaily, rangeSamples: advancedData.rangeSamples, tyres: advancedData.tyres }, activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: advancedData.heatmap }, gps: gpsData.gps, customCharts: validateCustomCharts(state.customCharts), quality: { edges: {
+    driving: activeEdges(operation, "speed_kmh", MOVING - .001),
+    charging: activeEdges(energy, "charge_power_kw", CHARGE_POWER),
+  }, coverage: Object.entries(state.streams).map(([family, stream]) => { const emptyColumns = stream.stats?.emptyColumns || [], availableColumns = Object.keys(stream.columns).filter((column) => !emptyColumns.includes(column)); return { family, rows: stream.time.length, firstUtc: iso(stream.time[0]), lastUtc: iso(stream.time.at(-1)), totalColumns: Object.keys(stream.columns).length, availableColumns, emptyColumns, unknownColumns: stream.stats?.unknownColumns || [] }; }), events: qualityEvents }, imports: state.imports, rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [] };
 }
 
 async function gzip(buffer) { const stream = new Blob([buffer]).stream().pipeThrough(new CompressionStream("gzip")); return new Uint8Array(await new Response(stream).arrayBuffer()); }
-async function gunzip(buffer) { const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip")); return new Uint8Array(await new Response(stream).arrayBuffer()); }
+async function gunzip(buffer) {
+  const input = new ReadableStream({ start(controller) { controller.enqueue(buffer); controller.close(); } });
+  const stream = input.pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
 async function hash(bytes) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((v) => v.toString(16).padStart(2, "0")).join(""); }
 
 function gpsTracksForHistory(state) {
@@ -1100,8 +1204,20 @@ function archiveCoverageAlreadyAnalysed(state, archive) {
   return keys.every((key) => Number(shards.get(key)?.summary?.quality?.analysisVersion || 0) >= 2);
 }
 
+// Include even single-sample activity at a month boundary. It can extend
+// a neighbouring session despite not producing a standalone trip/charge.
+function activeEdges(stream, field, threshold) {
+  const values = stream.columns[field];
+  if (!values) return null;
+  let first = 0, last = stream.time.length - 1;
+  while (first <= last && !(values[first] > threshold && finite(values[first]))) first++;
+  if (first > last) return null;
+  while (last > first && !(values[last] > threshold && finite(values[last]))) last--;
+  return [stream.time[first], stream.time[last]];
+}
+
 function compactSnapshot(snapshot) {
-  const detailedTelemetry = (snapshot.trips || []).flatMap((trip) => trip.series || []), telemetryLimit = 1_200, telemetry = [];
+  const detailedTelemetry = (snapshot.trips || []).flatMap((trip) => trip.series || []), telemetryLimit = TELEMETRY_LIMIT, telemetry = [];
   if (detailedTelemetry.length <= telemetryLimit) telemetry.push(...detailedTelemetry);
   else { const step = (detailedTelemetry.length - 1) / (telemetryLimit - 1); for (let index = 0; index < telemetryLimit; index++) telemetry.push(detailedTelemetry[Math.round(index * step)]); }
   const trips = (snapshot.trips || []).map(({ series, replaySeries, replayEvents, ...trip }) => ({ ...trip, detailLoaded: false }));
@@ -1209,13 +1325,28 @@ function useExistingIds(snapshot, references) {
   return snapshot;
 }
 
+function separateMonths(left, right, last, first, local) {
+  if (!finite(first) || !finite(last) || first <= last || local(first).date === local(last).date) return false;
+  const before = left.summary.quality.edges, after = right.summary.quality.edges;
+  if (!before || !after) return false;
+  return [["driving", JOURNEY_BREAK], ["charging", CHARGE_BREAK]].every(([kind, gap]) => {
+    const a = before[kind], b = after[kind];
+    return a === null || b === null || (finite(a?.[1]) && finite(b?.[0]) &&
+      a[1] <= last && b[0] >= first && b[0] - a[1] > gap);
+  });
+}
+
 async function analyseMonths(shards, metadata, report) {
+  const local = timeContext();
   const views = shards.map(({ key, payload, summary }) => ({ key, payload, summary }));
   for (let i = 1; i < views.length; i++) {
     const left = views[i-1], right = views[i];
     const stamps = (view, field) => view.summary.quality.coverage.map(row => Date.parse(row[field])).filter(finite);
-    const gap = Math.min(...stamps(right, "firstUtc")) - Math.max(...stamps(left, "lastUtc"));
-    if (gap > 26 * 3600000 || monthRange(left.key).end !== monthRange(right.key).start) continue;
+    const first = Math.min(...stamps(right, "firstUtc")), last = Math.max(...stamps(left, "lastUtc"));
+    if (first - last > 26 * 3600000 || monthRange(left.key).end !== monthRange(right.key).start) continue;
+    // The verified monthly indices can rule out a join. Ambiguous cases
+    // still go through the full calendar and cross-boundary reconstruction.
+    if (separateMonths(left, right, last / 1000, first / 1000, local)) continue;
     const cut = analysisCut(await loadShard(left, report), await loadShard(right, report));
     if (cut != null) {
       left.tail = shards[i];
@@ -1232,7 +1363,7 @@ async function analyseMonths(shards, metadata, report) {
         ...metadata.ownership.chargeCategories.map(row => row.id),
         ...metadata.journeyGroups.flatMap(group => [...group.tripIds, ...group.journeyIds]),
       ]);
-      view.summary = compactSnapshot(useExistingIds(buildSnapshot(raw, report), view.references));
+      view.summary = compactSnapshot(useExistingIds(buildSnapshot(raw, report, true), view.references));
       view.summary.quality = { ...view.summary.quality, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
     }
     analysis.push(view);
@@ -1287,8 +1418,8 @@ export async function loadConsumptionMonth(state, month, kind = "consumption") {
 }
 
 async function createShard(rawState, key, report = () => {}) {
-  const shardState = sliceRawState(rawState, key), full = buildSnapshot(shardState, report), summary = compactSnapshot(full), payload = new Blob([await exportLegacyHistory(shardState)]);
-  summary.quality = { ...summary.quality, intervalCoverage: true, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
+  const shardState = sliceRawState(rawState, key), full = buildSnapshot(shardState, report, true), summary = compactSnapshot(full), payload = new Blob([await exportLegacyHistory(shardState)]);
+  summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
   return { key, summary, payload, rawBytes: Object.values(shardState.streams).reduce((total, stream) => total + stream.time.byteLength + Object.values(stream.columns).reduce((sumBytes, column) => sumBytes + column.byteLength, 0), 0) };
 }
 
@@ -1300,7 +1431,10 @@ async function toSegmentedState(rawState, report = () => {}) {
 }
 
 async function loadShard(shard, report = () => {}) {
-  return importLegacyHistory(shard.payload, report);
+  // Do not materialise arbitrarily large months for a detail request.
+  const source = shard.payload.size <= 32 * 1024 * 1024
+    ? new Uint8Array(await shard.payload.arrayBuffer()) : shard.payload;
+  return importLegacyHistory(source, report);
 }
 
 const CSV_FAMILIES = ["operation", "energy", "status"];
@@ -1613,6 +1747,7 @@ async function exportSegmentedHistory(state, report = () => {}) {
 async function importSegmentedHistory(source, manifest, manifestLength, report = () => {}) {
   if (!Array.isArray(manifest.shards) || !manifest.shards.length) throw new Error("history_integrity");
   const sourceSize = sourceLength(source), payloadStart = 12 + manifestLength, shards = [];
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   for (let index = 0; index < manifest.shards.length; index++) {
     const record = manifest.shards[index], summaryRecord = record?.summary, payloadRecord = record?.payload;
     for (const item of [summaryRecord, payloadRecord]) if (!item || !Number.isSafeInteger(item.offset) || !Number.isSafeInteger(item.bytes) || item.offset < 0 || item.bytes < 0 || payloadStart + item.offset + item.bytes > sourceSize) throw new Error("history_integrity");
@@ -1625,12 +1760,14 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
     if (await hash(payloadBytes) !== payloadRecord.sha256) throw new Error("history_integrity");
     // Keep only the compressed range, so selected records can still open on demand.
     const payload = source instanceof Blob ? source.slice(start, end) : new Blob([payloadBytes]);
-    // 2.8 and earlier candidates cached zeros for absent current. Rebuild
-    // the derived index once from the hash-checked payload, never the source.
-    if (!summary.quality?.intervalCoverage || summary.timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone) {
-      const raw = await importLegacyHistory(payload, report);
-      summary = compactSnapshot(buildSnapshot(raw, report));
-      summary.quality = { ...summary.quality, intervalCoverage: true, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
+    // Old indices treated absent current as zero or discarded measured
+    // intervals around a gap. Rebuild from the verified monthly payload.
+    if (!summary.quality?.intervalCoverage || summary.quality.intervalVersion !== INTERVAL_VERSION || summary.timezone !== timezone) {
+      // The entire compressed month was just read and authenticated. A
+      // subarray avoids thousands of additional File.slice() reads.
+      const raw = await importLegacyHistory(payloadBytes, report);
+      summary = compactSnapshot(buildSnapshot(raw, report, true));
+      summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: 2, consumptionCurveReady: true, batteryExposureReady: true };
     }
     shards.push({ key: record.key, rawBytes: Number(record.rawBytes || 0), summary, payload });
     report(8 + (index + 1) / manifest.shards.length * 86, "history_read", record.key);
