@@ -77,6 +77,6 @@ same browser client ID. Only the production repository exposes it to Vite as
 
 Use one XPENG Analytics folder directly under My Drive. Keep Raw Files (or the legacy Original XPENG exports folder) and Original GPX files inside it. The app requires one owner matching the signed-in user and no other reader, group, domain or link. It checks managed files visible to drive.file. Moved, ambiguous, missing known folders, shortcuts and shared drives block writes. Review Manage access and retry saving after correcting access. Each upload is checked again. A request already delivered cannot be recalled.
 
-## Validation before release
+## Outstanding integration validation for 3.0.0
 
 Follow the [Drive validation scenarios](audit/RC4_MANUAL.md) with two isolated test accounts. Replacing a history or disconnecting suspends consent. Automatic upload of a rebuilt history requires a new decision.

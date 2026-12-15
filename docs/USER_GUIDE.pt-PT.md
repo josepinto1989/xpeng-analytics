@@ -441,6 +441,8 @@ sistema operativo podem limpar o armazenamento local, mantém um ficheiro
 
 ### Cópia opcional no Google Drive
 
+**Validação do Google Drive.** A mudança de conta e a verificação de partilhas passaram em simulação. Falta o teste com duas contas Google reais. Antes de guardar, confirma a conta ligada e verifica se a pasta XPENG Analytics, as subpastas e os ficheiros estão privados. Mantém uma exportação local separada. Se não conseguires confirmar o destino, deixa a sincronização desligada.
+
 Abre **Dados → Cópia no Google Drive** e escolhe **Ligar ao Google Drive**. A
 janela da Google trata da escolha da conta; o XPENG Analytics nunca pede nem vê
 a tua palavra-passe. Escolhe **Guardar no Drive** para criar o ficheiro atual

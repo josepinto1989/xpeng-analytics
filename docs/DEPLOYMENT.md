@@ -4,7 +4,7 @@
 
 Keep production on its existing origin and use the existing Google Cloud configuration. The production workflow accepts only `josepinto1989/xpeng-analytics` on `main`. The staging repository has its own workflow and separate application storage keys. Both sites share a browser origin, so use isolated test profiles. The default local build disables Drive.
 
-Before promotion, verify account switching, private writes and blocking of shared folders with two isolated Google test accounts on an authorised test origin. See the [Drive scenarios](audit/RC4_MANUAL.md). Simulated services alone cannot establish what Google exposes under `drive.file`. Hold publication if these checks are incomplete. Do not change Google Cloud or use personal files for tests.
+Before promotion, verify account switching, private writes and blocking of shared folders with two isolated Google test accounts on an authorised test origin. See the [Drive scenarios](audit/RC4_MANUAL.md). Simulated services alone cannot establish what Google exposes under `drive.file`. For 3.0.0 the project owner approved publication with Drive enabled while real account switching and permissions tests remain pending. The release notes and both user guides disclose this limitation. Track these tests separately from automated results. Do not change Google Cloud or use personal files for tests.
 
 Preserve the deployed commit, the live files and their checksums. Follow the [recovery procedure](audit/RC4_RELEASE_PLAN.md) if needed. Keep the read-only recovery package available at the same origin and path. Export current and previous histories separately and recover on a compatible 3.0 build. Reverting the app to 2.8 can lose newer fields.
 

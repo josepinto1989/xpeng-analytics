@@ -423,6 +423,8 @@ portable backup.
 
 ### Optional Google Drive backup
 
+**Google Drive validation.** Account switching and sharing checks passed with simulated services. Testing with two real Google accounts is still pending. Before saving, verify the connected account and check that the XPENG Analytics folder, its subfolders and files are private. Keep a separate local export. If the destination cannot be verified, leave sync off.
+
 Open **Data → Google Drive backup** and choose **Connect Google Drive**. The
 Google window handles account selection; XPENG Analytics never asks for or sees
 your password. Choose **Save to Drive** to create the current

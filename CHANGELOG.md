@@ -1,6 +1,8 @@
 # Changelog
 
-## 3.0.0
+## 3.0.0 — 2026-12-15
+
+- Google Drive remains enabled. Account switching and folder permissions were tested in simulation. Validation with two real accounts is pending.
 
 - Added Simple and Advanced views, charging analysis, XOS comparisons and clearer daily energy coverage.
 - Preserved older histories with index updates, optional reprocessing from original files, recovery copies and protection against stale local writes.

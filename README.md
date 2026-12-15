@@ -163,6 +163,8 @@ verified.
 
 ## Private by design
 
+**Google Drive validation.** Account switching and sharing checks passed with simulated services. Testing with two real Google accounts is still pending. Before saving, verify the connected account and check that the XPENG Analytics folder, its subfolders and files are private. Keep a separate local export. If the destination cannot be verified, leave sync off.
+
 - There is no XPENG Analytics application server, account, or tracking
   database. Google Drive upload is optional, explicit, and goes directly from
   the browser to the user's Google account.

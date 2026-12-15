@@ -10,6 +10,8 @@ XPENG Analytics is a free, independent, open-source community project. It is uno
 - Local saves retain a previous copy when available. Conflicting tabs warn before overwriting changes.
 - Drive saves create separate versions. The app checks account identity, ownership and visible sharing permissions. Sync pauses when it cannot verify a private destination. Check access before retrying. Each version uses Drive storage.
 
+**Google Drive validation.** Account switching and sharing checks passed with simulated services. Testing with two real Google accounts is still pending. Before saving, verify the connected account and check that the XPENG Analytics folder, its subfolders and files are private. Keep a separate local export. If the destination cannot be verified, leave sync off.
+
 ## Updating from 2.8
 
 1. Export a portable `.xpeng` backup and close the old tabs after saving.
