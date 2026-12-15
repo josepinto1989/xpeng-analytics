@@ -17,3 +17,9 @@
 - ZIP em tmp/rc4 verificados, 133 ficheiros. Auditoria da árvore pública passou com 348 ficheiros. Ligações locais e revisão do manifesto verificadas. Arranque em tmp/rc4-validacao-local com cliente fictício validado. Processos parados. Sem acesso real ao Drive, publicação, alterações à 2.8 ou custos.
 - [Parecer](RC4_READINESS.md) CONDITIONAL GO só para validação. Provas em evidence/rc4-results.json e evidence/rc4-builds.json.
 - Próximo passo exato — abrir a opção 1 do arranque num perfil de testes e executar W1. Preparar o cliente de testes indicado em RC4_MANUAL.md e executar D1–D6. A partilha real do D5, o equipamento físico e as autorizações de publicação continuam pendentes.
+
+## 15/12/2026 · Staging publicado
+
+- RC4 preservada. RC5 cd7c12b67b56c7358c03fd28fded7869ea938351 em codex/rc5-staging-alerts corrige alertas de modelo e conflito PT/EN. Teste de regressão em web/scripts/test-i18n.mjs.
+- O alojamento externo foi eliminado. O aviso 61e9e08 foi substituído pelo staging público original no GitHub Pages. A aplicação usa o prefixo staging. no armazenamento, com Drive desligado. A origem do navegador é partilhada com produção. Ver [configuração atual](../STAGING.md).
+- Testes sintéticos públicos em tmp/rc5. Chrome XOS, conflito, integridade e recusas. Edge e Firefox incremento, reinício e resgate 3/2 fontes. Firefox precisou de repetir a abertura do painel após reinício. WebKit tablet e Chrome móvel emulados com toque. Curva PT/EN, confiança por teste separado. 58 contratos documentados com evidência anterior. Sem reprodução da anomalia do gráfico. 66 bloqueios simulados sem escrita. Drive real, Safari físico e leitor de ecrã pendentes. Sem autorização de produção.

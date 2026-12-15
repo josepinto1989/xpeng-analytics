@@ -14,11 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.repository == 'josepinto1989/xpeng-analytics' ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-       github.repository_owner != 'josepinto1989' && github.repository == vars.STAGING_REPOSITORY &&
-       github.event.repository.name == format('{0}.github.io', github.repository_owner))
+    if: github.repository == 'josepinto1989/xpeng-analytics-staging' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -47,11 +43,10 @@ jobs:
         run: pnpm --dir web test:phase-a
       - name: Build static site
         env:
-          VITE_GOOGLE_CLIENT_ID: ${{ github.repository == 'josepinto1989/xpeng-analytics' && (vars.GOOGLE_CLIENT_ID || '611550016094-iop2o1ramh912lc4lqtu51vitakro0h4.apps.googleusercontent.com') || '' }}
-          VITE_RELEASE_CHANNEL: ${{ github.repository == 'josepinto1989/xpeng-analytics' && 'production' || 'staging' }}
+          VITE_GOOGLE_CLIENT_ID: ""
+          VITE_RELEASE_CHANNEL: staging
         run: pnpm --dir web build
-      - name: Restrict the independent preview to local resources
-        if: github.repository != 'josepinto1989/xpeng-analytics'
+      - name: Require local resources and reject OAuth clients
         run: node web/scripts/prepare-staging.mjs web/dist
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

@@ -1,25 +1,25 @@
-# RC4 · Staging independente
+# XPENG Analytics · Staging público
 
-**Preparação local. Nada foi publicado.** A produção mantém `https://josepinto1989.github.io/xpeng-analytics/`. Não usar outro caminho desse domínio para testar. O navegador separa os dados por [origem](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy).
+[Experimentar no GitHub Pages](https://josepinto1989.github.io/xpeng-analytics-staging/) · [Código público](https://github.com/josepinto1989/xpeng-analytics-staging) · [Publicações](https://github.com/josepinto1989/xpeng-analytics-staging/actions/workflows/pages.yml)
 
-## Criar o endereço só após autorização
+A partir de 15/12/2026, o staging volta ao endereço original por decisão do proprietário. Esta configuração substitui as instruções de alojamento anteriores dos relatórios de auditoria.
 
-1. No GitHub, abre a fotografia de perfil → **Settings → Organizations → New organization**. Escolhe **Free**, um nome diferente de `josepinto1989` e um contacto. Por exemplo, `xpeng-analytics-test`, se disponível. Confirma a [criação da organização](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/creating-a-new-organization-from-scratch). Não atives serviços pagos.
-2. Na organização cria um repositório **público vazio**, com o nome exato `NOME.github.io`. O endereço será `https://NOME.github.io/`. Não configures domínio personalizado. Usa uma organização dedicada. Não copies históricos, pastas locais, configurações privadas ou credenciais.
-3. Em **Settings → Actions → General**, permite GitHub Actions e as ações necessárias do workflow (`actions/*` e `pnpm/action-setup`). Mantém a permissão geral de leitura. Só o trabalho de publicação recebe `pages: write` e `id-token: write`.
-4. Em **Settings → Secrets and variables → Actions → Variables → New repository variable**, cria `STAGING_REPOSITORY` com o valor literal `NOME/NOME.github.io`, substituindo NOME nas duas posições. Não cries `GOOGLE_CLIENT_ID`. Não registes esta origem na Google.
-5. Depois de confirmar o commit e de autorizar a transferência do código público, coloca a árvore revista no novo repositório, em `main`. Confere o proprietário antes de enviar. Não alteres o remoto da produção. Seleciona **Settings → Pages → Build and deployment → Source → GitHub Actions**. Se a opção ainda não aparecer, confirma que existe a branch principal. [Instruções do GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+## Dados locais
 
-## Publicação controlada
+O staging e a [versão estável](https://josepinto1989.github.io/xpeng-analytics/) partilham a origem do navegador. A separação é feita pela aplicação. O staging usa a base IndexedDB `staging.xpeng-analytics-local` e o prefixo `staging.` nas preferências. O mesmo se aplica à [recuperação](https://josepinto1989.github.io/xpeng-analytics-staging/recovery.html). A produção mantém os nomes originais. A proteção não equivale a uma fronteira de segurança entre domínios. Limpar os dados deste domínio pode afetar ambos os ambientes.
 
-Só com autorização específica, abre **Actions → Deploy GitHub Pages → Run workflow → main** no novo repositório. O [workflow](../.github/workflows/pages.yml) verifica o repositório, proprietário, branch e execução manual para staging. A qualidade pode correr em cada push. A produção original continua a publicar automaticamente ao atualizar main.
+Antes de fechar separadores de versões anteriores, exporta as sessões abertas. Abre uma cópia do teu histórico. Se precisares de isolamento total, usa um perfil de navegador separado.
 
-O build usa `base: "./"`, `VITE_RELEASE_CHANNEL=staging` e cliente Google vazio. `prepare-staging.mjs` recusa um identificador OAuth e limita os recursos da página à origem e dados locais. O fundo cartográfico remoto fica indisponível. Sem laboratório, analytics, telemetria da aplicação ou backend. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) regista endereços IP para segurança. Usar repositório público e runner Linux normal no plano gratuito, sem extras pagos.
+## Publicação reproduzível
 
-Confirma em perfil vazio o servidor distinto, a faixa **Staging**, versão, histórico vazio, Drive indisponível, ausência de pedidos externos ao abrir percursos e `/recovery.html`. Compara os ficheiros com o manifesto do build aprovado antes de distribuir o endereço. Se uma recompilação mudar os hashes, revê essa diferença. Para reverter, usa a última revisão aprovada deste canal ou um aviso estático. Não uses o pacote de produção.
+O [workflow de Pages](../.github/workflows/pages.yml) aceita apenas main no repositório público de staging. Corre os testes, compila com VITE_RELEASE_CHANNEL=staging e VITE_GOOGLE_CLIENT_ID vazio, verifica a ausência de cliente OAuth e restringe os recursos da página. Publica apenas web/dist. A produção tem repositório próprio.
 
-## Retirar o staging antigo
+Para reproduzir o build na raiz do repositório, usa Node 22 e pnpm 11.25.0, com as duas variáveis acima.
 
-1. Após aprovação, desativa o workflow de publicação antigo em **Actions** e cancela publicações pendentes. Não alteres o repositório de produção.
-2. Em `josepinto1989/xpeng-analytics-staging` usa uma branch só com `index.html` e `404.html` do [aviso local](../tmp/rc4/retirement/). Em **Settings → Pages** seleciona a publicação a partir da raiz dessa branch. Verifica o caminho antigo e um endereço inexistente num perfil vazio. Não executar a aplicação antiga para testar.
-3. O aviso não contém scripts, recursos externos, pedidos de login, redirecionamentos ou instruções de limpeza. Uma aba já aberta pode continuar a gravar. Pedir exportação das sessões abertas antes de fechar. Retirar ligações antigas e manter o aviso ou despublicar posteriormente. Nunca usar limpeza do domínio partilhado.
+```sh
+pnpm install --dir web --frozen-lockfile
+pnpm --dir web build
+node web/scripts/prepare-staging.mjs web/dist
+```
+
+Para reverter, publica uma revisão de staging validada com a mesma separação de dados ou um aviso estático sem scripts. Nunca reponhas a RC2 neste endereço.

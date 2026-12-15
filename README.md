@@ -2,7 +2,11 @@
   <img src="web/public/assets/xpeng-analytics-mark-minimal.png" width="88" alt="XPENG Analytics logo">
 </p>
 
-<h1 align="center">XPENG Analytics</h1>
+<h1 align="center">XPENG Analytics · Staging</h1>
+
+**[Open the public beta on GitHub Pages](https://josepinto1989.github.io/xpeng-analytics-staging/)** · [Build and storage separation](docs/STAGING.md) · [Deployment workflow](.github/workflows/pages.yml)
+
+This repository contains the beta source. Google Drive is disabled here. Keep a separate copy of your history. The stable release is linked below.
 
 <p align="center">
   Turn your XPENG Data Act export into useful, private vehicle insights.<br>
