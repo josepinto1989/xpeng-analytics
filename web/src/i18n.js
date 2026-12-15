@@ -671,7 +671,18 @@ export const translations = {
 
 export const defaultLocale = () => "en";
 
-for (const [locale, copy] of Object.entries(simpleCopy)) Object.assign(translations[locale], copy);
+for (const [locale, copy] of Object.entries(simpleCopy)) {
+  const messages = Object.assign(translations[locale], copy);
+  // Dashboard alerts use error_<worker code>. Reuse the import and storage messages.
+  Object.assign(messages, {
+    error_vehicle_mismatch: messages.vehicleMismatch,
+    error_persistent_history_conflict: messages.historyConflict,
+    error_missing_raw_sources: messages.driveRefreshCoverageUnavailable,
+    error_cancelled: messages.errorCancelled,
+    error_invalid_selection: messages.errorInvalidSelection,
+    error_multiple_histories: messages.errorMultipleHistories,
+  });
+}
 
 export function translator(locale) {
   const selected = translations[locale] ?? translations.en;
