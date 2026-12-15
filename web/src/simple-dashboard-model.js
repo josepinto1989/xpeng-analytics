@@ -7,7 +7,7 @@ export function periodRows(rows, range, field = "date") {
   return records(rows).filter((row) => inDateRange(row[field] || row.startedAtUtc, range));
 }
 
-export function simpleDistanceSeries(daily, range, expanded = false) {
+export function simpleDistanceSeries(daily, range, expanded = false, stationaryDays = []) {
   const observed = periodRows(daily, range).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) &&
     Number.isFinite(Date.parse(row.date)) && (hasValue(row.distanceKm) || hasValue(row.netEnergyKwh)));
   if (!observed.length) return null;
@@ -36,7 +36,17 @@ export function simpleDistanceSeries(daily, range, expanded = false) {
   }
   // Pair readings before grouping so a day without energy cannot dilute
   // consumption for the other days in a weekly or monthly bin.
-  for (const bin of bins.values()) bin.consumptionKwh100 = consumptionForDays(paired.get(bin));
+  const stationary = new Set(stationaryDays);
+  for (const bin of bins.values()) {
+    const records = paired.get(bin) || [];
+    bin.consumptionKwh100 = consumptionForDays(records);
+    // Never add synthetic rows to daily, period statistics or grouped totals.
+    if (resolution === 1 && stationary.has(bin.date) && !records.some(row => row.trips > 0) &&
+        (bin.distanceKm ?? 0) === 0 && (bin.netEnergyKwh ?? 0) === 0) {
+      bin.stationary = true;
+      bin.distanceKm = bin.netEnergyKwh = 0;
+    }
+  }
   return { rows: [...bins.values()], start, end, recordedDays: visible.length, canExpand, resolution,
     hasGaps: visible.some(row => row.gapCount > 0) };
 }

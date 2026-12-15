@@ -413,7 +413,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
   const distance = daily.some(row => finiteValue(row.distanceKm)) ? sum(daily, "distanceKm") : null, wall = sum(charges, "wallEnergyKwh"), battery = sum(charges, "batteryEnergyKwh");
   const displayDistanceUnit=distanceUnit(units.system), displayConsumptionUnit=consumptionUnit(units.system);
   const [expanded, setExpanded] = useState(false);
-  const series = simpleDistanceSeries(daily, {}, expanded);
+  const series = simpleDistanceSeries(daily, {}, expanded, data.quality?.stationaryDays);
   const dayLabel = (day) => dateText(`${day}T12:00:00`, locale);
   const chart = (series?.rows ?? []).map(row => ({
     ...row, distanceKm: distanceValue(row.distanceKm, units.system),
@@ -469,7 +469,7 @@ function Overview({ data, locale, t, period, maxDate, customRange, openSection, 
         action={<><span className="cockpit-coverage">✓ {series?.recordedDays ?? 0} {t("observedDaysLower")}</span>
           {series?.canExpand && <Button variant="quiet" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>{t("productDistanceFullToggle")}</Button>}</>}>
         {chart.length
-          ? <Chart height={330}><ComposedChart data={chart} margin={{top:22,right:18,left:-8,bottom:5}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="distance" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="consumption" orientation="right" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><Tip locale={locale}/><Legend wrapperStyle={{fontSize:10}}/><Bar yAxisId="distance" dataKey="distanceKm" name={`${t("dailyDistance")} (${displayDistanceUnit})`} fill="var(--pd-series-primary)" radius={[3,3,0,0]} maxBarSize={22}/><Line yAxisId="consumption" type="monotone" dataKey="consumptionDisplay" name={displayConsumptionUnit} stroke="var(--pd-series-secondary)" strokeDasharray="5 3" dot={seriesDots(chart, "consumptionDisplay")} strokeWidth={2.5}/></ComposedChart></Chart>
+          ? <Chart height={330}><ComposedChart data={chart} margin={{top:22,right:18,left:-8,bottom:5}}><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="label" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="distance" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><YAxis yAxisId="consumption" orientation="right" tick={{fill:"var(--muted)",fontSize:9}} axisLine={false} tickLine={false}/><Tooltip filterNull={false} content={<DailyTooltip rows={chart} advanced {...{ locale, t, units }}/>}/><Legend wrapperStyle={{fontSize:10}}/><Bar yAxisId="distance" dataKey="distanceKm" name={`${t("dailyDistance")} (${displayDistanceUnit})`} fill="var(--pd-series-primary)" radius={[3,3,0,0]} maxBarSize={22}/><Line yAxisId="consumption" connectNulls type="linear" dataKey="consumptionDisplay" name={displayConsumptionUnit} stroke="var(--pd-series-secondary)" strokeDasharray="5 3" dot={{ r: 2 }} strokeWidth={2.5}/></ComposedChart></Chart>
           : <ChartEmpty t={t}/>
         }
       </Panel>
@@ -534,17 +534,32 @@ function seriesDots(rows, key) {
   return isolated ? { r: 3 } : false;
 }
 
-function SimpleDistanceChart({ daily, locale, t, units }) {
+function DailyTooltip({ active, activeIndex, payload, rows, locale, t, units, advanced = false }) {
+  const row = rows[activeIndex] ?? payload?.[0]?.payload;
+  if (!active || !row) return null;
+  const label = day => dateText(day + "T12:00:00", locale);
+  const distance = advanced ? row.distanceKm : distanceValue(row.distanceKm, units.system);
+  const missing = t("overviewMissing");
+  return <div className="daily-tooltip" style={{ background: "var(--panel)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: 10, padding: 10 }}>
+    <strong>{label(row.date)}{row.end !== row.date && " – " + label(row.end)}</strong>
+    {row.stationary && <div>{t("overviewStationary")}</div>}
+    <div>{t("distance")} · {distance == null ? missing : num(distance, locale, 2) + " " + distanceUnit(units.system)}</div>
+    <div>{t("netEnergy")} · {row.netEnergyKwh == null ? missing : num(row.netEnergyKwh, locale, 3) + " kWh"}</div>
+    {advanced && !row.stationary && <div>{consumptionUnit(units.system)} · {row.consumptionDisplay == null ? missing : num(row.consumptionDisplay, locale, 2)}</div>}
+  </div>;
+}
+
+function SimpleDistanceChart({ daily, locale, t, units, stationaryDays }) {
   const [expanded, setExpanded] = useState(false);
   const coverageId = useId();
-  const series = useMemo(() => simpleDistanceSeries(daily, {}, expanded), [daily, expanded]);
+  const series = useMemo(() => simpleDistanceSeries(daily, {}, expanded, stationaryDays), [daily, expanded, stationaryDays]);
   if (!series) return null;
   const { rows, start, end, canExpand, resolution, recordedDays } = series;
   const unit = distanceUnit(units.system);
   const hasEnergy = rows.some((row) => row.netEnergyKwh !== null);
   const label = (day) => dateText(`${day}T12:00:00`, locale);
   const tickLabel = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
-  const ranges = new Map(rows.map((row) => [row.date, row.end]));
+
   const coverage = `${start === end ? label(start) : `${label(start)} – ${label(end)}`} · ${t(recordedDays === 1 ? "productDistanceOneDay" : "productDistanceObservedDays").replace("{count}", num(recordedDays, locale, 0))}`;
   const bucketLabel = resolution === 1 ? "productDistanceEnergy" : "productDistanceEnergyGrouped";
   return <div className="simple-mini-chart simple-distance-chart" role="group" aria-label={t("v3DistanceChart")} aria-describedby={coverageId}>
@@ -558,9 +573,9 @@ function SimpleDistanceChart({ daily, locale, t, units }) {
       <XAxis dataKey="date" tickFormatter={(day) => tickLabel.format(new Date(`${day}T12:00:00`))} minTickGap={30} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
       <YAxis yAxisId="distance" width={36} tick={{ fontSize: 10, fill: "var(--muted)" }}/>
       {hasEnergy && <YAxis yAxisId="energy" orientation="right" width={38} tick={{ fontSize: 10, fill: "var(--muted)" }}/>}
-      <Tip locale={locale} labelFormatter={(day) => ranges.get(day) && ranges.get(day) !== day ? `${label(day)} – ${label(ranges.get(day))}` : label(day)}/>
+      <Tooltip filterNull={false} content={<DailyTooltip {...{ rows, locale, t, units }}/>}/>
       <Bar dataKey={(row) => row.distanceKm === null ? null : distanceValue(row.distanceKm, units.system)} yAxisId="distance" name={`${t("distance")} (${unit})`} fill="var(--pd-series-primary)" maxBarSize={24} radius={[3, 3, 0, 0]}/>
-      {hasEnergy && <Line dataKey="netEnergyKwh" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" dot={seriesDots(rows, "netEnergyKwh")}/>}
+      {hasEnergy && <Line dataKey="netEnergyKwh" yAxisId="energy" name={`${t("netEnergy")} (kWh)`} stroke="var(--pd-series-secondary)" strokeWidth={2} strokeDasharray="5 3" connectNulls dot={{ r: 2 }}/>}
       <Legend wrapperStyle={{ fontSize: 11 }}/>
     </ComposedChart></Chart>
   </div>;
@@ -2087,7 +2102,7 @@ export default function Dashboard({ data, startingDashboardMode, onViewModeChang
     content = <React.Suspense fallback={<div className="section-empty">{t("loadingEngine")}</div>}>
       <SimpleDashboard {...shared} {...{ section, state, drive, persistence, openAdvanced, tools, onRequestRecordDetails }}
         openPage={openSection} openRecord={openRecord} openSettings={() => setSettingsOpen(true)} renderVehicle={renderVehicle}
-        renderDistance={(daily) => <SimpleDistanceChart {...{ daily, locale, t, units }}/>}
+        renderDistance={(daily) => <SimpleDistanceChart {...{ daily, locale, t, units }} stationaryDays={data.quality?.stationaryDays}/>}
         renderJourney={(journey, showMap) => <JourneyDetailSection selected={journey} trips={data.trips} {...{ locale, t, units, showMap }} mode="simple"/>}
         renderCharge={(charge) => <SimpleTwoLineChart series={sampleTimeline(safe(charge.series), 220)} xKey="elapsedMinutes"
           title={t("v3ChargeChart")} locale={locale} t={t} pending={charge.detailLoaded === false && !charge.detailLoadFailed && !detailTransportFailed}

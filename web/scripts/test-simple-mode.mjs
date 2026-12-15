@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { stationaryDays } from "../src/engine/native-engine.js";
 import { initialDashboardMode, pageForMode, readPreference, simplePages } from "../src/dashboard-preferences.js";
 import { consumptionForDays, dashboardPeriod, estimatedRangeFor, efficiencyForCharges, comparedWithTypical, shiftDay } from "../src/dashboard-metrics.js";
 import { chargingCosts, coveredPreviousPeriod, simpleDistanceSeries, simplePeriodModel, observedEnergy } from "../src/simple-dashboard-model.js";
@@ -136,3 +137,20 @@ for (const n of [7, 15, 30, 60, 90]) {
   assert(result.rows.every(d => d.netEnergyKwh === 3 && d.consumptionKwh100 === 15));
 }
 console.log("Simple Mode preferences, navigation, shared calculations, translations and incomplete data passed.");
+
+// Isolated missing readings do not imply driving or a stationary day.
+const evidence = (odo, speed) => stationaryDays({
+  time: [0,1,2,3], columns: { odometer_km: odo, speed_kmh: speed },
+}, i => ({date: ["before","idle","idle","after"][i]}));
+assert.deepEqual(evidence([10,10,NaN,10], [0,0,NaN,0]), ["idle"]);
+assert.deepEqual(evidence([10,10,10,11], [0,0,0,0]), []);
+assert.deepEqual(evidence([10,10,10,10], [0,0,1,0]), []);
+assert.deepEqual(evidence([10,10,10,10], [0,NaN,NaN,0]), []);
+assert.deepEqual(evidence([10,10,10,NaN], [0,0,0,0]), []);
+const corrected = simpleDistanceSeries(readings, {}, false, [observations[2].date, observations[3].date]);
+assert.equal(corrected.recordedDays, series.recordedDays);
+assert.deepEqual(corrected.rows.map(d => d.netEnergyKwh), [3,0,0,null,-1]);
+assert.deepEqual(corrected.rows.map(d => d.consumptionKwh100), [15,0,null,null,-5]);
+assert.deepEqual(corrected.rows.map(d => !!d.stationary), [false,false,true,false,false]);
+assert.equal(readings.length, 4);
+console.log("Overview stationary evidence, unavailable days and unchanged statistics passed");

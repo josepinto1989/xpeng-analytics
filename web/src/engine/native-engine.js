@@ -916,6 +916,39 @@ function advanced(operation, energy, status, local) {
   };
 }
 
+// Overview only. Require stationary samples and unchanged odometer
+// readings on both sides of the entire local day. Missing days, partial
+// boundary days and gaps with unknown mileage remain unclassified.
+export function stationaryDays(operation, local = timeContext()) {
+  const { time, columns: { speed_kmh: speed, odometer_km: odo } } = operation;
+  if (!speed || !odo) return [];
+  const dates = [];
+  let start = 0;
+  while (start < time.length) {
+    const date = local(time[start]).date;
+    let end = start + 1;
+    while (end < time.length && local(time[end]).date === date) end++;
+    let before = start - 1, after = end;
+    while (before >= 0 && !finite(odo[before])) before--;
+    while (after < time.length && !finite(odo[after])) after++;
+    const km = odo[before];
+    if (km > 0 && finite(km) && odo[after] === km) {
+      let stopped = false, stable = false, consistent = true;
+      for (let i = start; i < end; i++) {
+        if ((finite(speed[i]) && speed[i] !== 0) || (finite(odo[i]) && odo[i] !== km)) {
+          consistent = false;
+          break;
+        }
+        stopped ||= speed[i] === 0;
+        stable ||= odo[i] === km;
+      }
+      if (consistent && stopped && stable) dates.push(date);
+    }
+    start = end;
+  }
+  return dates;
+}
+
 function dailyTotals(trips, journeys, charges) {
   const days = new Map();
   function day(date) {
@@ -972,7 +1005,7 @@ export function buildSnapshot(state, report = () => {}, compact = false) {
   for (const [family, stream] of Object.entries(state.streams)) { if (stream.stats.duplicates) qualityEvents.push({ family, field: null, rule: "duplicate_timestamp", severity: "low", affectedRows: stream.stats.duplicates, totalRows: stream.stats.inputRows }); if (stream.stats.invalidTimers) qualityEvents.push({ family, field: "timer", rule: "invalid_timer", severity: "high", affectedRows: stream.stats.invalidTimers, totalRows: stream.stats.inputRows }); if (stream.stats.wasUnsorted) qualityEvents.push({ family, field: "timer", rule: "unsorted_rows", severity: "low", affectedRows: 1, totalRows: stream.stats.inputRows }); for (const [field, count] of Object.entries(stream.stats.invalidFields || {})) qualityEvents.push({ family, field, rule: "invalid_values", severity: "low", affectedRows: count, totalRows: stream.stats.inputRows }); }
   const distance = sum(trips, "distanceKm"), net = sum(trips, "netEnergyKwh"), wall = sum(charges, "wallEnergyKwh"), batteryEnergy = sum(charges, "batteryEnergyKwh");
   report(96, "native_snapshot", "Preparing dashboard");
-  return { format: "xpeng-analytics-dashboard/v2", generatedAtUtc: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local", overview: { activeDays: daily.filter((row) => row.trips || row.charges).length, tripCount: trips.length, journeyCount: journeyRows.length, chargeCount: charges.length, distanceKm: rounded(distance), drivingHours: sum(daily, "drivingSeconds") / 3600, netEnergyKwh: rounded(net), regeneratedKwh: rounded(sum(trips, "regeneratedKwh")), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...trips.map((row) => row.maxSpeedKmh || 0)), 1), wallEnergyKwh: rounded(wall), batteryEnergyKwh: rounded(batteryEnergy), chargeEfficiencyPct: rounded(wall ? batteryEnergy / wall * 100 : NaN, 1), maxChargePowerKw: rounded(Math.max(...charges.map((row) => row.maxPowerKw || 0)), 1), firstUtc: trips.at(0)?.startedAtUtc || null, lastUtc: trips.at(-1)?.endedAtUtc || null }, daily, trips: trips.slice().reverse(), journeys: enrichedJourneyRows.slice().reverse(), journeyGroups: validateJourneyGroups(state.journeyGroups), charges: charges.slice().reverse(), driving: { speed: advancedData.speed, pedal: advancedData.pedal, gg: advancedData.gg, events: advancedData.events, contexts }, battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: parking.reverse(), daily: advancedData.batteryDaily, rangeSamples: advancedData.rangeSamples, tyres: advancedData.tyres }, activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: advancedData.heatmap }, gps: gpsData.gps, customCharts: validateCustomCharts(state.customCharts), quality: { edges: {
+  return { format: "xpeng-analytics-dashboard/v2", generatedAtUtc: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local", overview: { activeDays: daily.filter((row) => row.trips || row.charges).length, tripCount: trips.length, journeyCount: journeyRows.length, chargeCount: charges.length, distanceKm: rounded(distance), drivingHours: sum(daily, "drivingSeconds") / 3600, netEnergyKwh: rounded(net), regeneratedKwh: rounded(sum(trips, "regeneratedKwh")), consumptionKwh100: rounded(distance ? net / distance * 100 : NaN), maxSpeedKmh: rounded(Math.max(...trips.map((row) => row.maxSpeedKmh || 0)), 1), wallEnergyKwh: rounded(wall), batteryEnergyKwh: rounded(batteryEnergy), chargeEfficiencyPct: rounded(wall ? batteryEnergy / wall * 100 : NaN, 1), maxChargePowerKw: rounded(Math.max(...charges.map((row) => row.maxPowerKw || 0)), 1), firstUtc: trips.at(0)?.startedAtUtc || null, lastUtc: trips.at(-1)?.endedAtUtc || null }, daily, trips: trips.slice().reverse(), journeys: enrichedJourneyRows.slice().reverse(), journeyGroups: validateJourneyGroups(state.journeyGroups), charges: charges.slice().reverse(), driving: { speed: advancedData.speed, pedal: advancedData.pedal, gg: advancedData.gg, events: advancedData.events, contexts }, battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: parking.reverse(), daily: advancedData.batteryDaily, rangeSamples: advancedData.rangeSamples, tyres: advancedData.tyres }, activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: advancedData.heatmap }, gps: gpsData.gps, customCharts: validateCustomCharts(state.customCharts), quality: { stationaryDays: stationaryDays(operation, local), edges: {
     driving: activeEdges(operation, "speed_kmh", MOVING - .001),
     charging: activeEdges(energy, "charge_power_kw", CHARGE_POWER),
   }, coverage: Object.entries(state.streams).map(([family, stream]) => { const emptyColumns = stream.stats?.emptyColumns || [], availableColumns = Object.keys(stream.columns).filter((column) => !emptyColumns.includes(column)); return { family, rows: stream.time.length, firstUtc: iso(stream.time[0]), lastUtc: iso(stream.time.at(-1)), totalColumns: Object.keys(stream.columns).length, availableColumns, emptyColumns, unknownColumns: stream.stats?.unknownColumns || [] }; }), events: qualityEvents }, imports: state.imports, rawArchives: normaliseRawArchiveRegistry(state.rawArchives, state.imports), gpsImports: state.gpsImports || [] };
@@ -1407,7 +1440,7 @@ function combineSnapshots(shards, metadata = {}) {
     battery: { capacityKwh: rounded(median(health.map((row) => row.capacityKwh))), latestRelativeSohPct: health.at(-1)?.relativeSohPct ?? null, qualifiedCharges: health.length, history: health, parking: rows(["battery", "parking"]).sort((a, b) => String(b.startedAtUtc).localeCompare(String(a.startedAtUtc))), daily: uniqueRows(rows(["battery", "daily"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))), rangeSamples: rows(["battery", "rangeSamples"]), tyres: uniqueRows(rows(["battery", "tyres"]), "date").sort((a, b) => String(a.date).localeCompare(String(b.date))) },
     activity: { monthly: [...monthly.values()].map((row) => ({ ...row, distanceKm: rounded(row.distanceKm), netEnergyKwh: rounded(row.netEnergyKwh) })), weekday: weekday.map((row) => ({ ...row, distanceKm: rounded(row.distanceKm) })), hours, heatmap: rows(["activity", "heatmap"]) },
     gps: { tracks: gpsTracks, matchedCount: journeys.filter((row) => row.gps).length, matchedTripCount: mappedTripIds.size, duplicateCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.duplicateCount || 0), 0), ignoredTrackCount: snapshots.reduce((total, snapshot) => total + Number(snapshot.gps?.ignoredTrackCount || 0), 0), diagnosticCounts: { partial: gpsTracks.filter((row) => row.partialMatch).length, sparse: gpsTracks.filter((row) => row.sparseRecording).length, clockAdjusted: gpsTracks.filter((row) => Number(row.clockOffsetMinutes)).length } },
-    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= ANALYSIS_VERSION) ? ANALYSIS_VERSION : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])), pendingExposureMonths: shards.filter((shard) => !shard.summary.quality?.batteryExposureReady && shard.summary.battery?.daily?.length).map((shard) => shard.key) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
+    customCharts: validateCustomCharts(metadata.customCharts), ownership: validateOwnershipMetadata(metadata.ownership), quality: { stationaryDays: rows(["quality", "stationaryDays"]), analysisVersion: shards.every((shard) => Number(shard.summary?.quality?.analysisVersion || 0) >= ANALYSIS_VERSION) ? ANALYSIS_VERSION : 1, coverage, events: combineQualityEvents(rows(["quality", "events"])), pendingExposureMonths: shards.filter((shard) => !shard.summary.quality?.batteryExposureReady && shard.summary.battery?.daily?.length).map((shard) => shard.key) }, imports: metadata.imports || [], rawArchives: normaliseRawArchiveRegistry(metadata.rawArchives, metadata.imports), gpsImports: metadata.gpsImports || [], storage: { segmented: true, months: shards.length },
   };
 }
 
@@ -1819,6 +1852,12 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
       const raw = await importLegacyHistory(payloadBytes, report);
       summary = compactSnapshot(buildSnapshot(raw, report, true));
       summary.quality = { ...summary.quality, intervalCoverage: true, intervalVersion: INTERVAL_VERSION, analysisVersion: ANALYSIS_VERSION, consumptionCurveReady: true, batteryExposureReady: true };
+    } else if (!Array.isArray(quality.stationaryDays)) {
+      // Older compact indices only list active days. Inspect the verified
+      // payload when parked telemetry exists outside the driving calendar.
+      const driven = new Set(summary.daily.filter(day => day.trips).map(day => day.date));
+      quality.stationaryDays = summary.battery?.daily?.some(day => !driven.has(day.date))
+        ? stationaryDays((await importLegacyHistory(payloadBytes, report)).streams.operation) : [];
     }
     shards.push({ key: record.key, rawBytes: Number(record.rawBytes || 0), summary, payload });
     report(8 + (index + 1) / manifest.shards.length * 86, "history_read", record.key);
