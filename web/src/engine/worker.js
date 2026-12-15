@@ -158,6 +158,7 @@ async function handle(message) {
     clearDetailCache();
     progress(2, "drive_history_refresh", "Reading the existing history");
     historyRefreshContext = await beginHistoryRebuild(message.history, (percent, _phase, detail) => guardedProgress(2 + percent * .06, "drive_history_refresh", detail));
+    historyRefreshContext.reduced = message.reduced === true;
     self.postMessage({ type: "history_refresh_ready" });
     return;
   }

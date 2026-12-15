@@ -488,6 +488,10 @@ original.
 
 #### Arquivar os ZIPs XPENG originais
 
+**Reprocessar um histórico otimizado.** Um indicador como 4/30 significa que há quatro ZIP correspondentes a 30 importações registadas. Se as datas abrangerem o período, podes autorizar a tentativa. A aplicação verifica as medições, viagens e percursos GPS antes de aceitar o resultado. Se a validação falhar, continua a usar o histórico atual. Guarda uma cópia portátil e revê o resultado antes de gravar no Drive.
+
+**Otimizar ZIP originais** está disponível na área do Drive quando há vários ZIP. A aplicação também propõe a verificação depois de arquivar ZIP sobrepostos. Dá preferência a um dia de sobreposição e pede autorização para descarregar e comparar os originais. Só propõe remover ZIP cujas linhas completas dos CSV reconhecidos existem nos ficheiros a manter. Confirma a conta e a lista antes de autorizar a passagem para o lixo do Drive. Guarda cópias separadas se precisares dos arquivos exatos. Os GPX e os históricos ficam de fora.
+
 Depois de ligares o Drive, podes ativar separadamente **Arquivar os ZIPs
 originais da XPENG**. Cada ZIP reconhecido e importado com sucesso é então
 copiado sem alterações para `XPENG Analytics/Raw Files`. A

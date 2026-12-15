@@ -1,3 +1,4 @@
+import { rawCandidates, verifyCandidates } from "./drive-optimisation.js";
 import SupportLink from "./SupportLink.jsx";
 import { staging, storageKey } from "./environment.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -554,7 +555,7 @@ export default function App() {
           // Re-open this exact export in the candidate worker before downloading
           // anything. The current worker stays alive until validation and commit.
           queue.recovery = blob;
-          stageHistoryWorkerRef.current("native", { type: "refresh_history_begin", history: blob });
+          stageHistoryWorkerRef.current("native", { type: "refresh_history_begin", history: blob, reduced: queue.reduced });
           return;
         }
         if (purpose === "persist") {
@@ -872,6 +873,7 @@ export default function App() {
             workerRef.current.postMessage({ type: "set_raw_archives", updates: registryUpdates });
           }
           setDrive((current) => ({ ...current, originals: archived?.originals || current.originals, gpsOriginals: archivedGps?.gpsOriginals || current.gpsOriginals, originalArchiveBusy: false, originalArchiveError: null }));
+          if (archived?.originals && driveClientRef.current.context() === archiveSession) await optimiseRaw(archived.originals, true);
         } catch (archiveError) {
           console.error("Could not archive the original XPENG export:", archiveError);
           clearDriveConsent();
@@ -1254,7 +1256,7 @@ export default function App() {
         ...pending.rawFiles.map((source) => ({ ...source, kind: "xpeng" })),
         ...pending.gpsFiles.map((source) => ({ ...source, kind: "gps" })),
       ];
-      driveRefreshQueueRef.current = { sources, index: 0, downloading: false };
+      driveRefreshQueueRef.current = { sources, reduced: pending.reduced, index: 0, downloading: false };
       workerRef.current.postMessage({ type: "export_history", purpose: "refresh_recovery" });
     } catch (driveError) {
       failDriveHistoryRefresh(driveError);
@@ -1348,6 +1350,51 @@ export default function App() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (driveError) {
       setDrive((current) => ({ ...current, error: driveError.code || "driveDownload" }));
+    }
+  };
+
+  const optimiseRaw = async (originals, automatic = false) => {
+    const client = driveClientRef.current, session = client.context();
+    const imports = snapshotRef.current?.imports;
+    if (!session || !imports || (!automatic && (busy || drive.busy || drive.originalArchiveBusy))) return;
+    const candidates = rawCandidates(imports, originals);
+    if (!candidates.length) {
+      if (!automatic) window.alert(t("optimiseNone"));
+      return;
+    }
+    const label = client.identity().emailAddress || client.identity().permissionId;
+    const check = () => {
+      if (client.context() !== session || snapshotRef.current?.imports !== imports)
+        throw Object.assign(new Error("Session changed"), { code: "driveReconnect" });
+    };
+    if (!window.confirm(label + "\n\n" + t("optimiseCheck"))) return;
+    setProgress({ percent: 5, phase: "drive_original_archive", detail: t("optimiseRaw") });
+    setBusy(true);
+    setDrive(current => ({ ...current, originalArchiveBusy: true, originalArchiveError: null }));
+    try {
+      const verified = await verifyCandidates(client, candidates, check);
+      if (!verified.length) { window.alert(t("optimiseNone")); return; }
+      const names = verified.map(({ file }) => file.name + " · " + file.digest.slice(0, 12)).join("\n");
+      if (!window.confirm(label + "\n\n" + t("optimiseTrash") + "\n" + names)) return;
+      for (const candidate of verified) {
+        check();
+        await client.retireRaw(candidate);
+        check();
+        const { file } = candidate;
+        const updates = [{ sha256: file.digest, driveStatus: "retired", driveFileId: null,
+          driveUpdatedAtUtc: new Date().toISOString() }];
+        workerRef.current.postMessage({ type: "set_raw_archives", updates });
+        setDrive(current => ({ ...current, originals: current.originals.filter(f => f.id !== file.id) }));
+      }
+    } catch (error) {
+      clearDriveConsent();
+      setDrive(current => ({ ...current, originalArchiveError: error.code || "driveOriginalDeleteError" }));
+    } finally {
+      setDrive(current => ({ ...current, originalArchiveBusy: false }));
+      if (!automatic) {
+        setProgress({ percent: 100, phase: "complete" });
+        setBusy(false);
+      }
     }
   };
 
@@ -1494,7 +1541,7 @@ export default function App() {
       <h2 id="drive-refresh-title">{t("driveRefreshTitle")}</h2>
       <p>{t("driveRefreshBody")}</p>
       <div className="drive-refresh-summary"><span><strong>{driveRefreshPrompt.rawFiles.length}/{driveRefreshPrompt.required}</strong>{t("driveRefreshRawFiles")}</span><span><strong>{driveRefreshPrompt.gpsFiles.length}</strong>{t("driveRefreshGpsFiles")}</span></div>
-      {driveRefreshPrompt.coversDates && <p>{t("refreshDates")}</p>}
+      {driveRefreshPrompt.coversDates && <p>{t(driveRefreshPrompt.reduced ? "refreshReduced" : "refreshDates")}</p>}
       {driveRefreshPrompt.canRefresh ? <p className="drive-refresh-warning">{t("driveRefreshWarning")}</p> : <p className="drive-refresh-warning is-error">{t(driveRefreshPrompt.rawFiles.length?"driveRefreshCoverageUnavailable":"driveRefreshUnavailable")}</p>}
       <div className="drive-refresh-actions">
         <button type="button" autoFocus className="secondary-button" onClick={()=>setDriveRefreshPrompt(null)}>{t("driveOpenWithoutRefresh")}</button>
@@ -1532,7 +1579,7 @@ export default function App() {
       onToggleImportReminder={toggleImportReminder}
       onSetImportReminderDays={changeImportReminderDays}
       onForgetSavedHistory={forgetSavedHistory}
-      drive={{ ...drive, onRefresh: workerModeRef.current === "native" ? () => checkRefresh(true) : null }}
+      drive={{ ...drive, onOptimise: () => optimiseRaw(drive.originals), onRefresh: workerModeRef.current === "native" ? () => checkRefresh(true) : null }}
       onConnectDrive={connectGoogleDrive}
       onSaveDrive={saveGoogleDrive}
       onOpenDrive={openGoogleDrive}

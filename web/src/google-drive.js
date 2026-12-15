@@ -155,6 +155,7 @@ export function createGoogleDriveClient({
     uploadOriginalExport: invoke("uploadOriginalExport"),
     uploadGpsExport: invoke("uploadGpsExport"),
     downloadOriginalExport: invoke("downloadOriginalExport"),
+    retireRaw: invoke("retireRaw"),
     deleteOriginalExport: invoke("deleteOriginalExport"),
     uploadHistory: invoke("uploadHistory"),
     downloadHistory: invoke("downloadHistory"),
@@ -495,6 +496,31 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     return { file, blob: await content.blob() };
   };
 
+  // Recheck the live bytes and parent of every participant after confirmation.
+  // Never rely solely on the appProperties supplied by a previous upload.
+  const retireRaw = async ({ file, keep }) => {
+    if (!keep.length || keep.some(other => other.id === file.id)) throw new Error("history_integrity");
+    return guard.run("originalFolderId", async ({ id, write, confirm }) => {
+      for (const source of [...keep, file]) {
+        await confirm(source.id);
+        const response = await transport(`${DRIVE_API}/files/${encodeURIComponent(source.id)}?fields=id,parents,trashed,appProperties,sha256Checksum`, { cache: "no-store" });
+        const current = await response.json();
+        if (current.id !== source.id || current.trashed !== false || current.parents?.length !== 1 ||
+            current.parents[0] !== id || current.appProperties?.[ORIGINAL_ARCHIVE_PROPERTY] !== "1" ||
+            current.appProperties[GPS_ARCHIVE_PROPERTY] || current.appProperties[HISTORY_APP_PROPERTY] ||
+            current.appProperties[ORIGINAL_DIGEST_PROPERTY] !== source.digest ||
+            !/^[a-f0-9]{64}$/.test(source.digest) || current.sha256Checksum !== source.digest) {
+          throw Object.assign(new Error("Original changed"), { code: "driveFileMissing" });
+        }
+      }
+      const result = await write(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }),
+      });
+      const moved = await result.json();
+      if (moved.id !== file.id || moved.trashed !== true) throw new Error("history_integrity");
+    }, { create: false, existing: file.id });
+  };
+
   const deleteOriginalExport = async (fileId) => {
     const row = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,trashed,appProperties`);
     const file = await row.json();
@@ -583,6 +609,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     uploadOriginalExport,
     uploadGpsExport,
     downloadOriginalExport,
+    retireRaw,
     deleteOriginalExport,
     uploadHistory,
     downloadHistory,

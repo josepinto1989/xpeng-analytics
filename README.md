@@ -13,7 +13,7 @@ Free, open-source and independent. This community project is unofficial and has 
 
 <p align="center">
   <a href="https://josepinto1989.github.io/xpeng-analytics/"><img alt="Open XPENG Analytics" src="https://img.shields.io/badge/open_XPENG_Analytics-00a77e?style=for-the-badge"></a>
-  <img alt="Latest release" src="https://img.shields.io/badge/release-v3.0.0-00a77e?style=for-the-badge">
+  <img alt="Latest release" src="https://img.shields.io/badge/release-v3.0.1-00a77e?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/josepinto1989/xpeng-analytics?style=for-the-badge&color=667f7d"></a>
 </p>
 
@@ -29,7 +29,7 @@ Free, open-source and independent. This community project is unofficial and has 
 
 ## Why this exists
 
-Read the [3.0 release notes](docs/RELEASE_NOTES_3.0.md) before updating from 2.8.
+Read the [3.0.1 release notes](docs/RELEASE_NOTES_3.0.1.md) before updating from 2.8.
 The user guide is available in [English](docs/USER_GUIDE.md) and [Português](docs/USER_GUIDE.pt-PT.md).
 
 XPENG's Data Act export contains a surprising amount of useful information,
@@ -196,6 +196,7 @@ Read the full [privacy notes](PRIVACY.md), [security guidance](SECURITY.md), and
 
 | Document | Purpose |
 | --- | --- |
+| [v3.0.1 release notes](docs/RELEASE_NOTES_3.0.1.md) | Reprocess optimized 2.8 archives and reduce redundant ZIP storage |
 | [v3.0.0 release notes](docs/RELEASE_NOTES_3.0.md) | Simple and Advanced views, safe history updates, Drive controls and recovery |
 | [v2.8.0 release notes](docs/RELEASE_NOTES_2.8.0.md) | Practical intelligence, ownership tools, route analysis, visual refinement, and advanced CSV exports |
 | [User guide](docs/USER_GUIDE.md) | Complete English instructions for using the application |

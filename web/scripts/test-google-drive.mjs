@@ -33,9 +33,17 @@ const gpsPayload = new Blob(["<gpx><trk/></gpx>"], { type: "application/gpx+xml"
 Object.defineProperty(gpsPayload, "name", { value: "route-2026-10-26.gpx" });
 
 const jsonResponse = (value, init = {}) => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json", ...(init.headers || {}) }, ...init });
+let changedChecksum = false;
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url: String(url), method: options.method || "GET", authorization: options.headers?.Authorization, body: options.body });
   assert.equal(options.headers?.Authorization, "Bearer unit-test-token");
+  if (options.cache === "no-store" && /\/files\/original-[12]$/.test(new URL(url).pathname)) {
+    const id = new URL(url).pathname.split("/").pop();
+    const meta = await privateFixture(url.replace(id+"?", "original-1?"), "unit", "folder-1", "original-folder-1").json();
+    const digest = (id === "original-1" ? "a" : "b").repeat(64);
+    return jsonResponse({ ...meta, id, appProperties: { xpengOriginalExport: "1", sourceSha256: digest },
+      sha256Checksum: changedChecksum ? "f".repeat(64) : digest });
+  }
   if (options.cache === "no-store") return privateFixture(url, "unit", folderCreated && "folder-1", originalFolderCreated && "original-folder-1", gpsFolderCreated && "gps-folder-1");
   if (String(url).includes("/about?")) return jsonResponse({ user: { permissionId: "unit", displayName: "Test Driver", emailAddress: "synthetic-account" } });
   if (String(url).includes("/upload/drive/v3/files") && ["POST", "PATCH"].includes(options.method)) {
@@ -183,6 +191,16 @@ const originalDownload = await client.downloadOriginalExport("original-1");
 assert.deepEqual(new Uint8Array(await originalDownload.blob.arrayBuffer()), new Uint8Array(await originalPayload.arrayBuffer()));
 assert.equal((await client.deleteOriginalExport("original-1")).originals.length, 0);
 
+const retirement = { file: archived.file, keep: [{ id: "original-2", digest: "b".repeat(64) }] };
+await client.uploadOriginalExport(originalPayload, { sha256: originalDigest });
+changedChecksum = true;
+const writesBefore = calls.filter(r => r.method === "PATCH").length;
+await assert.rejects(client.retireRaw(retirement), e => e.code === "driveFileMissing");
+assert.equal(calls.filter(r => r.method === "PATCH").length, writesBefore);
+changedChecksum = false;
+await client.retireRaw(retirement);
+assert.equal(calls.filter(r => r.method === "PATCH").length, writesBefore + 1);
+assert.deepEqual(JSON.parse(calls.at(-1).body), { trashed: true });
 client.setArchiveGps(true);
 assert.equal(readGoogleDriveSettings(storage).archiveGps, false);
 const gpsDigest = "b".repeat(64);

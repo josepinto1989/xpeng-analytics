@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 — 2026-12-15
+
+- Restore reprocessing from optimized 2.8 ZIP collections, with measurement and GPS checks before activation.
+- Prefer one day of overlap for RAW retention. Compare complete CSV rows and require explicit confirmation before moving redundant ZIPs to Drive trash.
+- See [upgrade instructions](docs/RELEASE_NOTES_3.0.1.md).
+
 ## 3.0.0 — 2026-12-15
 
 - Google Drive remains enabled. Account switching and folder permissions were tested in simulation. Validation with two real accounts is pending.

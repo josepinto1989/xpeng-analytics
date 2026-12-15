@@ -23,8 +23,8 @@ export function rawSourcesCoverBackup(files, metadata, toleranceMs = DAY_MS) {
   return false;
 }
 
-// Dates are useful for display only. Match the exact input set in original
-// import order, excluding unrelated vehicles, later exports and duplicates.
+// Dates can qualify a candidate for verification, never for activation.
+// Match only known inputs in original import order.
 export function planHistoryRefresh(snapshot, originals, gpsOriginals) {
   function matching(records, files) {
     const byDigest = new Map(files.filter(f => f.id && /^[a-f0-9]{64}$/.test(f.digest)).map(f => [f.digest, f]));
@@ -33,9 +33,10 @@ export function planHistoryRefresh(snapshot, originals, gpsOriginals) {
   }
   const raw = matching(snapshot.imports || [], originals);
   const gps = matching(snapshot.gpsImports || [], gpsOriginals);
-  const canRefresh = raw.count > 0 && raw.files.length === raw.count;
-  return { rawFiles: raw.files, gpsFiles: gps.files, required: raw.count, canRefresh,
-    coversDates: rawSourcesCoverBackup(raw.files, {
-      coverageStartUtc: snapshot.overview?.firstUtc, coverageEndUtc: snapshot.overview?.lastUtc,
-    }) };
+  const coversDates = rawSourcesCoverBackup(raw.files, {
+    coverageStartUtc: snapshot.overview?.firstUtc, coverageEndUtc: snapshot.overview?.lastUtc,
+  });
+  const reduced = raw.files.length < raw.count;
+  const canRefresh = raw.files.length > 0 && (!reduced || coversDates);
+  return { rawFiles: raw.files, gpsFiles: gps.files, required: raw.count, canRefresh, coversDates, reduced };
 }

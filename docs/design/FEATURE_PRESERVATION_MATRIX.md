@@ -1,5 +1,9 @@
 # Matriz de preservação funcional · XPENG Analytics 3.0
 
+## 3.0.1 · ZIP do Drive
+
+Nos dois modos, a área de cópias do Drive permite otimizar os ZIP. A comparação requer consentimento e o envio para o lixo exige confirmação separada. O reprocessamento aceita conjuntos reduzidos após validação.
+
 ## 3.0.0 · Apoio voluntário
 
 O link Ko-fi mantém-se na entrada e nos rodapés. Nos dois modos, também está na barra lateral ou nas Definições em ecrãs compactos. Só abre por ação do utilizador.

@@ -214,6 +214,81 @@ async function entryStream(source, entry) {
   }));
 }
 
+// Compare complete records, including fields the analytics engine ignores.
+// Neither the date range nor agreement of dashboard totals proves redundancy.
+async function* originalRows(archive, family, vehicle) {
+  let last = -1;
+  for (const entry of archive.entries.filter(item => familyForName(item.name) === family)
+      .sort((a, b) => partOrder(a.name) - partOrder(b.name))) {
+    const stream = await entryStream(archive.blob, entry);
+    const reader = stream.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
+    let pending = "", header, timer, model, width;
+    try {
+      while (true) {
+        const { value = "", done } = await reader.read();
+        const lines = (pending + value).split("\n");
+        pending = done ? "" : lines.pop();
+        if (pending.length > 1048576) throw new Error("invalid_data");
+        for (const row of lines) {
+          const line = row.endsWith("\r") ? row.slice(0, -1) : row;
+          if (!line) continue;
+          if (/["\r]/.test(line)) throw new Error("invalid_data");
+          const fields = line.split(",");
+          if (!header) {
+            header = line;
+            const names = fields.map(field => field.trim().toLowerCase());
+            timer = names.indexOf("timer");
+            model = names.indexOf("vmodel");
+            width = fields.length;
+            if (timer < 0 || model < 0) throw new Error("invalid_data");
+            continue;
+          }
+          const time = Number(fields[timer]);
+          if (fields.length !== width || !fields[timer] || !Number.isSafeInteger(time) ||
+              time <= last || !fields[model].trim()) throw new Error("invalid_data");
+          last = time;
+          vehicle.model = compatibleModel(vehicle.model, fields[model]);
+          yield { time, header, line };
+        }
+        if (done) break;
+      }
+    } finally { await reader.cancel().catch(() => {}); }
+  }
+  if (last < 0) throw new Error("missing_raw_sources");
+}
+
+export async function verifyRawRedundancy(candidate, retained) {
+  if (!retained.length) return false;
+  const archives = [];
+  for (const { blob, digest } of [candidate, ...retained]) {
+    if (await sourceDigest(blob) !== digest) throw new Error("history_integrity");
+    const entries = (await listEntries(blob)).filter(e => e.uncompressedSize || !e.name.endsWith("/"));
+    if (entries.some(e => !familyForName(e.name))) return false;
+    archives.push({ blob, entries });
+  }
+  const vehicle = { model: "" };
+  for (const family of CSV_FAMILIES) {
+    const streams = archives.slice(1).map(a => originalRows(a, family, vehicle));
+    try {
+      const heads = await Promise.all(streams.map(s => s.next()));
+      for await (const row of originalRows(archives[0], family, vehicle)) {
+        let found = false;
+        for (let i = 0; i < streams.length; i++) {
+          while (!heads[i].done && heads[i].value.time < row.time) heads[i] = await streams[i].next();
+          const other = heads[i].value;
+          if (other?.time !== row.time) continue;
+          if (other.header !== row.header || other.line !== row.line) return false;
+          found = true;
+        }
+        if (!found) return false;
+      }
+      // Finish the streams so CRC, ordering and model checks cover every part.
+      for (const stream of streams) while (!(await stream.next()).done) { /* drain */ }
+    } finally { await Promise.all(streams.map(stream => stream.return())); }
+  }
+  return Boolean(vehicle.model);
+}
+
 function keepLast(time) {
   let sorted = true;
   for (let i = 1; i < time.length; i++) if (time[i] < time[i - 1]) { sorted = false; break; }
@@ -1770,7 +1845,16 @@ export async function finishHistoryRebuild(context, report = () => {}) {
   const { previous } = context;
   let rebuilt = context.rebuilt;
   const digests = new Set(rebuilt.imports.map(source => source.sha256));
-  if (!previous.imports.length || previous.imports.some(source => !digests.has(source.sha256))) throw new Error("missing_raw_sources");
+  if (!previous.imports.length || !digests.size) throw new Error("missing_raw_sources");
+  if (previous.imports.some(source => !digests.has(source.sha256))) {
+    // Older Drive retention kept a subset of imports. Only a staged, consented
+    // rebuild may use it. carryForwardGps verifies all streams, even without GPS.
+    if (!context.reduced || !previous.segmented || !previous.shards.length ||
+        !previous.model || previous.model.toUpperCase() !== rebuilt.model?.toUpperCase() ||
+        [...digests].some(hash => !previous.imports.some(row => row.sha256 === hash))) {
+      throw new Error("missing_raw_sources");
+    }
+  }
   if (!context.gpsCarried) rebuilt = await carryForwardGps(previous, rebuilt, report);
   // Reject even a fully covered timeline if edits would lose their targets.
   for (const [collection, id] of [["trips", "tripId"], ["journeys", "journeyId"], ["charges", "chargeId"]]) {
