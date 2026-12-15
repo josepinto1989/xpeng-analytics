@@ -24,7 +24,7 @@ export function rawArchiveRecord(source = {}, defaults = {}) {
     sourceEndUtc: iso(source.sourceEndUtc || source.coverageEndUtc || defaults.sourceEndUtc),
     importedAtUtc: iso(source.importedAtUtc || source.completedAtUtc || defaults.importedAtUtc) || new Date().toISOString(),
     driveStatus: ["pending", "retained", "retired", "not_archived"].includes(source.driveStatus) ? source.driveStatus : (defaults.driveStatus || "not_archived"),
-    driveFileId: typeof source.driveFileId === "string" ? source.driveFileId : (defaults.driveFileId || null),
+    driveFileId: source.driveStatus === "retired" ? null : typeof source.driveFileId === "string" ? source.driveFileId : (defaults.driveFileId || null),
     replacedBySha256: typeof source.replacedBySha256 === "string" ? source.replacedBySha256 : (defaults.replacedBySha256 || null),
     driveUpdatedAtUtc: iso(source.driveUpdatedAtUtc || defaults.driveUpdatedAtUtc),
   };

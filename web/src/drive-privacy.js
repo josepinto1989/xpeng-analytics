@@ -223,7 +223,7 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
 
   let generation = 0, writing = false;
   const cancel = () => { generation++; };
-  async function run(kind, operation, { create = true, existing, append = false } = {}) {
+  async function run(kind, operation, { create = true, existing, append = false, verifiedRetirement = false } = {}) {
     if (writing) throw Object.assign(new Error("Drive write in progress"), { code: "driveUpload" });
     writing = true;
     const ticket = generation;
@@ -235,7 +235,8 @@ export function driveWriteGuard({ api, send, check, owner, settings, persist, su
     const verify = async (key, pin, file) => {
       current();
       try {
-        const inspectDestination = append && create && !existing ? inspectUpload : inspect;
+        const verifiedRaw = verifiedRetirement && !create && existing && kind === "originalFolderId";
+        const inspectDestination = (append && create && !existing) || verifiedRaw ? inspectUpload : inspect;
         const folders = await inspectDestination(key, pin, file);
         current();
         return folders;

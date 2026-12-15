@@ -73,7 +73,7 @@ const complete = await E.addHistoryRebuildSource(partial, sources[1], "xpeng");
 const replacement = await E.importArchive(E.emptyState(), fixture(65, 40, Date.UTC(2026, 11, 12, 8) / 1000,
   { steady: true, chargeSeconds: 300, current: 29 }), "changed.zip");
 const changed = (await E.importArchive(replacement.state, sources[1], sources[1].name)).state;
-await assert.rejects(E.finishHistoryRebuild({ ...complete, rebuilt: { ...changed, imports: complete.rebuilt.imports } }), /missing_raw_sources/);
+await assert.rejects(E.finishHistoryRebuild({ ...complete, rebuilt: { ...changed, imports: complete.rebuilt.imports } }), /missing_raw_sources_value/);
 await assert.rejects(E.finishHistoryRebuild({ ...complete, reduced: true,
   rebuilt: { ...changed, imports: complete.rebuilt.imports.slice(0, 1) } }), /missing_raw_sources/);
 const xos = { id: "x", date: "2026-12-11", version: "XOS" };

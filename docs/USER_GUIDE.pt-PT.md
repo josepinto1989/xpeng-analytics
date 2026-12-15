@@ -454,8 +454,7 @@ Podes ativar **Atualizar automaticamente enquanto estiver ligado**. As
 importações XPENG/GPX e os My Charts guardados passam a atualizar a cópia
 durante essa sessão do browser. A Google pode pedir nova autorização depois de
 fechares o separador ou quando o token expirar. Desligar termina a ligação atual
-mas não elimina os ficheiros do Drive. Cada gravação cria um novo ficheiro.
-As versões anteriores ocupam espaço até as removeres. Confirma a conta e
+mas não elimina os ficheiros do Drive. Após verificar a gravação, a aplicação mantém as duas cópias mais recentes do mesmo histórico e envia as anteriores, incluindo as já existentes, para o lixo do Drive. Confere a soma de verificação do novo ficheiro, o modelo e as assinaturas das fontes. Cópias não verificáveis ficam guardadas. Confirma a conta e
 autoriza separadamente os envios de histórico, ZIP e GPS em cada ligação.
 As autorizações caducam ao substituir o histórico.
 
@@ -488,13 +487,15 @@ original.
 
 #### Arquivar os ZIPs XPENG originais
 
-Na versão 3.0.3, a aplicação usa o identificador da pasta ou procura-a pelo nome, como na 2.8. Verifica diretamente o destino do envio. Confirma em separado as partilhas das cópias antigas. Cada gravação cria uma nova versão do histórico.
+Na versão 3.0.4, a aplicação usa o identificador da pasta ou procura-a pelo nome, como na 2.8. Verifica diretamente o destino do envio. Confirma em separado as partilhas das cópias antigas. Cada gravação cria uma nova versão do histórico.
 
 **Se a sincronização parar**, exporta o histórico atual antes de recarregar. Confirma a conta ligada e mantém XPENG Analytics na raiz de O meu disco. Se a pasta já estiver privada, deixa-a onde está. Confirma também o acesso às subpastas e cópias anteriores. Tenta guardar manualmente. Se voltar a falhar, indica apenas o código entre parênteses, como `D-MAIN-SHARED`. O código identifica a verificação que falhou sem revelar a conta ou os identificadores dos ficheiros.
 
 **Reprocessar um histórico otimizado.** Um indicador como 4/30 significa que há quatro ZIP correspondentes a 30 importações registadas. Se as datas abrangerem o período, podes autorizar a tentativa. A aplicação verifica as medições, viagens e percursos GPS antes de aceitar o resultado. Se a validação falhar, continua a usar o histórico atual. Guarda uma cópia portátil e revê o resultado antes de gravar no Drive.
 
-**Otimizar ZIP originais** está disponível na área do Drive quando há vários ZIP. A aplicação também propõe a verificação depois de arquivar ZIP sobrepostos. Dá preferência a um dia de sobreposição e pede autorização para descarregar e comparar os originais. Só propõe remover ZIP cujas linhas completas dos CSV reconhecidos existem nos ficheiros a manter. Confirma a conta e a lista antes de autorizar a passagem para o lixo do Drive. Guarda cópias separadas se precisares dos arquivos exatos. Os GPX e os históricos ficam de fora.
+**Otimizar ZIP originais**
+
+Ao ativar o arquivo de ZIP, autorizas a descarga e comparação local automática após o arquivo. A aplicação prefere um dia de sobreposição. Só envia para o lixo ZIP cujas linhas completas dos CSV reconhecidos existam nos ficheiros a manter. Guarda cada GPX distinto. A otimização manual continua a pedir confirmação. Guarda uma exportação .xpeng independente para preservar edições e definições. A aplicação nunca esvazia o lixo do Drive.
 
 Depois de ligares o Drive, podes ativar separadamente **Arquivar os ZIPs
 originais da XPENG**. Cada ZIP reconhecido e importado com sucesso é então

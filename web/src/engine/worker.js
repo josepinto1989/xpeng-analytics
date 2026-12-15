@@ -29,6 +29,7 @@ const guardedProgress = (percent, phase, detail = "") => {
 
 function errorCode(error) {
   const message = String(error?.message ?? error);
+  if (/^missing_raw_sources_(samples|timestamp|value|gps|activity)$/.test(message)) return message;
   if (["vehicle_mismatch", "missing_raw_sources", "invalid_archive", "missing_families", "invalid_data", "invalid_gpx", "gps_trim_too_large", "out_of_memory", "history_version", "history_integrity", "csv_export_too_large", "engine_error", "cancelled"].includes(message)) return message;
   if (message.includes("memory") || message.includes("allocation")) return "out_of_memory";
   return "unknown_error";

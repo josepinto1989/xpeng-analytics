@@ -84,6 +84,11 @@ const errorKeys = {
   refresh_save_failed: "persistentHistorySaveError",
   persistent_history_conflict: "historyConflict",
   missing_raw_sources: "driveRefreshCoverageUnavailable",
+  missing_raw_sources_samples: "error_missing_raw_sources_samples",
+  missing_raw_sources_timestamp: "error_missing_raw_sources_timestamp",
+  missing_raw_sources_value: "error_missing_raw_sources_value",
+  missing_raw_sources_gps: "error_missing_raw_sources_gps",
+  missing_raw_sources_activity: "error_missing_raw_sources_activity",
   engine_error: "errorEngine",
   unknown_error: "errorUnknown",
   cancelled: "errorCancelled",
@@ -622,7 +627,7 @@ export default function App() {
               coverageEndUtc: result.file?.coverageEndUtc || backupMetadata.coverageEndUtc,
               historyVersion: Number(result.file?.historyVersion || backupMetadata.historyVersion || 0),
               backups: result.backups || current.backups,
-              error: null,
+              error: result.retentionPending ? "driveRetentionPending" : null,
             }));
             setBusy(false);
             setProgress({ percent: 100, phase: "drive_backup_saved" });
@@ -1168,7 +1173,9 @@ export default function App() {
     if (!session) { suspendDrive(); return false; }
     const account = client.identity();
     const label = account.emailAddress || account.permissionId;
-    const accepted = window.confirm(t("driveConfirmDestination").replace("{kind}", t(kind)).replace("{account}", label));
+    const policy = kind === "driveOriginalArchive" ? t("driveOriginalArchiveHelp")
+      : kind === "driveGpsArchive" ? t("driveGpsArchiveHelp") : t("driveRecoveryHelp");
+    const accepted = window.confirm(t("driveConfirmDestination").replace("{kind}", t(kind)).replace("{account}", label) + "\n\n" + policy);
     if (client.context() !== session) { suspendDrive(); return false; }
     return accepted;
   };
@@ -1356,7 +1363,7 @@ export default function App() {
   const optimiseRaw = async (originals, automatic = false) => {
     const client = driveClientRef.current, session = client.context();
     const imports = snapshotRef.current?.imports;
-    if (!session || !imports || (!automatic && (busy || drive.busy || drive.originalArchiveBusy))) return;
+    if (!session || !imports || (automatic && !driveArchiveOriginalsRef.current) || (!automatic && (busy || drive.busy || drive.originalArchiveBusy))) return;
     const candidates = rawCandidates(imports, originals);
     if (!candidates.length) {
       if (!automatic) window.alert(t("optimiseNone"));
@@ -1364,18 +1371,18 @@ export default function App() {
     }
     const label = client.identity().emailAddress || client.identity().permissionId;
     const check = () => {
-      if (client.context() !== session || snapshotRef.current?.imports !== imports)
+      if (client.context() !== session || snapshotRef.current?.imports !== imports || (automatic && !driveArchiveOriginalsRef.current))
         throw Object.assign(new Error("Session changed"), { code: "driveReconnect" });
     };
-    if (!window.confirm(label + "\n\n" + t("optimiseCheck"))) return;
+    if (!automatic && !window.confirm(label + "\n\n" + t("optimiseCheck"))) return;
     setProgress({ percent: 5, phase: "drive_original_archive", detail: t("optimiseRaw") });
     setBusy(true);
     setDrive(current => ({ ...current, originalArchiveBusy: true, originalArchiveError: null }));
     try {
       const verified = await verifyCandidates(client, candidates, check);
-      if (!verified.length) { window.alert(t("optimiseNone")); return; }
+      if (!verified.length) { if (!automatic) window.alert(t("optimiseNone")); return; }
       const names = verified.map(({ file }) => file.name + " · " + file.digest.slice(0, 12)).join("\n");
-      if (!window.confirm(label + "\n\n" + t("optimiseTrash") + "\n" + names)) return;
+      if (!automatic && !window.confirm(label + "\n\n" + t("optimiseTrash") + "\n" + names)) return;
       for (const candidate of verified) {
         check();
         await client.retireRaw(candidate);
@@ -1542,7 +1549,7 @@ export default function App() {
       <p>{t("driveRefreshBody")}</p>
       <div className="drive-refresh-summary"><span><strong>{driveRefreshPrompt.rawFiles.length}/{driveRefreshPrompt.required}</strong>{t("driveRefreshRawFiles")}</span><span><strong>{driveRefreshPrompt.gpsFiles.length}</strong>{t("driveRefreshGpsFiles")}</span></div>
       {driveRefreshPrompt.coversDates && <p>{t(driveRefreshPrompt.reduced ? "refreshReduced" : "refreshDates")}</p>}
-      {driveRefreshPrompt.canRefresh ? <p className="drive-refresh-warning">{t("driveRefreshWarning")}</p> : <p className="drive-refresh-warning is-error">{t(driveRefreshPrompt.rawFiles.length?"driveRefreshCoverageUnavailable":"driveRefreshUnavailable")}</p>}
+      {driveRefreshPrompt.canRefresh ? <p className="drive-refresh-warning">{t("driveRefreshWarning")}</p> : <p className="drive-refresh-warning is-error">{t(driveRefreshPrompt.rawFiles.length?"driveRefreshDatesUnavailable":"driveRefreshUnavailable")}</p>}
       <div className="drive-refresh-actions">
         <button type="button" autoFocus className="secondary-button" onClick={()=>setDriveRefreshPrompt(null)}>{t("driveOpenWithoutRefresh")}</button>
         <button type="button" className="primary-action" disabled={!driveRefreshPrompt.canRefresh} onClick={refreshDriveHistory}>{t("driveRefreshNow")}</button>

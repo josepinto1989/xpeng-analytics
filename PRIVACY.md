@@ -31,8 +31,7 @@ expires. Disconnecting does not delete the Drive copy.
 
 When connected, the app can list metadata for archived originals to check whether a history update is possible. It asks before downloading ZIP and GPX files for reprocessing on your device. Review the result before saving a new Drive version.
 
-Every Drive save creates a separate file. Existing versions consume account
-space until the owner removes them. The browser caches the Drive permission ID
+After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place. The browser caches the Drive permission ID
 with destination identifiers. Consent applies to one session and history.
 Backup coverage, size, format version, and
 timestamps are stored as Drive file metadata. The connected Google email
@@ -43,7 +42,7 @@ The separate **Archive original XPENG ZIPs** option is disabled by default.
 When explicitly enabled, each successfully recognised XPENG ZIP is uploaded
 unchanged to a **Raw Files** subfolder in the user's Drive. A SHA-256 digest
 already calculated during local import avoids duplicates. The app records the
-source coverage and retention state in the history. Optional ZIP optimization requests permission to download originals for local comparison. Only after separate confirmation can it move verified redundant ZIPs to Drive trash. It excludes GPX and history backups. Date overlap alone
+source coverage and retention state in the history. When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept. Date overlap alone
 never removes an original. These originals may
 contain the VIN, complete raw telemetry, and other information omitted from the
 processed `.xpeng` history. They are not encrypted and use the user's quota.
@@ -107,7 +106,7 @@ keys must be rejected and removed from history before publication.
 
 ## Personal Drive and sharing
 
-New backups use the connected account’s XPENG Analytics folder. The app checks Drive’s ownership and sharing flags on the destination and checks the uploaded file. It does not inspect every earlier backup or list individual permissions before each upload. Keep the folder and earlier backups private. Save again to recheck and explicitly enable any automatic options you want. Local history and existing backups remain available. No sharing settings are changed. You control sharing in Drive. Changes during transfers or after a save can expose bytes already sent. Keep independent private exports.
+New backups use the connected account’s XPENG Analytics folder. The app checks Drive’s ownership and sharing flags on the destination and checks the uploaded file. It does not inspect every earlier backup or list individual permissions before each upload. Keep the folder and earlier backups private. Save again to recheck and explicitly enable any automatic options you want. Local history is unaffected by Drive cleanup. No sharing settings are changed. You control sharing in Drive. Changes during transfers or after a save can expose bytes already sent. Keep independent private exports.
 
 ## Optional support
 

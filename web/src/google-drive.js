@@ -1,3 +1,4 @@
+import { retainHistoryPair } from "./drive-retention.js";
 import { driveWriteGuard } from "./drive-privacy.js";
 import { staging, storageKey } from "./environment.js";
 import { driveRegistryUpdates } from "./raw-archive-registry.js";
@@ -383,7 +384,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     // Include a just-created file even while Drive search is catching up.
     if (settings.fileId && !unique.has(settings.fileId)) {
       try {
-        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.fileId)}?fields=id,name,modifiedTime,createdTime,size,parents,trashed,appProperties`);
+        const response = await request(`${DRIVE_API}/files/${encodeURIComponent(settings.fileId)}?fields=id,name,mimeType,modifiedTime,createdTime,size,parents,trashed,appProperties`);
         const file = await response.json();
         if (!file.trashed && file.name === HISTORY_NAME) unique.set(file.id, fileMetadata(file));
       } catch (error) {
@@ -488,7 +489,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
   };
 
   const downloadOriginalExport = async (fileId) => {
-    const response = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,modifiedTime,createdTime,size,parents,trashed,appProperties`);
+    const response = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,modifiedTime,createdTime,size,parents,trashed,appProperties`);
     const file = originalMetadata(await response.json());
     const managedOriginal = file.appProperties?.[ORIGINAL_ARCHIVE_PROPERTY] === ORIGINAL_ARCHIVE_PROPERTY_VALUE || file.appProperties?.[GPS_ARCHIVE_PROPERTY] === GPS_ARCHIVE_PROPERTY_VALUE;
     if (file.trashed || !managedOriginal) throw Object.assign(new Error("The original source file was not found."), { code: "driveFileMissing" });
@@ -518,7 +519,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       });
       const moved = await result.json();
       if (moved.id !== file.id || moved.trashed !== true) throw new Error("history_integrity");
-    }, { create: false, existing: file.id });
+    }, { create: false, existing: file.id, verifiedRetirement: true });
   };
 
   const deleteOriginalExport = async (fileId) => {
@@ -566,14 +567,19 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       if (!file.id || Number(file.size) !== blob.size) throw Object.assign(new Error("Incomplete backup"), { code: "driveUpload" });
       const enriched = fileMetadata({ ...file, appProperties });
       persist({ fileId: file.id, folderId: id, modifiedTime: file.modifiedTime || new Date().toISOString(), size: Number(file.size || blob.size), coverageStartUtc: enriched.coverageStartUtc, coverageEndUtc: enriched.coverageEndUtc, historyVersion: enriched.historyVersion });
-      return { ...settings, file: enriched, backups: await listBackups() };
+      let backups;
+      try { backups = await listBackups(); }
+      catch { return { ...settings, file: enriched, retentionPending: true }; }
+      const retention = await retainHistoryPair({ api: DRIVE_API, folder: id, blob, saved: file,
+        backups, read: transport, write, confirm });
+      return { ...settings, file: enriched, ...retention };
     }, { append: true });
   };
 
   const downloadHistory = async (fileId = null) => {
     let file = null;
     if (fileId) {
-      const response = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,modifiedTime,createdTime,size,parents,trashed,appProperties`);
+      const response = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,modifiedTime,createdTime,size,parents,trashed,appProperties`);
       const candidate = await response.json();
       if (!candidate.trashed) file = fileMetadata(candidate);
     } else file = await findBackup();

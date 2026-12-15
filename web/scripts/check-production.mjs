@@ -11,7 +11,7 @@ assert(files.includes("recovery.html"));
 const entry = html.match(/src="\.\/(assets\/app-[\w-]+\.js)"/)?.[1];
 assert(entry, "Missing application entry");
 const app = await readFile(join(root, entry), "utf8");
-assert(app.includes("3.0.3") && !app.includes("3.0.3-rc.") && !app.includes("3.0.3-beta."));
+assert(app.includes("3.0.4") && !app.includes("3.0.4-rc.") && !app.includes("3.0.4-beta."));
 assert(app.includes("https://www.googleapis.com/auth/drive.file"));
 assert(app.includes("https://ko-fi.com/mpinto"));
 const ids = new Set(app.match(/[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com/g));

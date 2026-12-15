@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.4 — 2026-12-15
+
+- After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place.
+- When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept.
+- Distinguish date coverage, missing samples, changed values, GPS and activity mismatches during reprocessing. Failed checks leave the current history intact.
+
 ## 3.0.3 — 2026-12-15
 
 - Restore Drive folder lookup by ID or name for history, ZIP and GPX uploads. Remove the dependency on detailed owner and permission records that could block backups with D-MAIN-OWNER.

@@ -436,8 +436,7 @@ You can enable **Update automatically while connected**. Successful XPENG/GPX
 imports and saved My Charts then update the backup during that browser session.
 Google may require a new authorisation after the tab closes or the token
 expires. Disconnecting ends the current connection but does not delete the
-files from Drive. Each save creates a new file. Older versions use space until you
-remove them. Confirm your destination and enable history, ZIP and GPS uploads
+files from Drive. After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place. Confirm your destination and enable history, ZIP and GPS uploads
 separately after connecting. Replacing the history clears these choices.
 
 Interrupted resumable uploads are probed and continued when Google reports a
@@ -465,13 +464,15 @@ coordinates. Protect them like the original XPENG export.
 
 #### Archive the original XPENG ZIPs
 
-In 3.0.3, uploads use the saved folder ID or look up the folder by name as in 2.8. The app checks the destination directly. Review sharing on older copies separately. Each history save creates another version.
+In 3.0.4, uploads use the saved folder ID or look up the folder by name as in 2.8. The app checks the destination directly. Review sharing on older copies separately. Each history save creates another version.
 
 **If sync pauses**, export your current history before reloading. Check the connected account and leave XPENG Analytics at the top of My Drive. If it is already private, keep it in place. Check the subfolders and previous backups too. Retry a manual save. If it still fails, report just the code in parentheses, such as `D-MAIN-SHARED`. The code identifies the failed check without revealing your account or file IDs.
 
 **Reprocessing an optimized history.** A count such as 4/30 means four original ZIPs match 30 recorded imports. When the dates cover the relevant period, choose **Authorise and refresh** to try those files. The app checks recorded measurements, journeys and GPS before accepting the result. If validation fails, keep using the current history. Keep a portable backup and review the result before saving to Drive.
 
-**Optimize original ZIPs** is available in the Drive section when multiple ZIPs are listed. The app also offers a check after archiving overlapping ZIPs. It prefers a day of overlap and asks before downloading the files for comparison. Only ZIPs whose complete recognized CSV rows are preserved elsewhere can be proposed for removal. Check the account and list before confirming a move to Drive trash. Keep separate originals if you need the exact archives. GPX files and history backups are excluded.
+**Optimize original ZIPs**
+
+When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept. Manual optimization still asks before downloading and before moving files. Keep an independent .xpeng export for edits and personal settings. The app never empties Drive trash.
 
 After connecting Drive, you can separately enable **Archive original XPENG
 ZIPs**. Every ZIP that is successfully recognised as an XPENG export is then

@@ -51,11 +51,11 @@ same browser client ID. Only the production repository exposes it to Vite as
   storage or included in `.xpeng` files. The account name and email are read
   into tab memory only so the interface can identify the connected account.
 - The user permission ID verified by about.get scopes cached destination hints. Access tokens and email addresses remain in memory. A new connection suspends previous work, including in other tabs. Consent for sending the current history, RAW and GPS is separate and session-only.
-- Every save creates a new file. Previous files remain available by ID. Monitor account quota. Staging does not load the OAuth client.
+- After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place. Monitor account quota. Staging does not load the OAuth client.
 - If the user separately enables original-export archiving, the app creates a
   `Raw Files` subfolder and uploads only successfully recognised XPENG ZIPs.
   Each retained file is preserved byte for byte and marked with its SHA-256
-  digest so duplicates can be skipped. Optional ZIP optimization requests permission to download originals for local comparison. Only after separate confirmation can it move verified redundant ZIPs to Drive trash. It excludes GPX and history backups.
+  digest so duplicates can be skipped. When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept.
 - Original ZIP archiving is disabled by default and independent of automatic
   `.xpeng` updates. Originals may contain VIN and complete raw telemetry and use
   the user's Google Drive quota.
@@ -75,9 +75,9 @@ same browser client ID. Only the production repository exposes it to Vite as
 
 ## Destination policy
 
-New uploads use the 2.8 folder lookup. A saved folder ID belongs to one account. Otherwise the app looks up XPENG Analytics by name and checks the parent for Raw Files, Original XPENG exports and Original GPX files. A new copy checks ownedByMe and shared on the destination before sending and checks the uploaded object. It does not request root metadata, owner permission IDs or an inventory of previous backups. Keep existing copies private and check sharing in Drive. Removal of existing originals retains the more extensive hierarchy and permission checks.
+New uploads use the 2.8 folder lookup. A saved folder ID belongs to one account. Otherwise the app looks up XPENG Analytics by name and checks the parent for Raw Files, Original XPENG exports and Original GPX files. A new copy checks ownedByMe and shared on the destination before sending and checks the uploaded object. It does not request root metadata, owner permission IDs or an inventory of previous backups. Keep existing copies private and check sharing in Drive. Manual deletion of individual originals retains the more extensive hierarchy and permission checks.
 
-## Troubleshooting sync in 3.0.3
+## Troubleshooting sync in 3.0.4
 
 Local diagnostic codes start with D. ROOT identifies the root lookup, LIST the file inventory, MAIN the application folder, ZIP or GPS an archive folder, FILE a managed file and ACL an access list. The suffix identifies an HTTP status or a failed check. A code is enough for troubleshooting. Never send tokens or private files.
 

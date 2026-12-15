@@ -1735,16 +1735,16 @@ function verifyRefreshCoverage(before, after) {
     const original = before.streams[family];
     if (!original.time.length) continue;
     const updated = after?.streams[family];
-    if (!updated || updated.time.length < original.time.length) throw new Error("missing_raw_sources");
+    if (!updated || updated.time.length < original.time.length) throw new Error("missing_raw_sources_samples");
     const columns = Object.entries(original.columns).map(([name, values]) => [values, updated.columns[name]]);
     let next = 0;
     for (let i = 0; i < original.time.length; i++, next++) {
       const timestamp = original.time[i];
       while (updated.time[next] < timestamp) next++;
-      if (updated.time[next] !== timestamp) throw new Error("missing_raw_sources");
+      if (updated.time[next] !== timestamp) throw new Error("missing_raw_sources_timestamp");
       for (let j = 0; j < columns.length; j++) {
         const pair = columns[j];
-        if (Number.isFinite(pair[0][i]) && pair[0][i] !== pair[1]?.[next]) throw new Error("missing_raw_sources");
+        if (Number.isFinite(pair[0][i]) && pair[0][i] !== pair[1]?.[next]) throw new Error("missing_raw_sources_value");
       }
     }
   }
@@ -1826,15 +1826,15 @@ async function verifyRetainedGps(previous, rebuilt, report) {
     const before = await loadShard(shard, report);
     if (!before.gpsTracks.length) continue;
     const target = rebuilt.shards.find(item => item.key === shard.key);
-    if (!target) throw new Error("missing_raw_sources");
+    if (!target) throw new Error("missing_raw_sources_gps");
     const after = await loadShard(target, report);
     const tracks = new Map(after.gpsTracks.map(track => [gpsSliceKey(track), track]));
     for (const original of before.gpsTracks) {
       const match = tracks.get(gpsSliceKey(original));
-      if (!match || match.requestedTrimMeters !== original.requestedTrimMeters) throw new Error("missing_raw_sources");
+      if (!match || match.requestedTrimMeters !== original.requestedTrimMeters) throw new Error("missing_raw_sources_gps");
       for (const field of ["time", "lat", "lon", "elevation", "speedMps", "segment"]) {
         if (match[field].length !== original[field].length ||
-            original[field].some((value, i) => !Object.is(value, match[field][i]))) throw new Error("missing_raw_sources");
+            original[field].some((value, i) => !Object.is(value, match[field][i]))) throw new Error("missing_raw_sources_gps");
       }
     }
   }
@@ -1859,7 +1859,7 @@ export async function finishHistoryRebuild(context, report = () => {}) {
   // Reject even a fully covered timeline if edits would lose their targets.
   for (const [collection, id] of [["trips", "tripId"], ["journeys", "journeyId"], ["charges", "chargeId"]]) {
     const ids = new Set(rebuilt.snapshot[collection].map(row => row[id]));
-    if (previous.snapshot[collection].some(row => !ids.has(row[id]))) throw new Error("missing_raw_sources");
+    if (previous.snapshot[collection].some(row => !ids.has(row[id]))) throw new Error("missing_raw_sources_activity");
   }
   await verifyRetainedGps(previous, rebuilt, report);
   // Keep the user's original names, import dates and extension fields.
