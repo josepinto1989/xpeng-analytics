@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../src/version.js";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ const require = createRequire(import.meta.url);
 const { chromium, firefox, devices } = require(process.env.XPENG_PLAYWRIGHT || "playwright");
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const baseline = resolve(root, "../tmp/phase-a-baseline");
+const upgradeStaging = process.env.XPENG_ONLY_UPGRADE === "1" && process.env.XPENG_PRODUCTION_TEST !== "1";
 const stable = process.env.XPENG_STABLE_DIST ? resolve(process.env.XPENG_STABLE_DIST) : null;
 const output = resolve(root, "../tmp/phase-a-qa");
 let serveStable = false;
@@ -43,10 +45,11 @@ const clickNav = async (page, name, mobile = false) => {
   await scope.getByRole("button", { name, exact: true }).click();
 };
 async function load(page, path, mode, files = sevenDays, returning = false) {
-  await page.addInitScript(({ mode, returning }) => {
+  await page.addInitScript(({ mode, returning, upgradeStaging }) => {
+    if (upgradeStaging) localStorage.setItem("staging.xpeng-analytics-tutorial-v1", "complete");
     if (mode && !localStorage.getItem("xpeng-analytics-view-mode")) localStorage.setItem("xpeng-analytics-view-mode", mode);
     if (returning) localStorage.setItem("xpeng-analytics-tutorial-v1", "complete");
-  }, { mode, returning });
+  }, { mode, returning, upgradeStaging });
   await page.goto(url + path);
   if (!returning) await page.locator(".tutorial-layer").getByRole("button", { name: /^skip$/i }).click();
   await page.waitForFunction(() => document.querySelector("#xpeng-files")?.disabled === false);
@@ -839,7 +842,7 @@ async function checkPublishedUpgrade(browser) {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const version = page.locator(".sidebar-version");
-    const persisted = () => page.evaluate(async () => {
+    const persisted = () => page.evaluate(async prefix => {
       let phase = "opening the database", deadline;
       const timeout = new Promise((_, reject) => {
         deadline = setTimeout(() => reject(new Error("Timed out " + phase)), 15000);
@@ -847,7 +850,7 @@ async function checkPublishedUpgrade(browser) {
       const readHistory = async () => {
         // Match persistent-history.js: finish the transaction before reading the Blob.
         const item = await new Promise((resolve, reject) => {
-          const open = indexedDB.open("xpeng-analytics-local", 1);
+          const open = indexedDB.open(prefix+"xpeng-analytics-local", 1);
           open.onupgradeneeded = () => open.transaction.abort();
           open.onblocked = () => reject(new Error("Blocked while reading the persisted history"));
           open.onerror = () => reject(open.error);
@@ -869,16 +872,21 @@ async function checkPublishedUpgrade(browser) {
       };
       try { return await Promise.race([readHistory(), timeout]); }
       finally { clearTimeout(deadline); }
+    }, upgradeStaging?"staging.":"");
+    page.on("dialog", dialog => {
+      if (/^Does synthetic-.*zip belong to the same physical vehicle/.test(dialog.message())) return dialog.accept();
+      errors.push(dialog.message());
+      return dialog.dismiss();
     });
     serveStable = true;
     await load(page, "/", null, sevenDays, true);
-    assert.match(await version.innerText(), /v2\.8\.0/);
+    assert.ok((await version.innerText()).includes(upgradeStaging ? "v3.0.5" : "v2.8.0"));
     await page.getByRole("button", { name: "Add more data", exact: true }).click();
     await page.getByRole("checkbox", { name: /Remember this history on this device/ }).check();
     // The disabled button is already visible before the first write. Opening a
     // missing database from the probe would prevent the app creating its store.
     await page.waitForFunction(() => document.querySelector(".persistent-history-panel .danger-link:enabled"));
-    await page.waitForFunction(() => window.localStorage.getItem("xpeng-analytics.remember-history") === "1");
+    await page.waitForFunction(prefix => window.localStorage.getItem(prefix+"xpeng-analytics.remember-history") === "1", upgradeStaging?"staging.":"");
     const originalEntry = await page.locator("script[type=module][src]").first().getAttribute("src");
     const before = await persisted();
     assert.ok(before?.bytes > 0);
@@ -890,12 +898,13 @@ async function checkPublishedUpgrade(browser) {
     serveStable = false;
     await page.goto(url);
     await page.locator(".dashboard-shell").waitFor({ timeout: 60000 });
-    assert.match(await version.innerText(), /v3\.0\.0-rc\.1/);
+    assert.ok((await version.innerText()).includes("v"+APP_VERSION));
+    await page.locator("#motion[open] .pd-dialog-close").click();
     assert.deepEqual(await persisted(), before, "Automatic restore must preserve the same saved bytes");
-    const reminder = await page.evaluate(() => [
-      localStorage.getItem("xpeng-analytics.import-reminder"),
-      localStorage.getItem("xpeng-analytics.import-reminder-days"),
-    ]);
+    const reminder = await page.evaluate(prefix => [
+      localStorage.getItem(prefix+"xpeng-analytics.import-reminder"),
+      localStorage.getItem(prefix+"xpeng-analytics.import-reminder-days"),
+    ], upgradeStaging?"staging.":"");
     assert.deepEqual(reminder, ["1", "15"]);
     await page.getByRole("button", { name: "Add more data", exact: true }).click();
     const later = { name: "synthetic-rc-addition.zip", mimeType: "application/zip", buffer: fixture(54, 41, fixtureUtc + 8 * 86_400) };
@@ -910,7 +919,7 @@ async function checkPublishedUpgrade(browser) {
     serveStable = true;
     await page.goto(url);
     await page.locator(".dashboard-shell").waitFor({ timeout: 60000 });
-    assert.match(await version.innerText(), /v2\.8\.0/);
+    assert.ok((await version.innerText()).includes(upgradeStaging ? "v3.0.5" : "v2.8.0"));
     await page.getByRole("button", { name: "Add more data", exact: true }).click();
     await page.locator(".import-history strong").filter({ hasText: "synthetic-rc-addition.zip" }).waitFor();
     assert.equal(await page.locator(".import-history strong").count(), 9);
@@ -920,7 +929,7 @@ async function checkPublishedUpgrade(browser) {
     assert.ok(cacheHit, "The returning stable build should reuse its cached main module");
     assert.deepEqual([...external], []);
     assert.deepEqual(errors, []);
-    console.log("Published 2.8.0 → RC → 2.8.0 passed with cached assets, untouched restore, reminder and a deduplicated incremental import.");
+    console.log("Stable → candidate → stable passed with cached assets, untouched restore, reminder and a deduplicated incremental import.");
   } finally {
     serveStable = false;
     await context.close();
@@ -930,10 +939,10 @@ async function checkPublishedUpgrade(browser) {
 const targets = process.argv.slice(2);
 try {
   for (const name of targets.length ? targets : ["chrome", "edge", "firefox"]) {
-    const browser = name === "firefox" ? await firefox.launch() : await chromium.launch({ channel: name === "edge" ? "msedge" : "chrome" });
+    const browser = name === "firefox" ? await firefox.launch() : await chromium.launch(name==="chromium"?{}:{ channel: name === "edge" ? "msedge" : "chrome" });
     try {
       if (process.env.XPENG_ONLY_UPGRADE === "1") {
-        assert.ok(stable, "Set XPENG_STABLE_DIST to the built 2.8.0 dist directory");
+        assert.ok(stable, "Set XPENG_STABLE_DIST to the built stable dist directory");
         await checkPublishedUpgrade(browser);
         continue;
       }

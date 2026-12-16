@@ -67,11 +67,11 @@ function DataStatus({ data, drive, persistence, locale, t, onOpen }) {
   </section>;
 }
 
-function Overview({ model, data, costs, locale, t, units, drive, persistence, openPage, openRecord, openAdvanced, renderDistance, renderVehicle }) {
+function Overview({ story, model, data, costs, locale, t, units, drive, persistence, openPage, openRecord, openAdvanced, renderDistance, renderVehicle }) {
   const system = units.system;
   const totals = [...costs.totals].map(([currency, value]) => currencyText(value, currency, locale));
-  const costNote = costs.priced < model.charges.length && costs.priced
-    ? interpolate(t("v3PricedCount"), { count: costs.priced, total: model.charges.length }) : null;
+  const costNote = costs.priced < model.charges.length
+    ? interpolate(t("v3PricedCount"), { count: costs.priced, total: model.charges.length }) + (locale==="pt-PT"?" · Tarifas em O meu carro":" · Tariffs in My Car") : null;
   const observations = useMemo(() => detectPersonalAnomalies(data).anomalies, [data.daily, data.charges, data.battery]);
   const dismissed = readDismissed("insights");
   const observation = observations.find((row) => inDateRange(row.date, model.range) && !dismissed.has(insightObservationId(row)));
@@ -108,6 +108,7 @@ function Overview({ model, data, costs, locale, t, units, drive, persistence, op
         <div><dt>{t("v3Range")}</dt><dd>{metricValue(measure(model.estimatedRange == null ? null : distanceValue(model.estimatedRange, system), distanceUnit(system), locale))}</dd><dd className="pd-context">{t("v3FullCharge")}</dd></div>
       </dl>
     </section>
+    {story}
     <div className="simple-insight-grid">
       <div className="simple-context-stack">
         {renderDistance(model.daily)}
@@ -148,7 +149,13 @@ function HistoryList({ rows, idKey, selected, onSelect, title, empty, renderRow,
     <h2>{title} <small>{rows.length}</small></h2>
     {rows.length ? <>
       <ul>{visible.map((row) => <li key={row[idKey]}><button type="button"
-        aria-current={row === selected ? "true" : undefined} onClick={() => onSelect(row[idKey])}>
+        aria-current={row === selected ? "true" : undefined} onClick={event => {
+          onSelect(row[idKey]);
+          if (matchMedia("(max-width: 760px)").matches) {
+            const grid=event.currentTarget.closest(".simple-record-grid");
+            requestAnimationFrame(()=>grid?.querySelector(".simple-record")?.focus());
+          }
+        }}>
         {renderRow(row)}
       </button></li>)}</ul>
       {visible.length < rows.length && <Action onClick={() => setLimit((value) => value + 20)}>{t("v3ShowMore")}</Action>}
@@ -208,7 +215,8 @@ function Journeys({ model, data, ownership, costs, locale, t, units, state, open
             <small>{[tagText(ownership.journeys.get(row.journeyId)), row.gps && t("v3HasMap")].filter(Boolean).join(" · ")}</small></span>
           <b>{distance(row)}</b>
         </>}/>
-      {selected && <section className="simple-card simple-record">
+      {selected && <section tabIndex={-1} className="simple-card simple-record">
+        <button className="motion-back" onClick={e=>e.currentTarget.closest(".simple-record-grid").querySelector("button[aria-current]")?.focus()}>↑ {locale==="pt-PT"?"Voltar à lista":"Back to list"}</button>
         <h2>{selected.name || t("journey")}</h2><p>{dateLabel(selected.startedAtUtc, locale, true)}{tagText(tag) ? ` · ${tagText(tag)}` : ""}</p>
         {(tag?.origin || tag?.destination) && <p>{[tag.origin, tag.destination].filter(Boolean).join(" → ")}</p>}
         <Facts items={[
@@ -247,7 +255,7 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
   const typical = selected && ["AC", "DC"].includes(selected.chargeType)
     ? comparedWithTypical(selected, data.charges, "durationMinutes", "chargeId", "chargeType") : null;
   const cost = costs.costs.get(selected?.chargeId);
-  const costLabel = cost?.amount === 0 ? t("freeCharge") : cost?.currency ? currencyText(cost.amount, cost.currency, locale) : "—";
+  const costLabel = cost?.amount === 0 ? t("freeCharge") : cost?.currency ? currencyText(cost.amount, cost.currency, locale) : (locale==="pt-PT"?"— · Tarifas em O meu carro":"— · Tariffs in My Car");
   return <>
     <div className="simple-filters">
       <SelectFilter label={t("chargeType")} value={chargeFilter} onChange={setChargeFilter} options={[
@@ -263,7 +271,8 @@ function Charging({ model, data, ownership, costs, locale, t, state, openAdvance
           <span><strong>{dateLabel(row.startedAtUtc, locale, true)}</strong><small className={`charge-type-badge type-${String(row.chargeType || "unknown").toLowerCase()}`}>{row.chargeType || t("dataUnavailable")}</small></span>
           <b>{measure(row.batteryEnergyKwh, "kWh", locale)}</b>
         </>}/>
-      {selected && <section className="simple-card simple-record">
+      {selected && <section tabIndex={-1} className="simple-card simple-record">
+        <button className="motion-back" onClick={e=>e.currentTarget.closest(".simple-record-grid").querySelector("button[aria-current]")?.focus()}>↑ {locale==="pt-PT"?"Voltar à lista":"Back to list"}</button>
         <h2>{t("v3ChargeQuestion")}</h2><p>{dateLabel(selected.startedAtUtc, locale, true)}</p>
         <Facts items={[
           [t("chargedEnergy"), measure(selected.batteryEnergyKwh, "kWh", locale)],
@@ -336,7 +345,7 @@ function Battery({ data, model, locale, t, units, openAdvanced, onConfigureVehic
   </>;
 }
 
-function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings, onConfigureVehicle, tools, renderVehicle }) {
+function MyCar({ showQuality, data, locale, t, drive, persistence, openAdvanced, openSettings, onConfigureVehicle, tools, renderVehicle }) {
   const profile = vehicleProfileLabel(data.ownership?.vehicleProfile);
   return <>
     <div className="simple-lead-grid">
@@ -350,6 +359,7 @@ function MyCar({ data, locale, t, drive, persistence, openAdvanced, openSettings
         </div>
       </section>
       <DataStatus {...{ data, drive, persistence, locale, t }}/>
+      <Action onClick={showQuality}>{locale==="pt-PT"?"Qualidade dos dados":"Data quality center"}</Action>
     </div>
     <Disclosure className="simple-card simple-fold" label={t("v3ImportAndBackup")} open>{tools.data}
       <Action onClick={() => openAdvanced("data")}>{t("v3FullDataTools")}</Action>

@@ -1937,16 +1937,28 @@ async function importSegmentedHistory(source, manifest, manifestLength, report =
   const sourceSize = sourceLength(source), payloadStart = 12 + manifestLength, shards = [];
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let indicesUpdated = false;
+  async function verified(item) {
+    const start = payloadStart + item.offset;
+    const bytes = await readSourceRange(source, start, start + item.bytes);
+    if (await hash(bytes) !== item.sha256) throw new Error("history_integrity");
+    return bytes;
+  }
+  async function readIndex(item) {
+    try {
+      const raw = await gunzip(await verified(item));
+      if (item.rawBytes != null && item.rawBytes !== raw.length) throw new Error();
+      return JSON.parse(new TextDecoder().decode(raw));
+    } catch { throw new Error("history_integrity"); }
+  }
   for (let index = 0; index < manifest.shards.length; index++) {
     const record = manifest.shards[index], summaryRecord = record?.summary, payloadRecord = record?.payload;
     for (const item of [summaryRecord, payloadRecord]) if (!item || !Number.isSafeInteger(item.offset) || !Number.isSafeInteger(item.bytes) || item.offset < 0 || item.bytes < 0 || payloadStart + item.offset + item.bytes > sourceSize) throw new Error("history_integrity");
-    const summaryCompressed = await readSourceRange(source, payloadStart + summaryRecord.offset, payloadStart + summaryRecord.offset + summaryRecord.bytes);
-    if (await hash(summaryCompressed) !== summaryRecord.sha256) throw new Error("history_integrity");
-    let summary;
-    try { summary = JSON.parse(new TextDecoder().decode(await gunzip(summaryCompressed))); } catch { throw new Error("history_integrity"); }
+    // Overlap index inflation with payload verification inside this worker.
+    // Keep large months sequential and never queue a second raw month.
+    let [summary, payloadBytes] = summaryRecord.bytes + payloadRecord.bytes <= 8 * 1024 * 1024
+      ? await Promise.all([readIndex(summaryRecord), verified(payloadRecord)])
+      : [await readIndex(summaryRecord), await verified(payloadRecord)];
     const start = payloadStart + payloadRecord.offset, end = start + payloadRecord.bytes;
-    const payloadBytes = await readSourceRange(source, start, end);
-    if (await hash(payloadBytes) !== payloadRecord.sha256) throw new Error("history_integrity");
     // Keep only the compressed range, so selected records can still open on demand.
     const payload = source instanceof Blob ? source.slice(start, end) : new Blob([payloadBytes]);
     // Old indices treated absent current as zero or discarded measured

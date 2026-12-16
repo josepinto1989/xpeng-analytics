@@ -106,3 +106,16 @@ Baseline `9c73eab`. [Inventário](FUNCTIONAL_INVENTORY.md) contém o detalhe de 
 | SYS-02 | Privacidade e comunicação externa | Entrada, análise, Drive e mapas | S/A | Fronteiras existentes | L1–3 | Sem pedidos novos e sem transmissão de telemetria; mapa e Drive só nas ações já existentes | Contratos preservados | Browser com interceção de pedidos, auditorias de dependências e ficheiros. Drive simulado. |
 
 Cada ensaio de uma migração aprovada deve indicar versão, fixture, ação, resultado observado e evidência. As linhas com métricas exigem equivalência numérica para os mesmos dados e valores de filtros. As linhas com estado persistente exigem a sequência guardar → fechar/reabrir → confirmar, além de verificação de erro. Os protótipos usam dados fictícios e demonstram padrões de utilização.
+
+## 3.1 · Histórias e qualidade
+
+| Acesso | Âmbito | Verificação |
+|---|---|---|
+| Visão geral → Explorar | Ambos os modos, histórico inteiro, seleção independente do filtro do painel | Ano e mês, pausa, teclado, imagem sem dados de localização, recordes com ligação ao detalhe |
+| O meu carro ou Ferramentas → Qualidade, e Definições | Cobertura local, metadados dos originais e ligação à recuperação de leitura | Nenhum percurso de escrita novo, preferências isoladas pelo canal |
+| Definições → Novidades | Uma apresentação por versão e perfil, depois do tutorial | Reabertura manual e preferência para ocultar a história diária |
+
+### Beta 3
+- Visão geral → Neste dia. Usa o mesmo controlo de ocultação da história do dia e respeita a data local.
+- Explorar → Todo o histórico. Inclui os anos observados, progresso, resumo e PNG sem datas exatas.
+- Explorar → Recordes pessoais → Conquistas pessoais. Painel expansível, datas de confirmação e progresso para objetivos por atingir.

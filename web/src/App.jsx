@@ -1565,7 +1565,7 @@ export default function App() {
 
   if (snapshot) {
     return <><BetaBanner t={t}/><React.Suspense fallback={<main className="app-shell product-theme"><div className="section-empty" role="status"><strong>{t("loadingEngine")}</strong></div></main>}><Dashboard
-      data={snapshot}
+      data={snapshot} tutorialActive={!!tutorialMode}
       startingDashboardMode={startingDashboardMode}
       onViewModeChanged={setDashboardMode}
       locale={locale}
@@ -1651,7 +1651,7 @@ export default function App() {
       <section className={`workspace workspace-start ${dragActive ? "is-dragging" : ""}`} aria-busy={busy}>
         <div className="upload-card">
           <div className="upload-heading">
-            {busy ? <strong className="progress-percent">{Math.round(progress.percent ?? 0)}%</strong> : <><span className={`status-dot ${error ? "is-error" : engineReady ? "is-ready" : ""}`} /><strong>{statusText}</strong></>}
+            {busy ? <strong className="progress-percent">{Math.round(progress.percent ?? 0)}%</strong> : <><span className={`status-dot ${error ? "is-error" : engineReady ? "is-ready" : ""}`} /><strong>{error ? (locale === "pt-PT" ? "Seleciona outro ficheiro" : "Choose another file") : statusText}</strong></>}
             <span className="local-badge">{t("localOnly")}</span>
           </div>
           {busy ? <><div className="progress"><span style={{ width: `${Math.max(3, progress.percent)}%` }} /></div><p className="progress-phase" aria-live="polite">{statusText}{progress.detail ? ` · ${progress.detail}` : ""}</p>{longDriveOperation?<p className="drive-progress-warning">{t("driveLongOperationWarning")}</p>:null}{engineReady&&workerModeRef.current==="native"&&!longDriveOperation?<button className="cancel-processing" type="button" onClick={cancelProcessing}>{t("cancelProcessing")}</button>:null}</> : null}

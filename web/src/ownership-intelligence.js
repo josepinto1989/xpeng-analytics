@@ -1,4 +1,4 @@
-import { chargeCostBreakdown, ownershipMaps } from "./ownership-metadata.js";
+import { chargeCostFromMaps, ownershipMaps } from "./ownership-metadata.js";
 
 const rows = (value) => Array.isArray(value) ? value : [];
 
@@ -33,15 +33,20 @@ export function journeySuggestions(selected, journeys, ownershipValue) {
 }
 
 export function ownershipCostSummary(charges, ownershipValue) {
+  const maps = ownershipMaps(ownershipValue);
   const totals = new Map(), currencies = new Set(); let cost = 0, priced = 0;
   rows(charges).forEach((charge) => {
-    const result = chargeCostBreakdown(charge, ownershipValue), category = result.metadata.category || "unlabelled";
+    const result = chargeCostFromMaps(charge, maps), category = result.metadata.category || "unlabelled";
     if (result.cost == null) return;
-    priced += 1; cost += result.cost; if (result.tariff?.currency) currencies.add(result.tariff.currency);
-    const current = totals.get(category) || { category, sessions: 0, energyKwh: 0, cost: 0 };
-    current.sessions += 1; current.energyKwh += Number(charge.wallEnergyKwh) || 0; current.cost += result.cost; totals.set(category, current);
+    const currency = result.tariff?.currency || "";
+    const key = category + "/" + currency;
+    currencies.add(currency);
+    priced += 1;
+    if (currencies.size === 1) cost += result.cost;
+    const current = totals.get(key) || { category, currency, sessions: 0, energyKwh: 0, cost: 0 };
+    current.sessions += 1; current.energyKwh += Number(charge.wallEnergyKwh) || 0; current.cost += result.cost; totals.set(key, current);
   });
-  return { cost, priced, currencies: [...currencies], categories: [...totals.values()].sort((a, b) => b.cost - a.cost) };
+  return { cost: currencies.size > 1 ? null : cost, priced, currencies: [...currencies], categories: [...totals.values()].sort((a, b) => b.cost - a.cost) };
 }
 
 export function reminderState(reminder, { today = new Date().toISOString().slice(0, 10), odometerKm = null } = {}) {

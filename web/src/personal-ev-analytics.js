@@ -88,7 +88,7 @@ export function ownershipTotals(data, range, currency, capital) {
   const daily = records(data.daily).filter((row) => inDateRange(row.date, range));
   const charges = records(data.charges).filter((row) => inDateRange(row.date, range));
   const tariffCosts = charges.map((row) => chargeCostFromMaps(row, maps));
-  const priced = tariffCosts.filter((row) => row.cost != null && (row.tariff?.currency === currency || row.cost === 0));
+  const priced = tariffCosts.filter((row) => row.cost != null && (row.tariff?.currency === currency || (!row.tariff && row.cost === 0)));
   const amounts = Object.fromEntries(OWNERSHIP_COST_TYPES
     .map((kind) => [kind, total(ledger.filter((row) => row.kind === kind), "amount")]));
   const manualEnergy = ledger.some((row) => row.kind === "energy");

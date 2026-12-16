@@ -1,4 +1,5 @@
 // Run against an isolated build with a dummy OAuth ID. All Drive calls are simulated.
+import { APP_VERSION } from "../src/version.js";
 import assert from "node:assert/strict";
 import { launchBrowser, isolatedPage, url } from "./rc2-browser.mjs";
 import { ownerFixture } from "./owner-fixture.mjs";
@@ -16,7 +17,8 @@ const browser = await launchBrowser();
 try {
   const page = await isolatedPage(browser, { viewport: { width: 1440, height: 980 } });
   page.setDefaultTimeout(12000);
-  await page.addInitScript(files => {
+  await page.addInitScript(({ files, version }) => {
+    localStorage.setItem("xpeng-analytics-whats-new", version);
     localStorage.setItem("xpeng-analytics-tutorial-v1", "complete");
     localStorage.setItem("xpeng-analytics-view-mode", "advanced");
     localStorage.setItem("xpeng-analytics-locale", "en");
@@ -48,7 +50,7 @@ try {
         : folders.filter(f => q.includes("name='" + f.name + "'"));
       return Response.json({ files: list, incompleteSearch: false });
     };
-  }, files);
+  }, { files, version: APP_VERSION });
   const prompts = [];
   page.on("dialog", async d => { prompts.push(d.message()); await d.accept(); });
   const button = name => page.getByRole("button", { name, exact: true }).first();

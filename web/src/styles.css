@@ -1281,3 +1281,24 @@ body{background:var(--app-canvas)}
 .product-theme [data-impact="negative"] { color: var(--pd-danger); }
 .product-theme [data-impact="neutral"] { color: var(--pd-muted); }
 .product-theme .change-reading { font-size: inherit; font-weight: inherit; }
+
+/* 3.1 · Mobile reading order and accessible recovery */
+.product-entry .error-message{background:var(--pd-danger-soft);color:var(--pd-danger);border-color:var(--pd-danger)}
+.product-theme .comparison-table>div{font-size:.84rem;overflow-wrap:anywhere}
+.product-theme .comparison-table .comparison-table-head{font-size:.74rem!important}
+.product-theme .dash-metric em{white-space:normal;height:auto;line-height:1.35;font-size:.75rem}
+.product-theme .dashboard-sidebar small,.product-theme .search-trigger kbd{font-size:.7rem}
+.motion-back{display:none}
+@media(max-width:760px){
+ .product-theme .comparison-table>div{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;padding:.8rem}
+ .comparison-table [role=rowheader],.comparison-table [role=columnheader]:first-child{grid-column:1/-1}
+ .comparison-table [role=cell]{min-width:0;white-space:normal}
+ .motion-back{display:block;color:var(--pd-accent);padding:.6rem 0;background:none;border:none;min-height:44px}
+ .simple-record{scroll-margin:5rem}
+ .product-theme .simple-nav-mobile button{font-size:.72rem}
+ .product-theme .dashboard-topbar{gap:.5rem;padding-block:.65rem}
+ .product-theme .period-bar button{padding-inline:.5rem;font-size:.76rem}
+ .product-entry .landing-drop-zone{min-height:128px;padding:.65rem;margin-top:.75rem}
+ .product-entry .upload-card{padding:1rem}
+ .product-entry .landing-drop-zone small{font-size:.75rem}
+}

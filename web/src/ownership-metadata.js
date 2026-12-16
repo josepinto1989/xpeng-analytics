@@ -8,7 +8,7 @@ const text = (value, max = 80) => String(value ?? "").trim().slice(0, max);
 const rows = (value) => Array.isArray(value) ? value : [];
 const allowedJourneyKinds = new Set(["personal", "business", "commute", "custom"]);
 const allowedChargeCategories = new Set(["home", "work", "public", "custom"]);
-const allowedCurrencies = new Set(["EUR", "GBP", "USD", "NOK", "SEK", "DKK", "CHF", "PLN", "CZK"]);
+const allowedCurrencies = new Set(["EUR", "GBP", "USD", "NOK", "SEK", "DKK", "CHF", "PLN", "CZK", "THB", "AUD"]);
 const allowedTariffCategories = new Set(["all", ...allowedChargeCategories]);
 const allowedReminderTypes = new Set(["maintenance", "tyres", "inspection", "insurance", "odometer"]);
 const allowedVehicleVariant = (value) => /^[a-z0-9-]{1,80}$/.test(String(value || "")) ? String(value) : "";
@@ -51,9 +51,9 @@ export function validateOwnershipMetadata(value) {
     return id ? { id, category, label: text(item?.label), free: Boolean(item?.free), manualCost: Number.isFinite(manualCost) && manualCost >= 0 && manualCost <= 100_000 ? manualCost : null, tariffId: text(item?.tariffId, 80) } : null;
   }, 20_000);
   const tariffs = unique(input.tariffs, (item) => {
-    const id = text(item?.id, 80), pricePerKwh = Number(item?.pricePerKwh);
+    const id = text(item?.id, 80), pricePerKwh = text(item?.pricePerKwh) ? Number(item.pricePerKwh) : NaN;
     if (!id || !Number.isFinite(pricePerKwh) || pricePerKwh < 0 || pricePerKwh > 100) return null;
-    const model = item?.model === "time" ? "time" : "flat", offPeakPricePerKwh = Number(item?.offPeakPricePerKwh);
+    const model = item?.model === "time" ? "time" : "flat", offPeakPricePerKwh = text(item?.offPeakPricePerKwh) ? Number(item.offPeakPricePerKwh) : NaN;
     const peakStartHour = hourOr(item.peakStartHour, 17), peakEndHour = hourOr(item.peakEndHour, 22);
     return { id, name: text(item?.name) || "Tariff", pricePerKwh, currency: allowedCurrencies.has(item?.currency) ? item.currency : "EUR", model, offPeakPricePerKwh: model === "time" && Number.isFinite(offPeakPricePerKwh) && offPeakPricePerKwh >= 0 && offPeakPricePerKwh <= 100 ? offPeakPricePerKwh : pricePerKwh, peakStartHour, peakEndHour, category: allowedTariffCategories.has(item?.category) ? item.category : "all" };
   }, 12);
@@ -98,11 +98,12 @@ export function chargeEstimatedCost(charge, tariff, metadata = {}) {
   if (metadata.free) return 0;
   if (metadata.manualCost != null && Number.isFinite(Number(metadata.manualCost))) return Math.max(0, Number(metadata.manualCost));
   const energy = Number(charge?.wallEnergyKwh);
-  if (charge?.wallEnergyKwh == null || charge.wallEnergyKwh === "" || !Number.isFinite(energy) || !tariff) return null;
+  if (charge?.wallEnergyKwh == null || charge.wallEnergyKwh === "" || !Number.isFinite(energy) || energy < 0 || (energy === 0 && charge.batteryEnergyKwh > 0) || !tariff) return null;
   let price = Number(tariff.pricePerKwh);
   if (tariff.model === "time") {
     const startedAt = new Date(charge?.startedAtUtc || ""), hour = Number.isFinite(startedAt.getTime()) ? startedAt.getHours() : NaN, start = Number(tariff.peakStartHour), end = Number(tariff.peakEndHour);
-    const peak = Number.isFinite(hour) && (start === end || (start < end ? hour >= start && hour < end : hour >= start || hour < end));
+    if (!Number.isFinite(hour)) return null;
+    const peak = (start === end || (start < end ? hour >= start && hour < end : hour >= start || hour < end));
     price = peak ? Number(tariff.pricePerKwh) : Number(tariff.offPeakPricePerKwh);
   }
   return Number.isFinite(price) ? Math.max(0, energy) * Math.max(0, price) : null;

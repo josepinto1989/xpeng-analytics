@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 — 2026-12-16
+
+- Open **Overview → Explore** for monthly, annual and lifetime driving stories. Personal records include dated achievements. On this day brings back journeys and charging sessions from previous years.
+- Swipe between cards or tap the centre to play or pause. Save exports a 3240 × 4050 PNG without exact dates, locations, identifiers or costs.
+- Compare driving energy with fuel using editable defaults of 7 L/100 km and €1.80/L. Estimates require daily coverage, measured energy and all sessions priced in one currency. The average cost per kWh delivered to the battery accounts for charging losses.
+- Add THB and AUD. Set the local fuel price per currency. There is no automatic conversion. Avoid saving histories with these new currencies in older versions.
+- Keep the 3.0.6 history format, Google Drive workflow, OAuth client and permissions. No manual migration is required.
+
 ## 3.0.6 — 2026-12-16
 
 - Restore the 2.8 date policy for automatic ZIP cleanup. With original ZIP archiving enabled, the next XPENG ZIP import reviews the entire matching archive, even when the file is a duplicate.

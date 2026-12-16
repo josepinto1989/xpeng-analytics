@@ -74,7 +74,8 @@ export function chargingCosts(charges, ownership) {
     totals.set(currency, (totals.get(currency) || 0) + detail.cost);
   }
   const unitRate = totals.size === 1 && deliveredKwh > 0 && priced === charges.length &&
-    charges.every((row) => hasValue(row.batteryEnergyKwh))
+    charges.every((row) => hasValue(row.batteryEnergyKwh) && row.batteryEnergyKwh > 0 &&
+      (row.energyCoveragePct === undefined || row.energyCoveragePct === 100))
     ? { currency: [...totals.keys()][0], amount: [...totals.values()][0] / deliveredKwh } : null;
   return { costs, totals, priced, unitRate };
 }
