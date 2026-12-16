@@ -32,7 +32,7 @@ expires. Disconnecting does not delete the Drive copy.
 When connected, the app can list metadata for archived originals to check whether a history update is possible. It asks before downloading ZIP and GPX files for reprocessing on your device. Review the result before saving a new Drive version.
 
 After verifying a save, the app keeps the latest two matching history backups and moves older matching copies, including existing ones, to Drive trash. It checks the new file checksum, vehicle model and source hashes. Unverified copies stay in place. The browser caches the Drive permission ID
-with destination identifiers. Consent applies to one session and history.
+with destination identifiers. Consent applies to one session and history. The history remembers the three on/off choices for automatic backup, ZIP and GPS archiving. Restoring them requires confirmation for the connected account.
 Backup coverage, size, format version, and
 timestamps are stored as Drive file metadata. The connected Google email
 address is read only to identify the active account in the interface and is

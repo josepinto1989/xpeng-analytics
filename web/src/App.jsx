@@ -241,6 +241,7 @@ export default function App() {
   const processDriveRefreshNextRef = useRef(null);
   const driveExportRef = useRef(null);
   const driveReadRef = useRef(null);
+  const driveChoicesReviewed = useRef(false);
   const clearDriveConsent = () => {
     driveClientRef.current.clearConsent();
     driveAutoSyncRef.current = driveArchiveOriginalsRef.current = driveArchiveGpsRef.current = false;
@@ -249,6 +250,7 @@ export default function App() {
     setDrive((current) => ({ ...current, autoSync: false, archiveOriginals: false, archiveGps: false }));
   };
   const suspendDrive = () => {
+    driveChoicesReviewed.current = false;
     clearDriveConsent();
     driveConnectedRef.current = false;
     setDriveRefreshPrompt(null);
@@ -415,6 +417,7 @@ export default function App() {
         }, ...current]);
         requestAnimationFrame(() => setTimeout(processNext, 0));
       } else if (message.type === "history_imported") {
+        driveChoicesReviewed.current = false;
         clearDriveConsent();
         pendingOriginalArchivesRef.current = [];
         driveReadRef.current = null;
@@ -447,6 +450,7 @@ export default function App() {
       } else if (message.type === "history_refresh_ready" || message.type === "history_refresh_source_imported") {
         processDriveRefreshNextRef.current?.();
       } else if (message.type === "history_refreshed") {
+        driveChoicesReviewed.current = false;
         setRefreshRecovery(driveRefreshQueueRef.current.recovery);
         setRefreshSuggested(false);
         driveRefreshQueueRef.current = null;
@@ -495,6 +499,7 @@ export default function App() {
         const updated = { ...snapshotRef.current, ownership: message.ownership };
         snapshotRef.current = updated;
         setSnapshot(updated);
+        if (message.deferSave) return;
         if (persistenceEnabledRef.current) {
           driveAfterPersistenceRef.current = driveConnectedRef.current && driveAutoSyncRef.current;
           queuePersistentSave();
@@ -1317,31 +1322,64 @@ export default function App() {
     suspendDrive();
   };
 
-  const toggleGoogleDriveAutoSync = (enabled) => {
-    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
-    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveAutoSync"));
-    driveClientRef.current.setAutoSync(next);
-    driveAutoSyncRef.current = next;
-    setDrive((current) => ({ ...current, autoSync: next, error: null }));
+  const applyDriveChoices = ({ autoSync, archiveOriginals, archiveGps }) => {
+    const client = driveClientRef.current;
+    client.setAutoSync(autoSync);
+    client.setArchiveOriginals(archiveOriginals);
+    client.setArchiveGps(archiveGps);
+    driveAutoSyncRef.current = autoSync;
+    driveArchiveOriginalsRef.current = archiveOriginals;
+    driveArchiveGpsRef.current = archiveGps;
+    setDrive(current => ({ ...current, autoSync, archiveOriginals, archiveGps, originalArchiveError: null, error: null }));
   };
 
-  const toggleGoogleDriveOriginalArchive = (enabled) => {
-    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
-    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveOriginalArchive"));
-    driveClientRef.current.setArchiveOriginals(next);
-    driveArchiveOriginalsRef.current = next;
-    setDrive((current) => ({ ...current, archiveOriginals: next, originalArchiveError: null, error: null }));
-    if (next && pendingOriginalArchivesRef.current.length) void completeDataChange();
-  };
+  // A file can suggest settings but cannot authorise an upload or ZIP cleanup.
+  useEffect(() => {
+    if (!drive.connected || drive.busy || drive.originalArchiveBusy || busy || !snapshot || driveChoicesReviewed.current) return;
+    const saved = snapshot.ownership?.drivePreferences;
+    if (!saved) return;
+    driveChoicesReviewed.current = true;
+    const policies = [
+      saved.autoSync && ["driveAutoSync", "driveRecoveryHelp"],
+      saved.archiveOriginals && ["driveOriginalArchive", "driveOriginalArchiveHelp"],
+      saved.archiveGps && ["driveGpsArchive", "driveGpsArchiveHelp"],
+    ].filter(Boolean);
+    if (!policies.length) return;
+    const client = driveClientRef.current;
+    const session = client.context();
+    if (!session) return suspendDrive();
+    const account = client.identity();
+    const prompt = t("driveConfirmDestination").replace("{kind}", t("driveResumeChoices"))
+      .replace("{account}", account.emailAddress || account.permissionId);
+    const details = policies.map(([title, help]) => t(title) + "\n" + t(help)).join("\n\n");
+    if (!window.confirm(prompt + "\n\n" + details)) return;
+    if (client.context() !== session) return suspendDrive();
+    applyDriveChoices(saved);
+  }, [drive.connected, drive.busy, drive.originalArchiveBusy, busy, snapshot, t]);
 
-  const toggleGoogleDriveGpsArchive = (enabled) => {
-    if (!driveClientRef.current.isAuthorised()) return suspendDrive();
-    const next = Boolean(enabled && driveConnectedRef.current && confirmDestination("driveGpsArchive"));
-    driveClientRef.current.setArchiveGps(next);
-    driveArchiveGpsRef.current = next;
-    setDrive((current) => ({ ...current, archiveGps: next, originalArchiveError: null, error: null }));
-    if (next && pendingOriginalArchivesRef.current.length) void completeDataChange();
+  const changeDriveChoice = (key, kind, enabled) => {
+    if (!driveClientRef.current.isAuthorised() || !driveConnectedRef.current) return suspendDrive();
+    if (enabled && !confirmDestination(kind)) return;
+    const choices = {
+      autoSync: driveAutoSyncRef.current,
+      archiveOriginals: driveArchiveOriginalsRef.current,
+      archiveGps: driveArchiveGpsRef.current,
+      [key]: enabled,
+    };
+    driveChoicesReviewed.current = true;
+    applyDriveChoices(choices);
+    const archivePending = enabled && key !== "autoSync" && pendingOriginalArchivesRef.current.length > 0;
+    if (snapshotRef.current && workerModeRef.current === "native") {
+      // Queue metadata before any export. Pending originals already schedule a save.
+      workerRef.current.postMessage({ type: "set_ownership", ownership: {
+        ...snapshotRef.current.ownership, drivePreferences: choices,
+      }, deferSave: archivePending });
+    }
+    if (archivePending) void completeDataChange();
   };
+  const toggleGoogleDriveAutoSync = enabled => changeDriveChoice("autoSync", "driveAutoSync", enabled);
+  const toggleGoogleDriveOriginalArchive = enabled => changeDriveChoice("archiveOriginals", "driveOriginalArchive", enabled);
+  const toggleGoogleDriveGpsArchive = enabled => changeDriveChoice("archiveGps", "driveGpsArchive", enabled);
 
   const downloadGoogleDriveOriginal = async (fileId) => {
     if (busy || drive.busy || drive.originalArchiveBusy || !fileId) return;

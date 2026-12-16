@@ -472,6 +472,8 @@ In 3.0.4, uploads use the saved folder ID or look up the folder by name as in 2.
 
 When you reprocess an older history, several segments may belong to one GPX. The app keeps their individual points and trims. If a previously unselected recording would replace a selected route, the existing choice is kept. If GPS verification fails, keep the current history and export a copy before retrying.
 
+**Remember Drive options.** Select automatic backup, ZIP archiving and GPS archiving separately. The next saved history remembers those choices. Confirm the account and the saved options together when reconnecting. Declining leaves transfers off for that session. If automatic backup is off, update the Drive copy manually. Export a new file to update a downloaded copy.
+
 **Optimize original ZIPs**
 
 With ZIP archiving enabled, each XPENG ZIP import, including a repeat, reviews the entire set of matching ZIPs in Raw Files. As in 2.8, the app prefers one day of overlap and moves files whose date ranges are fully covered by retained ZIPs to Drive trash. This automatic check uses dates without comparing individual measurements. Trashed ZIPs may contain unique data. Keep independent originals if you need every reading. Each distinct GPX is kept. The separate manual optimization compares CSV rows and asks before downloading and before moving files. Keep an independent .xpeng export for edits and personal settings. The app never empties Drive trash.

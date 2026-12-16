@@ -60,7 +60,7 @@ async function handle(message) {
   }
   if (message?.type === "set_ownership") {
     state = setOwnershipMetadata(state, message.ownership);
-    self.postMessage({ type: "ownership_updated", ownership: state.ownership });
+    self.postMessage({ type: "ownership_updated", ownership: state.ownership, deferSave: message.deferSave === true });
     return;
   }
   if (message?.type === "set_raw_archives") {

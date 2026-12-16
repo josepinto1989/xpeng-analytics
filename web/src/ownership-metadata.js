@@ -81,7 +81,15 @@ export function validateOwnershipMetadata(value) {
     return date && amount > 0 && amount <= 1_000_000 && OWNERSHIP_COST_TYPES.includes(item.kind) && allowedCurrencies.has(item.currency)
       ? { id: text(item.id, 80), date, amount, kind: item.kind, currency: item.currency, note: text(item.note, 120) } : null;
   }, 5000);
-  return { journeyLabels, chargeCategories, tariffs, activeTariffId, reminders, vehicleProfile, softwareUpdates, configurations, ownershipCosts };
+  const result = { journeyLabels, chargeCategories, tariffs, activeTariffId, reminders, vehicleProfile, softwareUpdates, configurations, ownershipCosts };
+  // Portable choices only. Never copy account details or a grant from an imported file.
+  const prefs = input.drivePreferences;
+  if (prefs && typeof prefs === "object") result.drivePreferences = {
+    autoSync: prefs.autoSync === true,
+    archiveOriginals: prefs.archiveOriginals === true,
+    archiveGps: prefs.archiveGps === true,
+  };
+  return result;
 }
 
 export function ownershipMaps(value) {

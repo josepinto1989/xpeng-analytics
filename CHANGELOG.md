@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.1 — 2026-12-16
+
+- Save automatic backup, original XPENG ZIP archiving and GPS archiving choices in each .xpeng history. Select your options once after updating from 3.1.0.
+- Confirm the connected account and the saved choices together when reconnecting or opening another history. Declining keeps transfers off for that session. Opening a file alone cannot start a transfer.
+- If automatic backup is off, update the Drive copy manually. Export a new file to update a downloaded copy. OAuth, Drive permissions and ZIP retention rules are unchanged.
+
 ## 3.1.0 — 2026-12-16
 
 - Open **Overview → Explore** for monthly, annual and lifetime driving stories. Personal records include dated achievements. On this day brings back journeys and charging sessions from previous years.

@@ -9,7 +9,9 @@ const stable = process.env.XPENG_28_ENGINE ? await import(pathToFileURL(process.
 const before = stable ? await stable.exportHistory(await stable.importHistory(history)) : history;
 const state = await importHistory(before);
 const date = "2026-12-11";
+assert.equal(state.ownership.drivePreferences, undefined);
 const next = setOwnershipMetadata(state, {
+  drivePreferences: { autoSync: true, archiveOriginals: true, archiveGps: "false", account: "ignored" },
   journeyLabels: [{ id: state.snapshot.trips[0].tripId, kind: "business", comment: "test" }],
   softwareUpdates: [{ id: "x", date, version: "XOS" }],
   vehicleProfile: { variantId: "g6-2024-long" },
@@ -17,6 +19,7 @@ const next = setOwnershipMetadata(state, {
   tariffs: [{ id: "t", name: "Home", pricePerKwh: 0.1 }],
   ownershipCosts: [{ id: "i", kind: "insurance", date, amount: 40, currency: "EUR" }],
 });
+assert.deepEqual(next.ownership.drivePreferences, { autoSync:true, archiveOriginals:true, archiveGps:false });
 const updated = await exportHistory(next);
 if (stable) {
   const downgraded = await importHistory(await stable.exportHistory(await stable.importHistory(updated)));

@@ -495,6 +495,8 @@ Na versão 3.0.4, a aplicação usa o identificador da pasta ou procura-a pelo n
 
 Ao reprocessar um histórico antigo, vários segmentos podem pertencer ao mesmo GPX. A aplicação preserva os pontos e os cortes de cada segmento. Quando há gravações alternativas para a mesma viagem, a aplicação mantém o percurso já escolhido. Se a verificação do GPS falhar, mantém o histórico atual e exporta uma cópia antes de repetir.
 
+**Guardar opções do Drive.** Escolhe a atualização automática, o arquivo de ZIP e o arquivo de GPS em separado. A próxima gravação do histórico inclui essas escolhas. Ao voltar a ligar, confirma a conta e as opções guardadas de uma só vez. Se recusares, os envios ficam desligados nessa sessão. Se a atualização automática estiver desligada, atualiza a cópia do Drive manualmente. Para atualizar um ficheiro descarregado, exporta uma nova cópia.
+
 **Otimizar ZIP originais**
 
 Com o arquivo de ZIP ativo, cada importação de um ZIP XPENG, mesmo repetida, reavalia todos os ZIP deste histórico em Raw Files. Tal como na 2.8, a aplicação dá preferência a um dia de sobreposição e envia para o lixo do Drive os ZIP cujo período já esteja totalmente coberto pelos restantes. A sobreposição pode ser maior, consoante as datas disponíveis. A limpeza automática não compara medições individuais. Os ZIP enviados para o lixo podem conter dados únicos. Cada GPX distinto fica guardado. A otimização manual compara as linhas dos CSV e pede confirmação. Guarda uma exportação .xpeng independente para preservar edições e definições. A aplicação nunca esvazia o lixo do Drive.

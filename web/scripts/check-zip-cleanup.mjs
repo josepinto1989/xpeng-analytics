@@ -1,5 +1,7 @@
 // Run against an isolated build with a dummy OAuth ID. All Drive calls are simulated.
 import { APP_VERSION } from "../src/version.js";
+import { readFile } from "node:fs/promises";
+import { importHistory, exportHistory, setOwnershipMetadata } from "../src/engine/native-engine.js";
 import assert from "node:assert/strict";
 import { launchBrowser, isolatedPage, url } from "./rc2-browser.mjs";
 import { ownerFixture } from "./owner-fixture.mjs";
@@ -52,7 +54,8 @@ try {
     };
   }, { files, version: APP_VERSION });
   const prompts = [];
-  page.on("dialog", async d => { prompts.push(d.message()); await d.accept(); });
+  let accept = true;
+  page.on("dialog", async d => { prompts.push(d.message()); await (accept ? d.accept() : d.dismiss()); });
   const button = name => page.getByRole("button", { name, exact: true }).first();
   await page.goto(url);
   await page.locator("#xpeng-files:enabled").setInputFiles({ name: "test.xpeng",
@@ -70,4 +73,41 @@ try {
   assert.deepEqual(await page.evaluate(() => operations), ["raw-3", "raw-4"].map(id =>
     ["PATCH", id, JSON.stringify({ trashed: true })]));
   console.log("Repeated ZIP triggered full archive review, six to four with no upload or download.");
+
+  const zip = page.getByRole("checkbox", { name: /Archive original XPENG ZIPs/ });
+  const gps = page.getByRole("checkbox", { name: /Also archive GPS/ });
+  const auto = page.getByRole("checkbox", { name: /Update automatically while connected/ });
+  const download = async () => {
+    const [file] = await Promise.all([page.waitForEvent("download"), button("Export current history").click()]);
+    return importHistory(new Blob([await readFile(await file.path())]));
+  };
+  const reopen = async blob => {
+    await page.reload();
+    await page.locator("#xpeng-files:enabled").setInputFiles({ name: "saved.xpeng",
+      mimeType: "application/octet-stream", buffer: Buffer.from(await blob.arrayBuffer()) });
+    await button("Add more data").click();
+    const count = prompts.length;
+    await Promise.all([page.waitForEvent("dialog"), button("Connect Google Drive").click()]);
+    await zip.waitFor();
+    if (accept) await page.locator(".drive-gps-archive-toggle input:checked").waitFor();
+    assert.equal(prompts.length, count + 1);
+    assert.match(prompts.at(-1), /Resume the Drive settings.*mock/);
+    assert.deepEqual(await page.evaluate(() => operations), []);
+  };
+  await gps.check();
+  const saved = await download();
+  assert.deepEqual(saved.ownership.drivePreferences, {autoSync:false, archiveOriginals:true, archiveGps:true});
+  const all = {autoSync:true, archiveOriginals:true, archiveGps:true};
+  const blob = await exportHistory(setOwnershipMetadata(saved, {...saved.ownership,drivePreferences:all}));
+  accept = false;
+  await reopen(blob);
+  for (const box of [auto, zip, gps]) assert.equal(await box.isChecked(),false);
+  accept = true;
+  await reopen(blob);
+  for (const box of [auto, zip, gps]) assert.equal(await box.isChecked(),true);
+  await auto.uncheck();
+  await gps.uncheck();
+  assert.deepEqual((await download()).ownership.drivePreferences, {autoSync:false, archiveOriginals:true, archiveGps:false});
+  assert.deepEqual(await page.evaluate(() => operations), []);
+  console.log("History preferences restored with consent, refusal and deselection verified without background writes.");
 } finally { await browser.close(); }
