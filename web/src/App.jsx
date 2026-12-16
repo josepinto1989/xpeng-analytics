@@ -1379,13 +1379,15 @@ export default function App() {
     setBusy(true);
     setDrive(current => ({ ...current, originalArchiveBusy: true, originalArchiveError: null }));
     try {
-      const verified = await verifyCandidates(client, candidates, check);
-      if (!verified.length) { if (!automatic) window.alert(t("optimiseNone")); return; }
-      const names = verified.map(({ file }) => file.name + " · " + file.digest.slice(0, 12)).join("\n");
+      // Session consent covers the 2.8 date policy for the whole archive.
+      // Manual optimization still requires a separate row-by-row comparison.
+      const selected = automatic ? candidates : await verifyCandidates(client, candidates, check);
+      if (!selected.length) { window.alert(t("optimiseNone")); return; }
+      const names = selected.map(({ file }) => file.name + " · " + file.digest.slice(0, 12)).join("\n");
       if (!automatic && !window.confirm(label + "\n\n" + t("optimiseTrash") + "\n" + names)) return;
-      for (const candidate of verified) {
+      for (const candidate of selected) {
         check();
-        await client.retireRaw(candidate);
+        await client.retireRaw({ ...candidate, automatic });
         check();
         const { file } = candidate;
         const updates = [{ sha256: file.digest, driveStatus: "retired", driveFileId: null,
@@ -1394,6 +1396,10 @@ export default function App() {
         setDrive(current => ({ ...current, originals: current.originals.filter(f => f.id !== file.id) }));
       }
     } catch (error) {
+      if (!automatic && error.message === "invalid_data") {
+        setDrive(current => ({ ...current, originalArchiveError: "optimiseUnreadable" }));
+        return;
+      }
       clearDriveConsent();
       setDrive(current => ({ ...current, archiveDetail: error.detail, originalArchiveError: error.code || "driveOriginalDeleteError" }));
     } finally {

@@ -413,12 +413,12 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     return files.map(originalMetadata).sort((a, b) => String(b.createdTime || b.modifiedTime || "").localeCompare(String(a.createdTime || a.modifiedTime || "")));
   };
 
-  const optimiseOriginalExports = async (additionalFiles = []) => {
+  const collectOriginalExports = async (additionalFiles = []) => {
     const discovered = await listOriginalExports();
     const unique = new Map([...additionalFiles, ...discovered].filter(Boolean).map((file) => [file.id, originalMetadata(file)]));
     const allFiles = [...unique.values()];
-    // Overlapping dates are insufficient evidence of an identical original,
-    // especially for two cars in one account. Deduplicate by digest on upload.
+    // The UI plans retention once per batch, including skipped uploads.
+    // Include the uploaded file while Drive search is catching up.
     const updates = driveRegistryUpdates(additionalFiles);
     return { originals: allFiles, retired: [], registryUpdates: updates };
   };
@@ -429,7 +429,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     return guard.run("originalFolderId", async ({ id, write, confirm }) => {
       const digest = String(sha256).toLowerCase();
       const existing = (await listOriginalExports()).find((candidate) => candidate.digest === digest);
-      if (existing) { await confirm(existing.id); onProgress(1); return { skipped: true, file: existing, ...(await optimiseOriginalExports([existing])) }; }
+      if (existing) { await confirm(existing.id); onProgress(1); return { skipped: true, file: existing, ...(await collectOriginalExports([existing])) }; }
       const appProperties = {
         [ORIGINAL_ARCHIVE_PROPERTY]: ORIGINAL_ARCHIVE_PROPERTY_VALUE,
         [ORIGINAL_DIGEST_PROPERTY]: digest,
@@ -453,7 +453,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
       const uploaded = originalMetadata({ ...(await completed.json()), appProperties });
       await confirm(uploaded.id);
       if (Number(uploaded.size) !== file.size) throw Object.assign(new Error("Incomplete archive"), { code: "driveUpload" });
-      return { skipped: false, file: uploaded, ...(await optimiseOriginalExports([uploaded])) };
+      return { skipped: false, file: uploaded, ...(await collectOriginalExports([uploaded])) };
     }, { append: true });
   };
 
@@ -499,7 +499,8 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
 
   // Recheck the live bytes and parent of every participant after confirmation.
   // Never rely solely on the appProperties supplied by a previous upload.
-  const retireRaw = async ({ file, keep }) => {
+  const retireRaw = async ({ file, keep, automatic = false }) => {
+    if (automatic && !settings.archiveOriginals) throw reconnect();
     if (!keep.length || keep.some(other => other.id === file.id)) throw new Error("history_integrity");
     return guard.run("originalFolderId", async ({ id, write, confirm }) => {
       for (const source of [...keep, file]) {
@@ -510,10 +511,13 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
             current.parents[0] !== id || current.appProperties?.[ORIGINAL_ARCHIVE_PROPERTY] !== "1" ||
             current.appProperties[GPS_ARCHIVE_PROPERTY] || current.appProperties[HISTORY_APP_PROPERTY] ||
             current.appProperties[ORIGINAL_DIGEST_PROPERTY] !== source.digest ||
+            (automatic && (current.appProperties[ORIGINAL_COVERAGE_START_PROPERTY] !== source.coverageStartUtc ||
+              current.appProperties[ORIGINAL_COVERAGE_END_PROPERTY] !== source.coverageEndUtc)) ||
             !/^[a-f0-9]{64}$/.test(source.digest) || current.sha256Checksum !== source.digest) {
           throw Object.assign(new Error("Original changed"), { code: "driveFileMissing" });
         }
       }
+      if (automatic && !settings.archiveOriginals) throw reconnect();
       const result = await write(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }),
       });
@@ -611,7 +615,7 @@ function createSession({ clientId, fetchImpl, storage, loadIdentity, id }) {
     listBackups,
     listOriginalExports,
     listGpsExports,
-    optimiseOriginalExports,
+    collectOriginalExports,
     uploadOriginalExport,
     uploadGpsExport,
     downloadOriginalExport,

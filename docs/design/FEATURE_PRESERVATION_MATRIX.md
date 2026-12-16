@@ -20,7 +20,7 @@ Mantêm-se os 58 identificadores e os acessos documentados. O [registo por contr
 |---|---|---|
 | NAV-01–05, SYS-01–02 | Preferências por ambiente, banner e aviso de conflito com possibilidade de exportação | Perfis, separadores, traduções e testes de modo Simples |
 | DAT-01–04, DAT-07–08 | Confirmação de veículo, validação CRC, v8, leitura antiga e recuperação local | Incrementos, GPX, CSV, compatibilidade v1–8 e falhas injetadas |
-| DAT-05–06 | Drive disponível no canal de produção. Desativado deliberadamente em staging. Cada autorização aplica-se à sessão e ao histórico. Os originais distintos deixam de ser retirados só por sobreposição | Contas A/B e backups simulados. Validação real pendente |
+| DAT-05–06 | Drive disponível no canal de produção. Desativado deliberadamente em staging. Cada autorização aplica-se à sessão e ao histórico. Com o arquivo ativo, cada importação ZIP reavalia a cobertura das datas como na 2.8. A ação manual compara os CSV | Contas A/B e backups simulados. Validação real pendente |
 | DRV-01–11, CHG-01–10, BAT-01–07 | Detalhe entre blocos, cobertura energética, preço e planeador com confiança | Motor, calendário, curva, comparação e relatórios |
 | OWN-01–06, ANA-01–02, OVR-01–07 | Totalização em segundos e dias locais, XOS, metadados e gráficos recuperáveis | 12 indicadores, recuperação com grupo e gráfico, 66 controlos matemáticos e suites existentes |
 

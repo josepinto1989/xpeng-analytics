@@ -55,7 +55,7 @@ same browser client ID. Only the production repository exposes it to Vite as
 - If the user separately enables original-export archiving, the app creates a
   `Raw Files` subfolder and uploads only successfully recognised XPENG ZIPs.
   Each retained file is preserved byte for byte and marked with its SHA-256
-  digest so duplicates can be skipped. When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept.
+  digest so duplicates can be skipped. With ZIP archiving enabled, each XPENG ZIP import, including a repeat, reviews the entire set of matching ZIPs in Raw Files. As in 2.8, the app prefers one day of overlap and moves files whose date ranges are fully covered by retained ZIPs to Drive trash. This automatic check uses dates without comparing individual measurements. Trashed ZIPs may contain unique data. Keep independent originals if you need every reading. Each distinct GPX is kept.
 - Original ZIP archiving is disabled by default and independent of automatic
   `.xpeng` updates. Originals may contain VIN and complete raw telemetry and use
   the user's Google Drive quota.

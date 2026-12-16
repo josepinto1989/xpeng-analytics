@@ -42,8 +42,7 @@ The separate **Archive original XPENG ZIPs** option is disabled by default.
 When explicitly enabled, each successfully recognised XPENG ZIP is uploaded
 unchanged to a **Raw Files** subfolder in the user's Drive. A SHA-256 digest
 already calculated during local import avoids duplicates. The app records the
-source coverage and retention state in the history. When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept. Date overlap alone
-never removes an original. These originals may
+source coverage and retention state in the history. With ZIP archiving enabled, each XPENG ZIP import, including a repeat, reviews the entire set of matching ZIPs in Raw Files. As in 2.8, the app prefers one day of overlap and moves files whose date ranges are fully covered by retained ZIPs to Drive trash. This automatic check uses dates without comparing individual measurements. Trashed ZIPs may contain unique data. Keep independent originals if you need every reading. Each distinct GPX is kept. These originals may
 contain the VIN, complete raw telemetry, and other information omitted from the
 processed `.xpeng` history. They are not encrypted and use the user's quota.
 

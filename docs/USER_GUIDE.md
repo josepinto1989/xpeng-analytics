@@ -474,7 +474,7 @@ When you reprocess an older history, several segments may belong to one GPX. The
 
 **Optimize original ZIPs**
 
-When you enable ZIP archiving, the app automatically downloads overlapping ZIPs for local comparison after archiving. It prefers one day of overlap and moves redundant ZIPs to Drive trash only after verifying all recognised data rows against retained files. Each distinct GPX is kept. Manual optimization still asks before downloading and before moving files. Keep an independent .xpeng export for edits and personal settings. The app never empties Drive trash.
+With ZIP archiving enabled, each XPENG ZIP import, including a repeat, reviews the entire set of matching ZIPs in Raw Files. As in 2.8, the app prefers one day of overlap and moves files whose date ranges are fully covered by retained ZIPs to Drive trash. This automatic check uses dates without comparing individual measurements. Trashed ZIPs may contain unique data. Keep independent originals if you need every reading. Each distinct GPX is kept. The separate manual optimization compares CSV rows and asks before downloading and before moving files. Keep an independent .xpeng export for edits and personal settings. The app never empties Drive trash.
 
 After connecting Drive, you can separately enable **Archive original XPENG
 ZIPs**. Every ZIP that is successfully recognised as an XPENG export is then
@@ -489,7 +489,7 @@ clears that temporary queue.
 This is not the same as the `.xpeng` backup. The `.xpeng` file is the compact
 working history used by the app; an original ZIP may contain the VIN and all raw
 telemetry supplied by XPENG. Original ZIPs are unencrypted and consume your
-Drive storage. Overlapping coverage alone never removes an original.
+Drive storage. Actual overlap can exceed one day when the next export starts earlier.
 Check the account and the contents before removing any file.
 
 **Also archive GPX source files** is a second, independent option. It preserves

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.6 — 2026-12-16
+
+- Restore the 2.8 date policy for automatic ZIP cleanup. With original ZIP archiving enabled, the next XPENG ZIP import reviews the entire matching archive, even when the file is a duplicate.
+- Prefer one day of overlap, preserve continuous coverage and keep files with unknown dates. The actual overlap depends on the available exports.
+- Move fully covered ZIPs to Drive trash without comparing CSV rows. Repeated or out-of-order timestamps no longer block automatic cleanup. ZIPs with covered dates may contain unique readings. Keep separate originals if you need every measurement.
+- Preserve the manual comparison option, the two-history backup policy, GPX files, OAuth settings and recovery checks.
+
 ## 3.0.5 — 2026-12-15
 
 - Preserve distinct GPS segments from older histories when several segments share one GPX source. Repeated refreshes retain their stored identifiers and trimming choices.

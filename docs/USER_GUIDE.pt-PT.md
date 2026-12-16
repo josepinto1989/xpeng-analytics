@@ -497,7 +497,7 @@ Ao reprocessar um histórico antigo, vários segmentos podem pertencer ao mesmo 
 
 **Otimizar ZIP originais**
 
-Ao ativar o arquivo de ZIP, autorizas a descarga e comparação local automática após o arquivo. A aplicação prefere um dia de sobreposição. Só envia para o lixo ZIP cujas linhas completas dos CSV reconhecidos existam nos ficheiros a manter. Guarda cada GPX distinto. A otimização manual continua a pedir confirmação. Guarda uma exportação .xpeng independente para preservar edições e definições. A aplicação nunca esvazia o lixo do Drive.
+Com o arquivo de ZIP ativo, cada importação de um ZIP XPENG, mesmo repetida, reavalia todos os ZIP deste histórico em Raw Files. Tal como na 2.8, a aplicação dá preferência a um dia de sobreposição e envia para o lixo do Drive os ZIP cujo período já esteja totalmente coberto pelos restantes. A sobreposição pode ser maior, consoante as datas disponíveis. A limpeza automática não compara medições individuais. Os ZIP enviados para o lixo podem conter dados únicos. Cada GPX distinto fica guardado. A otimização manual compara as linhas dos CSV e pede confirmação. Guarda uma exportação .xpeng independente para preservar edições e definições. A aplicação nunca esvazia o lixo do Drive.
 
 Depois de ligares o Drive, podes ativar separadamente **Arquivar os ZIPs
 originais da XPENG**. Cada ZIP reconhecido e importado com sucesso é então
@@ -513,7 +513,7 @@ Isto não substitui a cópia `.xpeng`. O `.xpeng` é o histórico compacto usado
 pela aplicação; um ZIP original pode conter o VIN e toda a telemetria bruta
 fornecida pela XPENG. Os ZIPs originais não são encriptados e ocupam espaço no
 teu Drive. Dois ficheiros que cobrem as mesmas datas podem conter
-dados diferentes. Os originais distintos são mantidos.
+dados diferentes. Guarda cópias independentes se precisares de todas as medições.
 
 **Arquivar também os ficheiros GPX** é uma segunda opção independente. Guarda
 sem alterações os `.gpx` e ZIPs de GPX reconhecidos em

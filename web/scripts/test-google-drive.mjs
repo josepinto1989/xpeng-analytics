@@ -33,7 +33,7 @@ const gpsPayload = new Blob(["<gpx><trk/></gpx>"], { type: "application/gpx+xml"
 Object.defineProperty(gpsPayload, "name", { value: "route-2026-10-26.gpx" });
 
 const jsonResponse = (value, init = {}) => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json", ...(init.headers || {}) }, ...init });
-let changedChecksum = false;
+let changedChecksum = false, changedDates = false;
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url: String(url), method: options.method || "GET", authorization: options.headers?.Authorization, body: options.body });
   assert.equal(options.headers?.Authorization, "Bearer unit-test-token");
@@ -41,7 +41,9 @@ const fetchImpl = async (url, options = {}) => {
     const id = new URL(url).pathname.split("/").pop();
     const meta = await privateFixture(url.replace(id+"?", "original-1?"), "unit", "folder-1", "original-folder-1").json();
     const digest = (id === "original-1" ? "a" : "b").repeat(64);
-    return jsonResponse({ ...meta, id, appProperties: { xpengOriginalExport: "1", sourceSha256: digest },
+    return jsonResponse({ ...meta, id, appProperties: { xpengOriginalExport: "1", sourceSha256: digest,
+      sourceCoverageStart: changedDates ? "2026-10-10T00:00:00Z" : "2026-10-01T00:00:00Z",
+      sourceCoverageEnd: "2026-10-26T00:00:00Z" },
       sha256Checksum: changedChecksum ? "f".repeat(64) : digest });
   }
   if (options.cache === "no-store") return privateFixture(url, "unit", folderCreated && "folder-1", originalFolderCreated && "original-folder-1", gpsFolderCreated && "gps-folder-1");
@@ -198,6 +200,16 @@ const writesBefore = calls.filter(r => r.method === "PATCH").length;
 await assert.rejects(client.retireRaw(retirement), e => e.code === "driveFileMissing");
 assert.equal(calls.filter(r => r.method === "PATCH").length, writesBefore);
 changedChecksum = false;
+const automatic = { file: archived.file, automatic: true, keep: [
+  { ...retirement.keep[0], coverageStartUtc: archived.file.coverageStartUtc, coverageEndUtc: archived.file.coverageEndUtc },
+] };
+changedDates = true;
+await assert.rejects(client.retireRaw(automatic), e => e.code === "driveFileMissing");
+changedDates = false;
+client.setArchiveOriginals(false);
+await assert.rejects(client.retireRaw(automatic), e => e.code === "driveReconnect");
+assert.equal(calls.filter(r => r.method === "PATCH").length, writesBefore);
+client.setArchiveOriginals(true);
 await client.retireRaw(retirement);
 assert.equal(calls.filter(r => r.method === "PATCH").length, writesBefore + 1);
 assert.deepEqual(JSON.parse(calls.at(-1).body), { trashed: true });
