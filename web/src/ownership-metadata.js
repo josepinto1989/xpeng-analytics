@@ -26,6 +26,16 @@ export const validDate = (value) => {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date ? date : "";
 };
 
+// Empty input clears an override. Invalid input must not overwrite an existing price.
+export function parseChargeAmount(value, maximum = 100) {
+  if (typeof value === "number") return value >= 0 && value <= maximum ? value : NaN;
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw)) return NaN;
+  const amount = Number(raw.replace(",", "."));
+  return amount <= maximum ? amount : NaN;
+}
+
 export function emptyOwnershipMetadata() {
   return { journeyLabels: [], chargeCategories: [], tariffs: [], activeTariffId: "", reminders: [], vehicleProfile: { variantId: "", customModel: "", usableCapacityKwh: null } };
 }
@@ -47,7 +57,7 @@ export function validateOwnershipMetadata(value) {
   }, 20_000);
   const chargeCategories = unique(input.chargeCategories, (item) => {
     const id = text(item?.id, 160), category = allowedChargeCategories.has(item?.category) ? item.category : "home";
-    const manualCost = item?.manualCost === "" || item?.manualCost == null ? null : Number(item.manualCost);
+    const manualCost = parseChargeAmount(item?.manualCost, 100_000);
     return id ? { id, category, label: text(item?.label), free: Boolean(item?.free), manualCost: Number.isFinite(manualCost) && manualCost >= 0 && manualCost <= 100_000 ? manualCost : null, tariffId: text(item?.tariffId, 80) } : null;
   }, 20_000);
   const tariffs = unique(input.tariffs, (item) => {
@@ -124,7 +134,8 @@ export function chargeCostBreakdown(charge, value) {
 export function chargeCostFromMaps(charge, maps) {
   const metadata = maps.charges.get(charge?.chargeId) || {};
   const tariff = maps.ownership.tariffs.find((item) => item.id === metadata.tariffId)
-    || maps.ownership.tariffs.find((item) => item.category !== "all" && item.category === metadata.category)
+    || (maps.activeTariff?.category === metadata.category && maps.activeTariff)
+    || maps.ownership.tariffs.reduce((match,item) => item.category === metadata.category ? item : match, null)
     || maps.activeTariff;
   return { cost: chargeEstimatedCost(charge, tariff, metadata), tariff, metadata, source: metadata.free ? "free" : metadata.manualCost != null ? "manual" : tariff ? tariff.model : "none" };
 }
@@ -154,7 +165,8 @@ export function upsertChargeCategory(value, id, category, label = "") {
 
 export function upsertChargeCost(value, id, details = {}) {
   const current = validateOwnershipMetadata(value), cleanId = text(id, 160), previous = current.chargeCategories.find((item) => item.id === cleanId) || { id: cleanId, category: "public", label: "" };
-  const next = current.chargeCategories.filter((item) => item.id !== cleanId), manualCost = details.manualCost === "" || details.manualCost == null ? null : Number(details.manualCost);
+  const next = current.chargeCategories.filter((item) => item.id !== cleanId), manualCost = parseChargeAmount(details.manualCost, 100_000);
+  if (Number.isNaN(manualCost)) return current;
   if (cleanId) next.push({ ...previous, free: Boolean(details.free), manualCost: Number.isFinite(manualCost) ? manualCost : null, tariffId: text(details.tariffId, 80) });
   return validateOwnershipMetadata({ ...current, chargeCategories: next });
 }

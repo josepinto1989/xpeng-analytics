@@ -1,7 +1,7 @@
 import { MotionDialog, StoryStrip, hasNews, useMotion } from "./Motion.jsx";
 import SupportLink from "./SupportLink.jsx";
 import { staging } from "./environment.js";
-import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { Area as RechartsArea, AreaChart as RechartsAreaChart, Bar as RechartsBar, BarChart, CartesianGrid, Cell, ComposedChart as RechartsComposedChart, Legend, Line as RechartsLine, LineChart as RechartsLineChart, Pie as RechartsPie, PieChart, ReferenceLine, ResponsiveContainer, Scatter as RechartsScatter, ScatterChart, Tooltip, XAxis as RechartsXAxis, YAxis, ZAxis } from "recharts";
 import "leaflet/dist/leaflet.css";
 import { APP_VERSION } from "./version.js";
@@ -24,7 +24,7 @@ import { anomalyDescription, assessment, changeIndicator, drivingChange, driving
 import { displayChange, consumptionUnit, consumptionValue, distanceUnit, distanceValue, pressureUnitLabel, pressureValue, speedUnit, speedValue, temperatureUnit, temperatureValue } from "./units.js";
 import { dismissObservation, insightObservationId, qualityObservationId, readDismissed, restoreObservations, writeDismissed } from "./observation-dismissals.js";
 import { buildLifetimeHighlights, downloadLifetimeHighlightsCard } from "./lifetime-highlights.js";
-import { CHARGE_CATEGORIES, JOURNEY_LABELS, REMINDER_TYPES, TARIFF_CURRENCIES, chargeCostFromMaps, ownershipMaps, removeReminder, upsertChargeCategory, upsertChargeCost, upsertJourneyDetails, upsertJourneyLabel, upsertReminder, validateOwnershipMetadata } from "./ownership-metadata.js";
+import { CHARGE_CATEGORIES, JOURNEY_LABELS, REMINDER_TYPES, TARIFF_CURRENCIES, chargeCostFromMaps, ownershipMaps, parseChargeAmount, removeReminder, upsertChargeCategory, upsertChargeCost, upsertJourneyDetails, upsertJourneyLabel, upsertReminder, validateOwnershipMetadata } from "./ownership-metadata.js";
 import { journeySuggestions, ownershipCostSummary, reminderState } from "./ownership-intelligence.js";
 import { downloadBlob, downloadChargingCsv, downloadJourneysCsv, downloadOwnershipCsv } from "./ownership-export.js";
 import { buildChargeComparison, buildPersonalChargeCurve, CHARGE_PEAK_BANDS, filterPersonalCharges, observedLowSocMinutes } from "./charging-lab.js";
@@ -768,9 +768,20 @@ function JourneyDetailsEditor({ journey, journeys, ownership, onSave, t }) {
 function ChargeCostEditor({ chargeId, ownership, onSave, t }) {
   const maps=useMemo(()=>ownershipMaps(ownership),[ownership]), current=maps.charges.get(chargeId)||{};
   const [free,setFree]=useState(false),[manualCost,setManualCost]=useState(""),[tariffId,setTariffId]=useState("");
-  useEffect(()=>{setFree(Boolean(current.free));setManualCost(current.manualCost==null?"":String(current.manualCost));setTariffId(current.tariffId||"");},[chargeId,current.free,current.manualCost,current.tariffId]);
-  const save=()=>onSave?.(upsertChargeCost(ownership,chargeId,{free,manualCost,tariffId}));
-  return <div className="ownership-editor"><div className="ownership-editor-heading"><span><strong>{t("chargeCostDetails")}</strong><small>{t("chargeCostHelp")}</small></span><button type="button" className="secondary-button" onClick={save}>{t("saveChargeCost")}</button></div><div className="charge-cost-grid"><label><span>{t("tariffProfiles")}</span><select name="charge-tariff" value={tariffId} disabled={free} onChange={(event)=>setTariffId(event.currentTarget.value)}><option value="">{t("automaticTariff")}</option>{maps.ownership.tariffs.map((tariff)=><option key={tariff.id} value={tariff.id}>{tariff.name}</option>)}</select></label><label><span>{t("manualChargeCost")}</span><input name="manual-charge-cost" value={manualCost} disabled={free} inputMode="decimal" placeholder="0.00" onChange={(event)=>setManualCost(event.currentTarget.value)}/></label><label className="check-line"><input name="free-charging" type="checkbox" checked={free} onChange={(event)=>setFree(event.currentTarget.checked)}/><span>{t("freeCharge")}</span></label></div></div>;
+  useLayoutEffect(()=>{setFree(Boolean(current.free));setManualCost(current.manualCost==null?"":String(current.manualCost));setTariffId(current.tariffId||"");},[chargeId,current.free,current.manualCost,current.tariffId]);
+  const [feedback,setFeedback]=useState(null);
+  useEffect(()=>setFeedback(null),[chargeId]);
+  const save=()=>{
+    if (!free && Number.isNaN(parseChargeAmount(manualCost,100_000))) return setFeedback("chargeCostInvalid");
+    const next=upsertChargeCost(ownership,chargeId,{free,manualCost:free ? current.manualCost : manualCost,tariffId});
+    onSave?.(next);
+    setFeedback(next.chargeCategories.find(row=>row.id===chargeId));
+  };
+  const confirmed=feedback && feedback.id===chargeId && ["free","manualCost","tariffId"].every(key=>current[key]===feedback[key]);
+  return <div className="ownership-editor" onChange={()=>setFeedback(null)}><div className="ownership-editor-heading"><span><strong>{t("chargeCostDetails")}</strong><small>{t("chargeCostHelp")}</small></span><button type="button" className="secondary-button" onClick={save}>{t("saveChargeCost")}</button></div><div className="charge-cost-grid"><label><span>{t("tariffProfiles")}</span><select name="charge-tariff" value={tariffId} disabled={free} onChange={(event)=>setTariffId(event.currentTarget.value)}><option value="">{t("automaticTariff")}</option>{maps.ownership.tariffs.map((tariff)=><option key={tariff.id} value={tariff.id}>{tariff.name}</option>)}</select></label><label><span>{t("manualChargeCost")}</span><input name="manual-charge-cost" value={manualCost} disabled={free} inputMode="decimal" placeholder="0.00" onChange={(event)=>setManualCost(event.currentTarget.value)}/></label><label className="check-line"><input name="free-charging" type="checkbox" checked={free} onChange={(event)=>setFree(event.currentTarget.checked)}/><span>{t("freeCharge")}</span></label></div>
+    {feedback==="chargeCostInvalid" && <small role="alert">{t(feedback)}</small>}
+    {confirmed && <small role="status">{t("chargePriceSaved")}</small>}
+  </div>;
 }
 
 function JourneyGroupDetail({group,trips,locale,t,units,onEdit,onDelete}){
@@ -1508,12 +1519,90 @@ function Activity({ data, locale, t, period, maxDate, customRange, units }) {
   </div></>;
 }
 
-function TariffManager({ ownership, onSave, t }) {
-  const value=validateOwnershipMetadata(ownership),active=value.tariffs.find((row)=>row.id===value.activeTariffId);
-  const [name,setName]=useState(""),[price,setPrice]=useState(""),[offPeak,setOffPeak]=useState(""),[currency,setCurrency]=useState("EUR"),[model,setModel]=useState("flat"),[category,setCategory]=useState("all"),[peakStart,setPeakStart]=useState("17"),[peakEnd,setPeakEnd]=useState("22");
-  const add=()=>{const amount=Number(price.replace(",",".")),offPeakAmount=Number(offPeak.replace(",","."));if(!name.trim()||!price.trim()||amount>100||!Number.isFinite(amount)||amount<0||(model==="time"&&(!offPeak.trim()||offPeakAmount>100||!Number.isFinite(offPeakAmount)||offPeakAmount<0)))return;const tariff={id:`tariff-${Date.now().toString(36)}`,name:name.trim(),pricePerKwh:amount,offPeakPricePerKwh:model==="time"?offPeakAmount:amount,currency,model,category,peakStartHour:Number(peakStart),peakEndHour:Number(peakEnd)};onSave?.(validateOwnershipMetadata({...value,tariffs:[...value.tariffs,tariff],activeTariffId:tariff.id}));setName("");setPrice("");setOffPeak("");};
-  const remove=(id)=>onSave?.(validateOwnershipMetadata({...value,tariffs:value.tariffs.filter((row)=>row.id!==id)}));
-  return <div className="tariff-manager"><div className="tariff-heading"><div><strong>{t("tariffProfiles")}</strong><small>{t("tariffProfilesHelp")}</small></div>{value.tariffs.length?<select value={value.activeTariffId} onChange={(event)=>onSave?.(validateOwnershipMetadata({...value,activeTariffId:event.currentTarget.value}))}>{value.tariffs.map((row)=><option key={row.id} value={row.id}>{row.name} · {row.pricePerKwh} {row.currency}/kWh</option>)}</select>:null}</div>{active?<div className="active-tariff"><span>{active.name} · {t(`chargeCategory_${active.category}`)||active.category}</span><strong>{active.model==="time"?`${active.offPeakPricePerKwh}–${active.pricePerKwh}`:active.pricePerKwh} {active.currency}/kWh</strong><button type="button" className="danger-link" onClick={()=>remove(active.id)}>{t("remove")}</button></div>:null}<div className="tariff-form tariff-form-advanced"><input value={name} maxLength={80} placeholder={t("tariffName")} onChange={(event)=>setName(event.currentTarget.value)}/><select value={category} onChange={(event)=>setCategory(event.currentTarget.value)}><option value="all">{t("allLocations")}</option>{CHARGE_CATEGORIES.map((item)=><option value={item} key={item}>{t(`chargeCategory_${item}`)}</option>)}</select><select value={model} onChange={(event)=>setModel(event.currentTarget.value)}><option value="flat">{t("flatTariff")}</option><option value="time">{t("timeOfUseTariff")}</option></select><input value={price} inputMode="decimal" placeholder={model==="time"?t("peakPrice"):"0.20"} onChange={(event)=>setPrice(event.currentTarget.value)}/>{model==="time"?<><input value={offPeak} inputMode="decimal" placeholder={t("offPeakPrice")} onChange={(event)=>setOffPeak(event.currentTarget.value)}/><input type="number" min="0" max="23" value={peakStart} aria-label={t("peakStart")} onChange={(event)=>setPeakStart(event.currentTarget.value)}/><input type="number" min="0" max="23" value={peakEnd} aria-label={t("peakEnd")} onChange={(event)=>setPeakEnd(event.currentTarget.value)}/></>:null}<select value={currency} onChange={(event)=>setCurrency(event.currentTarget.value)}>{TARIFF_CURRENCIES.map((item)=><option key={item}>{item}</option>)}</select><button type="button" className="secondary-button" onClick={add}>{t("addTariff")}</button></div>{model==="time"?<small className="tariff-method-note">{t("timeTariffEstimateHelp")}</small>:null}</div>;
+function TariffManager({ ownership, onSave, t, embedded=false }) {
+  const value = validateOwnershipMetadata(ownership);
+  const active = value.tariffs.find(row => row.id === value.activeTariffId);
+  const blank = { name:"", category:"all", model:"flat", currency:"EUR", pricePerKwh:"", offPeakPricePerKwh:"", peakStartHour:"17", peakEndHour:"22" };
+  const [draft,setDraft] = useState(blank);
+  const [error,setError] = useState("");
+  const [submitted,setSubmitted] = useState(null);
+  const time = draft.model === "time";
+  const locationName = t("chargeCategory_" + draft.category);
+  const confirmed = submitted && active && Object.keys(submitted).every(key => active[key] === submitted[key]);
+  const reset = (next=blank) => {
+    setDraft(next);
+    setError("");
+    setSubmitted(null);
+  };
+  const field = key => ({
+    value:draft[key],
+    onChange:event=>{
+      const input = event.currentTarget.value;
+      setDraft(prev=>({
+        ...prev,
+        ...(key==="category" && prev.name===t("chargeCategory_"+prev.category) ? {name:""} : {}),
+        [key]:input
+      }));
+      setError("");
+      setSubmitted(null);
+    }
+  });
+  const save = event => {
+    event.preventDefault();
+    const price = parseChargeAmount(draft.pricePerKwh);
+    const offPeak = time ? parseChargeAmount(draft.offPeakPricePerKwh) : price;
+    if (!Number.isFinite(price) || !Number.isFinite(offPeak)) return setError("tariffInvalid");
+    const hours = [draft.peakStartHour,draft.peakEndHour];
+    if (time && hours.some(h=>h==="" || !Number.isInteger(Number(h)) || h<0 || h>23)) return setError("tariffHourError");
+    if (!draft.id && value.tariffs.length>=12) return setError("tariffLimit");
+    const tariff = {...draft, id:draft.id || "tariff-"+Date.now().toString(36),
+      name:draft.name.trim() || locationName, pricePerKwh:price, offPeakPricePerKwh:offPeak,
+      peakStartHour:time?Number(draft.peakStartHour):17,peakEndHour:time?Number(draft.peakEndHour):22};
+    const tariffs = draft.id ? value.tariffs.map(row=>row.id===draft.id ? tariff : row) : [...value.tariffs,tariff];
+    const next = validateOwnershipMetadata({...value,tariffs,activeTariffId:tariff.id});
+    onSave?.(next);
+    reset({...blank,currency:draft.currency});
+    setSubmitted(next.tariffs.find(row=>row.id===tariff.id));
+  };
+  return <div className="tariff-manager">
+    <div className="tariff-heading">
+      {!embedded && <div><strong>{t("tariffProfiles")}</strong><small>{t("tariffProfilesHelp")}</small></div>}
+      {active && <select aria-label={t("tariffProfiles")} value={active.id} disabled={!!draft.id}
+        onChange={event=>{reset();onSave?.({...value,activeTariffId:event.currentTarget.value});}}>
+        {value.tariffs.map(row=><option key={row.id} value={row.id}>{row.name} · {row.pricePerKwh} {row.currency}/kWh</option>)}
+      </select>}
+    </div>
+    {active && <div className="active-tariff">
+      <span>{active.name}{active.name!==t("chargeCategory_"+active.category) && " · "+t("chargeCategory_"+active.category)}</span>
+      <strong>{active.model==="time" ? active.offPeakPricePerKwh+"–"+active.pricePerKwh : active.pricePerKwh} {active.currency}/kWh</strong>
+      {!draft.id && <>
+        <button type="button" className="secondary-button" onClick={()=>reset(active)}>{t("editTariff")}</button>
+        <button type="button" className="danger-link" onClick={()=>{reset();onSave?.(validateOwnershipMetadata({...value,tariffs:value.tariffs.filter(row=>row.id!==active.id)}));}}>{t("remove")}</button>
+      </>}
+    </div>}
+    {draft.id && <p>{t("tariffEditHint")}</p>}
+    <form className="tariff-form tariff-form-advanced" onSubmit={save} noValidate>
+      <label>{t("chargeLocation")}<select {...field("category")}>
+        {["all",...CHARGE_CATEGORIES].map(item=><option value={item} key={item}>{t("chargeCategory_"+item)}</option>)}
+      </select></label>
+      <label>{t("tariffName")}<input {...field("name")} maxLength={80} placeholder={locationName}/></label>
+      <label>{t("tariffModel")}<select {...field("model")}>
+        <option value="flat">{t("flatTariff")}</option><option value="time">{t("timeOfUseTariff")}</option>
+      </select></label>
+      <label>{t(time?"peakPrice":"tariffPrice")}<input {...field("pricePerKwh")} inputMode="decimal" placeholder="0.20"/></label>
+      {time && <>
+        <label>{t("offPeakPrice")}<input {...field("offPeakPricePerKwh")} inputMode="decimal"/></label>
+        <label>{t("peakStart")}<input type="number" min="0" max="23" {...field("peakStartHour")}/></label>
+        <label>{t("peakEnd")}<input type="number" min="0" max="23" {...field("peakEndHour")}/></label>
+      </>}
+      <label>{t("tariffCurrency")}<select {...field("currency")}>{TARIFF_CURRENCIES.map(item=><option key={item}>{item}</option>)}</select></label>
+      <button type="submit" className="secondary-button">{t(draft.id?"save":"addTariff")}</button>
+      {draft.id && <button type="button" className="secondary-button" onClick={()=>reset()}>{t("cancelProcessing")}</button>}
+    </form>
+    {time && <small className="tariff-method-note">{t("timeTariffEstimateHelp")}</small>}
+    {error && <p role="alert">{t(error)}</p>}
+    {confirmed && <p role="status">{t("chargePriceSaved")} {active.name} · {active.pricePerKwh} {active.currency}/kWh</p>}
+  </div>;
 }
 
 function ReminderManager({ ownership, currentOdometer, onSave, locale, t }) {
@@ -1528,7 +1617,7 @@ function OwnershipCentre({ data, locale, t, units, minDate, maxDate, onSaveOwner
   const currentOdometer=useMemo(()=>{const values=safe(data.charges).map((row)=>Number(row.odometerKm)).filter(Number.isFinite);return values.length?Math.max(...values):null;},[data.charges]);
   const currency=summary.currencies.length===1?summary.currencies[0]:"";
   return <div className="ownership-page"><div className="metric-grid"><Metric tone="mint" label={t("pricedSessions")} value={num(summary.priced,locale,0)} note={`${safe(data.charges).length} ${t("sessionsLower")}`}/><Metric tone="amber" label={t("totalEstimatedCost")} value={summary.priced && summary.cost!=null?num(summary.cost,locale,2):"—"} unit={currency?` ${currency}`:""} note={summary.currencies.length>1?t("multipleCurrencies"):t("costEstimateNote")}/><Metric tone="cyan" label={t("classifiedJourneys")} value={num(validateOwnershipMetadata(data.ownership).journeyLabels.length,locale,0)}/><Metric tone="violet" label={t("reminders")} value={num(validateOwnershipMetadata(data.ownership).reminders.filter((item)=>!item.completed).length,locale,0)}/></div><Tabs label={t("nav_ownership")} selected={panel} onSelect={onPanelChange} preserve items={[
-      { key: "tariffs", label: t("tariffProfiles"), content: <Panel title={t("tariffProfiles")} subtitle={t("tariffProfilesHelp")}><TariffManager ownership={data.ownership} onSave={onSaveOwnership} t={t}/>{summary.categories.length?<div className="cost-category-list">{summary.categories.map((item)=><span key={item.category+"/"+item.currency}><b>{item.category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${item.category}`)}</b><small>{item.sessions} {t("sessionsLower")} · {num(item.energyKwh,locale)} kWh</small><strong>{num(item.cost,locale,2)} {item.currency}</strong></span>)}</div>:null}</Panel> },
+      { key: "tariffs", label: t("tariffProfiles"), content: <Panel title={t("tariffProfiles")} subtitle={t("tariffProfilesHelp")}><TariffManager embedded ownership={data.ownership} onSave={onSaveOwnership} t={t}/>{summary.categories.length?<div className="cost-category-list">{summary.categories.map((item)=><span key={item.category+"/"+item.currency}><b>{item.category==="unlabelled"?t("unlabelled"):t(`chargeCategory_${item.category}`)}</b><small>{item.sessions} {t("sessionsLower")} · {num(item.energyKwh,locale)} kWh</small><strong>{num(item.cost,locale,2)} {item.currency}</strong></span>)}</div>:null}</Panel> },
       { key: "ledger", label: t("evOwnershipLedger"), content: <Panel title={t("evOwnershipLedger")}><OwnershipLedger {...{ data, locale, t, units, minDate, maxDate, onSaveOwnership }}/></Panel> },
       { key: "reminders", label: t("reminders"), content: <Panel title={t("reminders")} subtitle={t("remindersHelp")}><ReminderManager ownership={data.ownership} currentOdometer={currentOdometer} onSave={onSaveOwnership} locale={locale} t={t}/></Panel> },
       { key: "xos", label: t("evXosImpact"), content: <Panel title={t("evXosImpact")}>

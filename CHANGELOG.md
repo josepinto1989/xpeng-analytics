@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.2 — 2026-12-18
+
+- Select a charging location and price. A blank tariff name defaults to the location. Edit an existing tariff without duplicating it or losing its assigned charging sessions. Edits also affect earlier sessions using that tariff.
+- Tariffs and manual charging costs accept decimal commas and points. Invalid entries show a message and preserve the saved price. A confirmation appears when the open history reflects the change.
+- Explicit session tariffs take priority. Automatic selection prefers the active tariff for the location, then its most recently added tariff, then the active fallback. Free and manual costs retain priority.
+- Google Drive settings, OAuth, permissions and the history format are unchanged.
+
 ## 3.1.1 — 2026-12-16
 
 - Save automatic backup, original XPENG ZIP archiving and GPS archiving choices in each .xpeng history. Select your options once after updating from 3.1.0.

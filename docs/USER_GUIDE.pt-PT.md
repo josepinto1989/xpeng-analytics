@@ -187,6 +187,12 @@ Também podes categorizar carregamentos como casa, trabalho, público ou
 personalizado. Quando existe uma tarifa de eletricidade ativa, a aplicação
 estima o custo com base na energia disponível. Não é uma fatura nem recibo.
 
+Em **O meu carro → Tarifários de eletricidade**, escolhe o local e indica o preço. Se deixares o nome em branco, a aplicação usa o local. **Editar tarifário** mantém as associações às sessões e recalcula também os carregamentos anteriores que usam esse tarifário.
+
+Os preços e custos manuais aceitam vírgula ou ponto. A aplicação avisa quando o valor é inválido e confirma a gravação no histórico aberto. Exporta uma nova cópia para atualizar um ficheiro descarregado.
+
+Uma tarifa atribuída à sessão prevalece sobre a seleção automática. Para cada local, a aplicação usa o tarifário ativo desse local ou o último adicionado para esse local. Se não existir nenhum, aplica o tarifário ativo. Os custos manuais e os carregamentos gratuitos mantêm a prioridade.
+
 Escolhe **Exportar CSV visível** acima do histórico para descarregar uma linha
 processada por sessão. O ficheiro respeita o período e os filtros AC/DC e de
 local, incluindo ganho de SOC, energia, eficiência, perdas, potência,

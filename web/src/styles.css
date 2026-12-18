@@ -1302,3 +1302,11 @@ body{background:var(--app-canvas)}
  .product-entry .upload-card{padding:1rem}
  .product-entry .landing-drop-zone small{font-size:.75rem}
 }
+
+.tariff-manager .tariff-form { grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:end;gap:12px;margin-top:12px }
+.tariff-form label { display:grid;gap:6px;min-width:0;color:var(--muted);font-size:12px }
+.tariff-manager :is(select,input) { min-width:0;max-width:100%;font-size:14px }
+.tariff-form :is(select,input) { width:100% }
+.tariff-manager :is(.active-tariff,.tariff-heading) { flex-wrap:wrap;overflow-wrap:anywhere }
+.tariff-manager .secondary-button { min-height:40px }
+.tariff-manager :is([role=status],[role=alert]) { margin:12px 0 0;font-size:13px;overflow-wrap:anywhere }

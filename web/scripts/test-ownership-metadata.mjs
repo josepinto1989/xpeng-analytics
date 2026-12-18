@@ -43,3 +43,28 @@ for (const [start, end, hours] of [[0, 6, [0,5]], [18,0,[18,23]]]) {
     if (price({ wallEnergyKwh: 10, startedAtUtc: new Date(2026, 5, 1, hour).toISOString() }, saved) !== expected) throw Error("Midnight tariff");
   }
 }
+
+const sampleCharge = {chargeId:"sample",wallEnergyKwh:10};
+const rates = {
+  tariffs:[
+    {id:"old",category:"home",pricePerKwh:.2},
+    {id:"new",category:"home",pricePerKwh:.3},
+    {id:"work",category:"work",pricePerKwh:.12}
+  ],
+  activeTariffId:"new",
+  chargeCategories:[{id:"sample",category:"home"}]
+};
+const amount = prefs => chargeCostBreakdown(sampleCharge,prefs).cost;
+assert.equal(amount(rates),3);
+assert.equal(amount({...rates,activeTariffId:"old"}),2);
+assert.equal(amount({...rates,activeTariffId:"work"}),3);
+assert.equal(amount(upsertChargeCategory(rates,"sample","work")),1.2);
+assert.equal(amount(upsertChargeCost(rates,"sample",{tariffId:"old"})),2);
+const override = upsertChargeCost(rates,"sample",{manualCost:" 8,50 "});
+assert.equal(amount(override),8.5);
+for (const invalid of ["8,50.1","-1","100001","abc"]) {
+  assert.equal(amount(upsertChargeCost(override,"sample",{manualCost:invalid})),8.5);
+}
+assert.equal(amount(upsertChargeCost(override,"sample",{manualCost:"0,00"})),0);
+assert.equal(amount(upsertChargeCost(override,"sample",{manualCost:""})),3);
+console.log("Tariff priority, manual overrides and decimal separators passed.");

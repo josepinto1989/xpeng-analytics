@@ -181,6 +181,10 @@ Charging sessions can also be categorized as home, work, public, or custom.
 When a reusable electricity tariff is active, the app estimates charging cost
 from the available energy. This is not an invoice or receipt.
 
+- Select a charging location and price. A blank tariff name defaults to the location. Edit an existing tariff without duplicating it or losing its assigned charging sessions. Edits also affect earlier sessions using that tariff.
+- Tariffs and manual charging costs accept decimal commas and points. Invalid entries show a message and preserve the saved price. A confirmation appears when the open history reflects the change.
+- Explicit session tariffs take priority. Automatic selection prefers the active tariff for the location, then its most recently added tariff, then the active fallback. Free and manual costs retain priority.
+
 Choose **Export visible CSV** above the charging history to download one
 processed row per session. The file follows the selected period, AC/DC, and
 location filters and includes SOC gain, energy, efficiency, losses, power,
